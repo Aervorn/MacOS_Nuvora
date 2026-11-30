@@ -18,3 +18,8 @@ Support/Info.plist
 build/
 dist/
 _to_delete/
+
+# Tauri (migration, branche tauri)
+node_modules/
+dist-web/
+target/

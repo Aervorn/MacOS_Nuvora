@@ -1,0 +1,23 @@
+[package]
+name = "nuvora"
+version = "0.2.0"
+description = "Nuvora : canvas infinis pour poser ses idées"
+authors = ["Aervorn"]
+license = "MIT"
+edition = "2021"
+publish = false
+
+[lib]
+# Nom différent du binaire : évite un conflit de noms avec `cargo build` (modèle Tauri)
+name = "nuvora_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+nuvora-core = { path = "../crates/nuvora-core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

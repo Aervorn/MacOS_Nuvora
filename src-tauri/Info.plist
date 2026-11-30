@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Fusionné par Tauri avec l'Info.plist généré. Ne s'applique qu'à l'app compilée (pas à `tauri dev`). -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>fr</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>fr</string>
+		<string>en</string>
+	</array>
+	<!-- Notes vocales (étape 7) : mêmes textes que la version Swift -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Nuvora enregistre tes notes vocales avec le micro. L'audio reste sur ton Mac.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Nuvora transcrit tes notes vocales sur ton Mac, sans rien envoyer en ligne.</string>
+</dict>
+</plist>

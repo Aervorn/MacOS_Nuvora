@@ -1,0 +1,52 @@
+/* Variables de l'interface. Toutes les couleurs passent par ici, pour que les thèmes suivent
+   (clair, sombre, et à l'étape 5 les thèmes de la version Swift : Aurore, Océan, Forêt, Crépuscule, Rose, Graphite). */
+
+:root {
+  color-scheme: light dark;
+
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+
+  --radius-s: 6px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+
+  --sidebar-width: 250px;
+  --titlebar-height: 52px;
+
+  /* Accent : couleur de macOS par défaut (thème « Couleur de macOS ») */
+  --accent: AccentColor;
+
+  --bg: #ffffff;
+  --bg-sidebar: rgba(246, 246, 248, 0.86);
+  --bg-elevated: #f5f5f7;
+  --text: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --separator: rgba(0, 0, 0, 0.1);
+  --hover: rgba(0, 0, 0, 0.05);
+  --danger: #d70015;
+
+  /* Teintes des éléments (ItemColor), reprises de la version Swift à l'étape 3 */
+  --item-yellow: #f5c518;
+  --item-orange: #ff9500;
+  --item-red: #ff3b30;
+  --item-pink: #ff2d55;
+  --item-purple: #af52de;
+  --item-blue: #007aff;
+  --item-teal: #30b0c7;
+  --item-green: #34c759;
+  --item-gray: #8e8e93;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1e20;
+    --bg-sidebar: rgba(40, 40, 44, 0.86);
+    --bg-elevated: #2a2a2d;
+    --text: #f5f5f7;
+    --text-secondary: #a1a1a6;
+    --separator: rgba(255, 255, 255, 0.1);
+    --hover: rgba(255, 255, 255, 0.06);
+    --danger: #ff453a;
+  }
+}
