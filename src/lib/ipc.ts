@@ -4,6 +4,7 @@ import type { CanvasEdit } from "../bindings/CanvasEdit";
 import type { CanvasScene } from "../bindings/CanvasScene";
 import type { ContainerInsert } from "../bindings/ContainerInsert";
 import type { ContainerRef } from "../bindings/ContainerRef";
+import type { Edit as MarkdownEdit } from "../bindings/Edit";
 import type { EditOutcome } from "../bindings/EditOutcome";
 import type { HistoryState } from "../bindings/HistoryState";
 import type { Id } from "../bindings/Id";
@@ -12,10 +13,12 @@ import type { ItemColor } from "../bindings/ItemColor";
 import type { Language } from "../bindings/Language";
 import type { LibraryFolder } from "../bindings/LibraryFolder";
 import type { LibraryIndex } from "../bindings/LibraryIndex";
+import type { MarkdownBlock } from "../bindings/MarkdownBlock";
 import type { LoadReport } from "../bindings/LoadReport";
 import type { OpenedSession } from "../bindings/OpenedSession";
 import type { SavedCanvas } from "../bindings/SavedCanvas";
 import type { SourceStatus } from "../bindings/SourceStatus";
+import type { TextRange } from "../bindings/TextRange";
 import type { Viewport } from "../bindings/Viewport";
 
 // Tous les appels au Rust passent par ici (comme `src/lib/ipc.ts` d'Octopus) : une fonction par commande
@@ -75,6 +78,11 @@ export const ipc = {
   /** Fin d'un geste continu (la suite fera une nouvelle entrée d'historique) */
   canvasEndGroup: (id: Id) => invoke<void>("canvas_end_group", { id }),
   canvasClose: () => invoke<void>("canvas_close"),
+  /** Rendu Markdown d'un texte (aperçu de l'éditeur complet) */
+  markdownBlocks: (text: string) => invoke<MarkdownBlock[]>("markdown_blocks", { text }),
+  /** Mise en forme de la barre Markdown : nouveau texte et sélection (unités UTF-16) */
+  markdownApply: (edit: MarkdownEdit, text: string, selection: TextRange, placeholder: string) =>
+    invoke<{ text: string; selection: TextRange }>("markdown_apply", { edit, text, selection, placeholder }),
 
   folderCreate: (name: string | null, parentId: Id | null) => invoke<LibraryFolder>("folder_create", { name, parentId }),
   folderRename: (id: Id, name: string) => invoke<void>("folder_rename", { id, name }),

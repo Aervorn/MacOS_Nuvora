@@ -8,10 +8,21 @@ use serde::{Deserialize, Serialize};
 
 use crate::geometry::Rect;
 use crate::ids::Id;
-use crate::model::{CanvasDocument, ItemColor, LinkDirection, LinkSide, LinkStyle, CONTAINER_HEADER_HEIGHT};
+use crate::markdown::NoteMarkdown;
+use crate::model::{CanvasDocument, CanvasItem, ItemColor, ItemKind, LinkDirection, LinkSide, LinkStyle, CONTAINER_HEADER_HEIGHT};
 
 /// Marge laissée autour d'un élément quand un conteneur s'agrandit pour l'accueillir (Swift : 16)
 pub const GROW_PADDING: f64 = 16.0;
+/// Hauteur au-delà de laquelle une note ne s'agrandit plus toute seule pour montrer son texte
+pub const MAX_NOTE_HEIGHT: f64 = 1400.0;
+
+/// Hauteur dont une note a besoin pour montrer tout son texte, mesurée par la page
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
+pub struct NoteHeight {
+    pub id: Id,
+    pub height: f64,
+}
 
 /// Une modification du canvas, envoyée par la page.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -51,6 +62,15 @@ pub enum CanvasEdit {
     DeleteConnection { id: Id },
     /// Réduit ou développe un conteneur
     ToggleCollapse { id: Id },
+    /// Nouvelle note (rangée dans le conteneur où elle tombe, tout en haut de la pile)
+    AddNote { frame: Rect, text: String },
+    /// Texte d'une note, titre d'un conteneur
+    SetText { id: Id, text: String },
+    /// Coche ou décoche la tâche de la ligne `line` d'une note
+    ToggleTask { id: Id, line: usize },
+    /// Les notes s'agrandissent pour montrer tout leur texte (jamais plus de 1 400, jamais en rétrécissant).
+    /// Hors historique, comme `noteContentMeasured` en Swift.
+    FitNotes { heights: Vec<NoteHeight> },
 }
 
 /// Ce que la page doit savoir après une modification, en plus de la nouvelle scène
@@ -62,6 +82,8 @@ pub struct EditOutcome {
     pub changed: bool,
     /// Lien à sélectionner : celui qui vient d'être créé, ou le lien existant qu'on a retracé
     pub selected_link: Option<Id>,
+    /// Élément créé (nouvelle note), à sélectionner
+    pub created_item: Option<Id>,
 }
 
 impl CanvasEdit {
@@ -75,12 +97,16 @@ impl CanvasEdit {
             CanvasEdit::Delete { .. } => "delete",
             CanvasEdit::DeleteConnection { .. } => "deleteConnection",
             CanvasEdit::ToggleCollapse { .. } => "toggleCollapse",
+            CanvasEdit::AddNote { .. } => "addNote",
+            CanvasEdit::SetText { .. } => "setText",
+            CanvasEdit::ToggleTask { .. } => "toggleTask",
+            CanvasEdit::FitNotes { .. } => "fitNotes",
         }
     }
 
     /// Modification qui ne passe pas par l'historique (`updateSilently` en Swift)
     pub fn is_silent(&self) -> bool {
-        false
+        matches!(self, CanvasEdit::FitNotes { .. })
     }
 }
 
@@ -124,6 +150,18 @@ impl CanvasDocument {
                 }
             }
             CanvasEdit::ToggleCollapse { id } => self.toggle_collapse(*id),
+            CanvasEdit::AddNote { frame, text } => outcome.created_item = self.add_note(*frame, text),
+            CanvasEdit::SetText { id, text } => {
+                if let Some(item) = self.item_mut(*id) {
+                    item.text = text.clone();
+                }
+            }
+            CanvasEdit::ToggleTask { id, line } => {
+                if let Some(item) = self.item_mut(*id).filter(|i| i.kind == ItemKind::Note) {
+                    item.text = NoteMarkdown::toggle_task(&item.text, *line);
+                }
+            }
+            CanvasEdit::FitNotes { heights } => self.fit_notes(heights),
         }
         outcome.changed = *self != before;
         outcome
@@ -148,6 +186,38 @@ impl CanvasDocument {
         ordered.sort();
         for root in ordered {
             self.grow_containers(root, GROW_PADDING);
+        }
+    }
+
+    /// Nouvelle note (`addNote` en Swift : rangée dans son conteneur, sans l'agrandir)
+    fn add_note(&mut self, frame: Rect, text: &str) -> Option<Id> {
+        if ![frame.x, frame.y, frame.width, frame.height].iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let mut item = CanvasItem::new(ItemKind::Note, frame);
+        let minimum = item.minimum_size();
+        item.frame.width = item.frame.width.max(minimum.width);
+        item.frame.height = item.frame.height.max(minimum.height);
+        item.z_index = self.max_z() + 1.0;
+        item.text = text.to_string();
+        let id = item.id;
+        self.items.push(item);
+        self.recompute_parents(&HashSet::from([id]));
+        Some(id)
+    }
+
+    /// Notes agrandies à la hauteur de leur texte (`noteContentMeasured` en Swift)
+    fn fit_notes(&mut self, heights: &[NoteHeight]) {
+        for &NoteHeight { id, height } in heights {
+            if !height.is_finite() {
+                continue;
+            }
+            let needed = height.ceil().min(MAX_NOTE_HEIGHT);
+            let Some(item) = self.item_mut(id).filter(|i| i.kind == ItemKind::Note) else { continue };
+            if needed > item.frame.height + 0.5 {
+                item.frame.height = needed;
+                self.grow_containers(id, GROW_PADDING);
+            }
         }
     }
 

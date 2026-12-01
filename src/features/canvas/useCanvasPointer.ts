@@ -27,6 +27,11 @@ import { GRID_STEP } from "./geometry";
 //   data-connect      poignée « + »            → tire un lien (data-side : côté de départ)
 //   data-item-id      carte ou conteneur       → sélectionne, puis déplace
 //   (rien)            fond                     → rectangle de sélection, ou désélection au clic
+//   data-interactive  case, lien, bouton, champ → laissé à l'élément (pas de sélection ni de glisser)
+// Double-clic : sur une note ou un conteneur, la saisie de son texte ; sur le fond, une nouvelle note.
+// Il est reconnu ici, à partir des appuis (pas de l'événement `dblclick`, que la capture du pointeur et
+// WebKit adressent mal), et l'élément visé est trouvé par la géométrie de la scène.
+// Un clic ailleurs que dans le texte en cours de saisie termine la saisie.
 // Le geste est dessiné par la page (`gesture`), puis envoyé à Rust au relâchement.
 // Un lien lâché sur la carte d'arrivée est automatique ; lâché sur un de ses 4 points d'accroche, il garde
 // le côté de départ et ce point (côtés choisis à la main).
@@ -36,6 +41,9 @@ import { GRID_STEP } from "./geometry";
 const DRAG_THRESHOLD = 3;
 /** Rayon (points d'écran) autour d'un point d'accroche où le lien s'y accroche */
 const ANCHOR_RADIUS = 16;
+/** Double-clic : deux appuis à moins de 500 ms (délai par défaut de macOS) et de 6 points l'un de l'autre */
+const DOUBLE_CLICK_DELAY = 500;
+const DOUBLE_CLICK_DISTANCE = 6;
 
 type Drag =
   | { kind: "background"; start: Point; base: Set<Id>; moved: boolean }
@@ -60,6 +68,8 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
     const store = useCanvasStore.getState;
     let drag: Drag | null = null;
     let pointerId: number | null = null;
+    /** Appui précédent, pour reconnaître un double-clic */
+    let lastPress: { time: number; x: number; y: number } | null = null;
 
     const local = (e: PointerEvent): Point => {
       const r = el.getBoundingClientRect();
@@ -74,6 +84,34 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
       const target = e.target as Element;
       const p = local(e);
       const extend = e.shiftKey || e.metaKey;
+
+      // Clic hors du texte en cours de saisie : la saisie se termine (`endEditing`)
+      const editing = s.editing;
+      if (editing && editing.mode !== "full") {
+        const inside = target.closest(`[data-item-id="${editing.id}"]`) || target.closest(".markdown-toolbar");
+        if (!inside) void s.endEditing();
+      }
+      if (target.closest("[data-interactive]")) {
+        lastPress = null;
+        return;
+      }
+
+      // Second appui d'un double-clic : saisie du texte de l'élément, ou nouvelle note sur le fond
+      const now = performance.now();
+      const previous = lastPress;
+      lastPress = { time: now, x: e.clientX, y: e.clientY };
+      const isDouble =
+        previous &&
+        now - previous.time < DOUBLE_CLICK_DELAY &&
+        Math.hypot(e.clientX - previous.x, e.clientY - previous.y) < DOUBLE_CLICK_DISTANCE;
+      if (isDouble && !target.closest("[data-resize], [data-connect], [data-collapse], [data-link-id]")) {
+        lastPress = null;
+        e.preventDefault();
+        const hit = hitItem(indexScene(s.scene), world(p), new Set());
+        if (hit) s.activate(hit);
+        else void s.addNote(world(p));
+        return;
+      }
 
       const link = target.closest("[data-link-id]");
       if (link) {

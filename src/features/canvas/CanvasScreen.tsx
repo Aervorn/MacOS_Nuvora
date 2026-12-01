@@ -7,6 +7,10 @@ import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { AUTOSAVE_CHOICES, AUTOSAVE_CONTINUOUS, AUTOSAVE_OFF, useCanvasStore, zoomLabel } from "./canvasStore";
 import { CanvasSurface } from "./CanvasSurface";
 import { Minimap } from "./Minimap";
+import { FullNoteEditor } from "./markdown/FullNoteEditor";
+import { MarkdownToolbar } from "./markdown/MarkdownToolbar";
+import { box, toScreen } from "./geometry";
+import { indexScene } from "./sceneIndex";
 
 // Un canvas ouvert (`CanvasScreen.swift`) : en-tête, surface, miniature et barre flottante.
 // Étape 3a : affichage et navigation. Les outils d'ajout, l'inspecteur et l'état de l'enregistrement
@@ -27,7 +31,11 @@ export function CanvasScreen() {
     };
     document.addEventListener("visibilitychange", onVisibility);
     const unlisten = getCurrentWindow()
-      .onCloseRequested(() => useCanvasStore.getState().flush())
+      .onCloseRequested(async () => {
+        const s = useCanvasStore.getState();
+        await s.endEditing();
+        await s.flush();
+      })
       .catch(() => () => undefined);
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
@@ -57,9 +65,27 @@ export function CanvasScreen() {
       <div className="canvas-area">
         <CanvasSurface />
         {/* Dans le coin, au niveau de la barre flottante ; remontée quand la place manque */}
+        <NoteToolbar />
+        <FullNoteEditor />
         <Minimap raised={viewWidth <= 1180} />
         <FloatingToolbar />
       </div>
+    </div>
+  );
+}
+
+/** Barre Markdown au-dessus de la note qu'on écrit dans sa carte, à l'écran (pas agrandie par le zoom) */
+function NoteToolbar() {
+  const editing = useCanvasStore((s) => s.editing);
+  const scene = useCanvasStore((s) => s.scene);
+  const viewport = useCanvasStore((s) => s.viewport);
+  if (editing?.mode !== "card" || !scene) return null;
+  const item = indexScene(scene).byId.get(editing.id);
+  if (!item) return null;
+  const top = toScreen(viewport, box(item.frame));
+  return (
+    <div className="note-toolbar" style={{ transform: `translate(${Math.max(4, top.x)}px, ${Math.max(4, top.y - 40)}px)` }}>
+      <MarkdownToolbar onDone={() => void useCanvasStore.getState().endEditing()} />
     </div>
   );
 }

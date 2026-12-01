@@ -227,3 +227,54 @@ fn retracing_an_existing_link_with_sides_updates_it() {
     assert_eq!((link.from, link.from_side, link.to_side), (inside, Some(LinkSide::Right), Some(LinkSide::Left)));
     assert_eq!(link.direction, LinkDirection::Forward);
 }
+
+// ── Étape 4b : notes ─────────────────────────────────────────────────────────
+
+#[test]
+fn a_new_note_goes_on_top_and_into_its_container() {
+    let (mut doc, bx, ..) = sample();
+    let outcome = doc.apply(&CanvasEdit::AddNote { frame: Rect::new(100.0, 100.0, 240.0, 160.0), text: String::new() });
+    let id = outcome.created_item.expect("note créée");
+    let note = doc.item(id).unwrap();
+    assert_eq!(note.kind, ItemKind::Note);
+    assert_eq!(note.parent_id, Some(bx));
+    assert_eq!(note.z_index, doc.items.iter().map(|i| i.z_index).fold(f64::MIN, f64::max));
+    // Taille minimale imposée
+    let tiny = doc.apply(&CanvasEdit::AddNote { frame: Rect::new(900.0, 0.0, 10.0, 10.0), text: "x".into() });
+    assert_eq!(doc.item(tiny.created_item.unwrap()).unwrap().frame.size(), Size::new(120.0, 60.0));
+}
+
+#[test]
+fn text_and_tasks() {
+    let (mut doc, bx, inside, _) = sample();
+    doc.apply(&CanvasEdit::SetText { id: inside, text: "# Courses\n- [ ] Pain\n- [x] Lait".into() });
+    doc.apply(&CanvasEdit::ToggleTask { id: inside, line: 1 });
+    assert_eq!(doc.item(inside).unwrap().text, "# Courses\n- [x] Pain\n- [x] Lait");
+    // Titre d'un conteneur ; on ne coche rien dans un conteneur
+    doc.apply(&CanvasEdit::SetText { id: bx, text: "Maison".into() });
+    assert!(!doc.apply(&CanvasEdit::ToggleTask { id: bx, line: 0 }).changed);
+    assert_eq!(doc.item(bx).unwrap().text, "Maison");
+    // Rendu dans la scène
+    let scene = doc.scene();
+    let blocks = &scene.notes[&inside];
+    assert!(matches!(&blocks[0], MarkdownBlock::Heading { level: 1, .. }));
+    assert!(matches!(&blocks[1], MarkdownBlock::Task { line: 1, done: true, .. }));
+}
+
+#[test]
+fn notes_grow_to_their_text_but_never_shrink_or_exceed_the_limit() {
+    let (mut doc, bx, inside, outside) = sample();
+    let fit = |id, height| CanvasEdit::FitNotes { heights: vec![NoteHeight { id, height }] };
+    assert!(fit(inside, 1.0).is_silent());
+    // La note grandit, et son conteneur avec elle
+    doc.apply(&fit(inside, 250.4));
+    assert_eq!(doc.item(inside).unwrap().frame.height, 251.0);
+    let container = doc.item(bx).unwrap().frame;
+    assert!(container.max_y() >= doc.item(inside).unwrap().frame.max_y() + edit::GROW_PADDING);
+    // Jamais en rétrécissant, jamais au-delà de 1 400
+    assert!(!doc.apply(&fit(inside, 100.0)).changed);
+    doc.apply(&fit(outside, 9000.0));
+    assert_eq!(doc.item(outside).unwrap().frame.height, edit::MAX_NOTE_HEIGHT);
+    // Seulement les notes
+    assert!(!doc.apply(&fit(bx, 2000.0)).changed);
+}

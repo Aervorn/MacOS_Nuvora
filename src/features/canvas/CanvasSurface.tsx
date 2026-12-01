@@ -29,6 +29,8 @@ export function CanvasSurface({ gridStyle = "dots" }: { gridStyle?: GridStyle })
   const frames = useCanvasStore((s) => s.gesture.frames);
   const marquee = useCanvasStore((s) => s.gesture.marquee);
   const selectedLink = useCanvasStore((s) => s.selectedLink);
+  // Saisie dans une carte (pas dans l'éditeur complet, qui laisse la carte afficher son rendu)
+  const editingId = useCanvasStore((s) => (s.editing && s.editing.mode !== "full" ? s.editing.id : null));
 
   useCanvasInput(ref);
   useCanvasPointer(ref);
@@ -90,11 +92,23 @@ export function CanvasSurface({ gridStyle = "dots" }: { gridStyle?: GridStyle })
           style={{ transform: `translate(${offsetX}px, ${offsetY}px) scale(${zoom})` }}
         >
           {containers.map((item) => (
-            <ItemCard key={item.id} item={item} summary={summaries.get(item.id)} frame={frames?.get(item.id)} />
+            <ItemCard
+              key={item.id}
+              item={item}
+              summary={summaries.get(item.id)}
+              frame={frames?.get(item.id)}
+              editing={item.id === editingId}
+            />
           ))}
           <ConnectionsLayer connections={scene.connections} zoom={zoom} area={area} frames={frames} selected={selectedLink} />
           {items.map((item) => (
-            <ItemCard key={item.id} item={item} frame={frames?.get(item.id)} />
+            <ItemCard
+              key={item.id}
+              item={item}
+              frame={frames?.get(item.id)}
+              blocks={scene.notes[item.id]}
+              editing={item.id === editingId}
+            />
           ))}
           <SelectionLayer />
         </div>

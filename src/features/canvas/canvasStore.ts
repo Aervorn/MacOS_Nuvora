@@ -10,7 +10,8 @@ import type { LinkSide } from "../../bindings/LinkSide";
 import type { LinkStyle } from "../../bindings/LinkStyle";
 import type { OpenedSession } from "../../bindings/OpenedSession";
 import type { Viewport } from "../../bindings/Viewport";
-import { box, centeredOn, fitting, union, zoomed, type Box, type Point, type Size } from "./geometry";
+import { GRID_STEP, box, centeredOn, fitting, toWorld, union, zoomed, type Box, type Point, type Size } from "./geometry";
+import { snapped } from "./sceneIndex";
 import { indexScene } from "./sceneIndex";
 
 // État du canvas ouvert, côté page (`CanvasStore.swift` sans le document) : la scène à dessiner, la vue,
@@ -64,6 +65,22 @@ export interface Gesture {
 
 const NO_GESTURE: Gesture = { frames: null, dropContainer: null, pending: null, target: null, targetSide: null, marquee: null };
 
+/** Texte en cours de modification (`editingID` / `fullEditorID` en Swift) */
+export interface Editing {
+  id: Id;
+  /** Dans la carte, titre d'un conteneur, ou éditeur complet (fenêtre flottante) */
+  mode: "card" | "title" | "full";
+  /** Note qui vient d'être créée : laissée vide, elle disparaît */
+  isNew: boolean;
+  /** Toute la saisie ne fait qu'une entrée d'historique */
+  group: string;
+}
+
+/** Taille d'une nouvelle note (Swift : 240 × 160) */
+export const NEW_NOTE_SIZE = { width: 240, height: 160 };
+/** Délai avant d'envoyer la saisie à Rust (enregistrement, rendu sur la carte) */
+const TEXT_DELAY = 400;
+
 /** Type des prochains liens (le choix dans la barre d'outils arrive à l'étape 5 ; défauts de la version Swift) */
 export interface LinkDefaults {
   direction: LinkDirection;
@@ -94,6 +111,9 @@ interface CanvasState {
   autosave: AutosaveMode;
   /** Ce que ⌘Z annulerait et ⇧⌘Z rétablirait */
   history: HistoryState;
+  editing: Editing | null;
+  /** Texte en cours de saisie (envoyé à Rust peu après chaque frappe) */
+  draft: string;
 
   selection: ReadonlySet<Id>;
   selectedLink: Id | null;
@@ -137,6 +157,21 @@ interface CanvasState {
   /** Suppr : le lien sélectionné, sinon les éléments sélectionnés */
   deleteSelection: () => void;
 
+  /** Modifie le texte d'une note (dans la carte ou l'éditeur complet) ou le titre d'un conteneur */
+  beginEditing: (id: Id, mode?: Editing["mode"], options?: { isNew?: boolean; group?: string }) => void;
+  setDraft: (text: string) => void;
+  /** Fin de la saisie : envoyée à Rust ; une note neuve laissée vide disparaît */
+  endEditing: () => Promise<void>;
+  /** Envoie tout de suite la saisie en cours, sans la terminer (arrière-plan, ⌘S) */
+  syncText: () => Promise<void>;
+  /** Nouvelle note, prête à écrire : au point donné (canvas), sinon au centre de la vue, décalée à chaque fois */
+  addNote: (at?: Point) => Promise<void>;
+  /** Double-clic sur un élément (`activate`) */
+  activate: (id: Id) => void;
+  toggleTask: (id: Id, line: number) => void;
+  /** Hauteur mesurée d'une note : elle s'agrandit pour montrer tout son texte (hors historique) */
+  noteMeasured: (id: Id, height: number) => void;
+
   /** Enregistre tout de suite si la vue ou le contenu ont changé (⌘S, changement de canvas, fermeture) */
   flush: () => Promise<void>;
   /** Passage à l'arrière-plan : enregistre, sauf si l'enregistrement automatique est désactivé */
@@ -144,6 +179,17 @@ interface CanvasState {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let textTimer: ReturnType<typeof setTimeout> | undefined;
+/** Dernier texte envoyé à Rust pour la note en cours */
+let sentText = "";
+let groupCounter = 0;
+/** Décalage des nouvelles notes posées au centre (8 positions, 24 points) */
+let cascade = 0;
+/** Les modifications de texte partent dans l'ordre */
+let textChain: Promise<void> = Promise.resolve();
+/** Hauteurs mesurées en attente d'envoi (un seul envoi pour toutes les notes d'une image) */
+const pendingHeights = new Map<Id, number>();
+let fitTimer: ReturnType<typeof setTimeout> | undefined;
 /** Numéro de la dernière modification du contenu : le voyant ne repasse au vert que si rien n'a changé
     pendant l'enregistrement */
 let editCounter = 0;
@@ -201,6 +247,17 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     }
   };
 
+  /** Envoie la saisie en cours (sans terminer la modification) */
+  const sendText = (editing: Editing) => {
+    textChain = textChain.then(async () => {
+      if (get().editing?.id !== editing.id) return;
+      const text = get().draft;
+      if (text === sentText) return;
+      sentText = text;
+      await get().edit({ type: "setText", id: editing.id, text }, editing.group);
+    });
+  };
+
   /** Nouvelle scène venue de Rust (modification, annulation) : sélection nettoyée, enregistrement programmé */
   const receive = (id: Id, result: Edited) => {
     if (get().id !== id) return;
@@ -244,6 +301,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     unsaved: false,
     lastSaved: null,
     history: { undo: null, redo: null },
+    editing: null,
+    draft: "",
   };
 
   return {
@@ -260,6 +319,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     lastSaved: null,
     autosave: readAutosave(),
     history: { undo: null, redo: null },
+    editing: null,
+    draft: "",
     selection: NO_SELECTION,
     selectedLink: null,
     hovered: null,
@@ -283,6 +344,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
     clear: () => {
       clearTimeout(saveTimer);
+      clearTimeout(textTimer);
       needsSave = false;
       contentSaved = false;
       set({ ...reset, id: null, scene: null, needsFit: false });
@@ -403,8 +465,140 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       else if (selection.size) void get().edit({ type: "delete", ids: [...selection] });
     },
 
-    flush: save,
+    beginEditing: (id, mode, options) => {
+      const { scene, editing } = get();
+      if (editing?.id === id && (!mode || editing.mode === mode)) return;
+      if (editing) void get().endEditing();
+      const item = scene ? indexScene(scene).byId.get(id) : undefined;
+      if (!item || (item.kind !== "note" && item.kind !== "container")) return;
+      const resolved = mode ?? (item.kind === "container" ? "title" : "card");
+      if (resolved !== "title" && item.kind !== "note") return;
+      groupCounter += 1;
+      sentText = item.text;
+      set({
+        editing: { id, mode: resolved, isNew: options?.isNew ?? false, group: options?.group ?? `text-${id}-${groupCounter}` },
+        draft: item.text,
+        selection: new Set([id]),
+        selectedLink: null,
+      });
+    },
+
+    setDraft: (text) => {
+      const editing = get().editing;
+      if (!editing) return;
+      set({ draft: text });
+      clearTimeout(textTimer);
+      textTimer = setTimeout(() => sendText(editing), TEXT_DELAY);
+    },
+
+    endEditing: async () => {
+      const editing = get().editing;
+      if (!editing) return;
+      clearTimeout(textTimer);
+      const text = get().draft;
+      set({ editing: null, draft: "" });
+      const id = get().id;
+      if (!id) return;
+      textChain = textChain.then(async () => {
+        if (editing.isNew && text.trim() === "") {
+          // Note neuve laissée vide : elle disparaît, et l'historique avec elle (même groupe que sa création)
+          await get().edit({ type: "delete", ids: [editing.id] }, editing.group);
+        } else if (text !== sentText) {
+          sentText = text;
+          await get().edit({ type: "setText", id: editing.id, text }, editing.group);
+        }
+        await ipc.canvasEndGroup(id).catch(() => undefined);
+      });
+      await textChain;
+    },
+
+    syncText: async () => {
+      const editing = get().editing;
+      if (!editing) return;
+      clearTimeout(textTimer);
+      sendText(editing);
+      await textChain;
+    },
+
+    addNote: async (at) => {
+      await get().endEditing();
+      const { viewport, viewSize, snapToGrid } = get();
+      const { width, height } = NEW_NOTE_SIZE;
+      let origin: Point;
+      if (at) origin = { x: at.x - width / 2, y: at.y - height / 2 };
+      else {
+        cascade = (cascade + 1) % 8;
+        const c = toWorld(viewport, { x: viewSize.width / 2, y: viewSize.height / 2 });
+        origin = { x: c.x - width / 2 + cascade * 24, y: c.y - height / 2 + cascade * 24 };
+      }
+      if (snapToGrid) origin = { x: snapped(origin.x, GRID_STEP), y: snapped(origin.y, GRID_STEP) };
+      const id = get().id;
+      if (!id) return;
+      groupCounter += 1;
+      const group = `new-note-${groupCounter}`;
+      try {
+        const result = await ipc.canvasEdit(id, { type: "addNote", frame: [[origin.x, origin.y], [width, height]], text: "" }, group);
+        receive(id, result);
+        const created = result.outcome.createdItem;
+        if (created) get().beginEditing(created, "card", { isNew: true, group });
+      } catch (e) {
+        set({ saveError: String(e) });
+      }
+    },
+
+    activate: (id) => {
+      const item = get().scene ? indexScene(get().scene!).byId.get(id) : undefined;
+      // Notes et conteneurs ; ouvrir les médias et les liens arrive à l'étape 6
+      if (item?.kind === "note" || item?.kind === "container") get().beginEditing(id);
+    },
+
+    toggleTask: (id, line) => {
+      const editing = get().editing;
+      textChain = textChain.then(async () => {
+        // Saisie en cours dans cette note : son texte part d'abord, la case est cochée dans la même entrée
+        if (editing?.id === id) {
+          clearTimeout(textTimer);
+          const text = get().draft;
+          if (text !== sentText) {
+            sentText = text;
+            await get().edit({ type: "setText", id, text }, editing.group);
+          }
+        }
+        await get().edit({ type: "toggleTask", id, line }, editing?.id === id ? editing.group : undefined);
+        const now = get().editing;
+        if (now?.id === id) {
+          const item = indexScene(get().scene!).byId.get(id);
+          if (item) {
+            sentText = item.text;
+            set({ draft: item.text });
+          }
+        }
+      });
+    },
+
+    noteMeasured: (id, height) => {
+      const item = get().scene ? indexScene(get().scene!).byId.get(id) : undefined;
+      if (!item || item.kind !== "note" || height <= box(item.frame).height + 0.5) return;
+      pendingHeights.set(id, height);
+      clearTimeout(fitTimer);
+      fitTimer = setTimeout(() => {
+        // Pas pendant un geste : la carte retrouverait sa taille d'avant (comme `interaction == nil` en Swift)
+        if (get().gesture.frames) {
+          fitTimer = undefined;
+          return;
+        }
+        const heights = [...pendingHeights].map(([id, height]) => ({ id, height }));
+        pendingHeights.clear();
+        if (heights.length) void get().edit({ type: "fitNotes", heights });
+      }, 80);
+    },
+
+    flush: async () => {
+      await get().syncText();
+      await save();
+    },
     flushIfAutosaving: async () => {
+      await get().syncText();
       if (get().autosave !== AUTOSAVE_OFF) await save();
     },
   };

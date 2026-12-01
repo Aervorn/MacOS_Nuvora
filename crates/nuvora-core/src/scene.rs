@@ -5,12 +5,13 @@
 //! Le document reste dans Rust ; la page reçoit cette scène, déjà triée, et n'a plus qu'à la dessiner.
 //! Le tri des éléments qui sont dans la vue (culling) se fait dans la page, à chaque image.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::Serialize;
 
 use crate::geometry::Rect;
 use crate::ids::Id;
+use crate::markdown::{MarkdownBlock, NoteMarkdown};
 use crate::model::{CanvasDocument, CanvasItem, Connection, ItemKind, LinkSide};
 
 /// Lien à dessiner, avec les cadres de ses deux extrémités visibles.
@@ -59,6 +60,8 @@ pub struct CanvasScene {
     pub bounds: Option<Rect>,
     pub card_count: usize,
     pub container_count: usize,
+    /// Rendu des notes visibles qui ont du texte : blocs Markdown (titres, listes, tâches…)
+    pub notes: BTreeMap<Id, Vec<MarkdownBlock>>,
 }
 
 impl CanvasDocument {
@@ -114,7 +117,14 @@ impl CanvasDocument {
             .filter(|c| c.collapsed)
             .map(|c| self.collapsed_summary(c.id))
             .collect();
+        let notes = order
+            .items
+            .iter()
+            .filter(|i| i.kind == ItemKind::Note && !i.text.is_empty())
+            .map(|i| (i.id, NoteMarkdown::blocks(&i.text)))
+            .collect();
         CanvasScene {
+            notes,
             connections: self.visible_connections(&hidden),
             collapsed,
             bounds: self.bounds(None),

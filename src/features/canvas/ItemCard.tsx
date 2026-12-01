@@ -1,16 +1,21 @@
-import { memo } from "react";
+import { memo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, File, Film, Globe, Image, Link, Mic, Play, RefreshCw, SquareDashed, StickyNote } from "lucide-react";
+import { ChevronRight, File, Film, Globe, Image, Link, ListChecks, Maximize2, Mic, Pencil, Play, RefreshCw, SquareDashed, StickyNote } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { CollapsedSummary } from "../../bindings/CollapsedSummary";
 import type { ItemColor } from "../../bindings/ItemColor";
 import type { ItemKind } from "../../bindings/ItemKind";
+import type { MarkdownBlock } from "../../bindings/MarkdownBlock";
+import { useCanvasStore } from "./canvasStore";
 import { box, type Box } from "./geometry";
+import { MarkdownView, taskProgress } from "./markdown/MarkdownView";
+import { registerTextField } from "./markdown/textField";
 
-// Cartes du canvas, en version simple pour l'étape 3a : chaque type a sa forme et son titre ; le vrai
-// contenu (Markdown complet, images, lecteurs audio et vidéo, aperçus de liens) arrive aux étapes 4 et 6.
+// Cartes du canvas. Les notes sont complètes (rendu Markdown, cases à cocher, saisie dans la carte,
+// hauteur à la mesure du texte) ; les médias et les liens web restent en version simple jusqu'à l'étape 6.
 // Les cartes sont dessinées à leur taille dans le canvas ; c'est le calque entier qui suit le zoom.
+// Ce qui est cliquable dans une carte porte `data-interactive` : un clic dessus ne la déplace pas.
 
 export const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   note: StickyNote,
@@ -31,10 +36,14 @@ interface Props {
   summary?: CollapsedSummary;
   /** Cadre provisoire pendant un déplacement ou un redimensionnement */
   frame?: Box;
+  /** Rendu d'une note (blocs Markdown venus de Rust) */
+  blocks?: MarkdownBlock[];
+  /** Saisie en cours dans la carte (texte d'une note, titre d'un conteneur) */
+  editing?: boolean;
 }
 
 /** Un élément posé sur le canvas, à sa position dans le canvas */
-export const ItemCard = memo(function ItemCard({ item, summary, frame: moving }: Props) {
+export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, blocks, editing }: Props) {
   const frame = moving ?? box(item.frame);
   const color = tint(item.color);
   const style = {
@@ -51,7 +60,18 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving }:
         style={style}
         data-item-id={item.id}
       >
-        <ContainerHeader item={item} summary={summary} />
+        <ContainerHeader item={item} summary={summary} editing={!!editing} />
+      </div>
+    );
+
+  if (item.kind === "note")
+    return (
+      <div
+        className={`canvas-item card kind-note ${color ? "tinted" : ""} ${editing ? "editing" : ""}`}
+        style={style}
+        data-item-id={item.id}
+      >
+        {editing ? <NoteEditor /> : <NoteBody item={item} blocks={blocks} height={frame.height} />}
       </div>
     );
 
@@ -62,14 +82,14 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving }:
   );
 });
 
-function ContainerHeader({ item, summary }: Props) {
+function ContainerHeader({ item, summary, editing }: { item: CanvasItem; summary?: CollapsedSummary; editing: boolean }) {
   const { t } = useTranslation();
   return (
     <div className="container-header">
       <span className="container-chevron" data-collapse={item.id} title={item.collapsed ? t("Développer") : t("Réduire")}>
         <ChevronRight size={11} strokeWidth={3} />
       </span>
-      <span className="container-title">{item.text || t("Sans titre")}</span>
+      {editing ? <TitleEditor /> : <span className="container-title">{item.text || t("Sans titre")}</span>}
       {item.sharedID && (
         <span title={t("Conteneur synchronisé avec d'autres canvas")}>
           <RefreshCw size={11} strokeWidth={2.5} className="muted" />
@@ -88,11 +108,116 @@ function ContainerHeader({ item, summary }: Props) {
   );
 }
 
+/** Note affichée : rendu Markdown à sa hauteur naturelle, mesurée pour agrandir la carte au besoin */
+function NoteBody({ item, blocks, height }: { item: CanvasItem; blocks?: MarkdownBlock[]; height: number }) {
+  const { t } = useTranslation();
+  const content = useRef<HTMLDivElement>(null);
+  const progress = taskProgress(blocks);
+
+  // Hauteur dont la note a besoin : texte + marges (14 + 14) + ligne des tâches (24), comme en Swift
+  useEffect(() => {
+    const el = content.current;
+    if (!el || !blocks) return;
+    const measure = () => useCanvasStore.getState().noteMeasured(item.id, el.offsetHeight + 28 + (progress ? 24 : 0));
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [item.id, blocks, progress, height]);
+
+  const s = useCanvasStore.getState;
+  return (
+    <>
+      {blocks ? (
+        <div ref={content} className="note-content">
+          <MarkdownView blocks={blocks} onToggle={(line) => s().toggleTask(item.id, line)} />
+        </div>
+      ) : (
+        <p className="card-placeholder">
+          <Pencil size={12} /> {t("Double-clique pour écrire")}
+        </p>
+      )}
+      {progress && (
+        <span className="note-progress">
+          <ListChecks size={11} /> {progress}
+        </span>
+      )}
+      <div className="note-actions">
+        <button data-interactive title={t("Modifier dans la carte")} onClick={() => s().beginEditing(item.id, "card")}>
+          <Pencil size={11} />
+        </button>
+        <button data-interactive title={t("Ouvrir l'éditeur complet")} onClick={() => s().beginEditing(item.id, "full")}>
+          <Maximize2 size={11} />
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** Saisie du texte d'une note, dans la carte */
+function NoteEditor() {
+  const draft = useCanvasStore((s) => s.draft);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+    return registerTextField(el);
+  }, []);
+  return (
+    <textarea
+      ref={ref}
+      className="note-editor"
+      data-interactive
+      data-scrollable
+      value={draft}
+      spellCheck
+      onChange={(e) => useCanvasStore.getState().setDraft(e.target.value)}
+      onKeyDown={(e) => {
+        // Échap ou ⌘↩ : terminer (`endEditing`)
+        if (e.key === "Escape" || (e.key === "Enter" && e.metaKey)) {
+          e.preventDefault();
+          e.stopPropagation();
+          void useCanvasStore.getState().endEditing();
+        }
+      }}
+    />
+  );
+}
+
+/** Saisie du titre d'un conteneur, dans son en-tête */
+function TitleEditor() {
+  const { t } = useTranslation();
+  const draft = useCanvasStore((s) => s.draft);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    ref.current?.select();
+  }, []);
+  const end = () => void useCanvasStore.getState().endEditing();
+  return (
+    <input
+      ref={ref}
+      className="container-title-editor"
+      data-interactive
+      value={draft}
+      placeholder={t("Titre du conteneur")}
+      onChange={(e) => useCanvasStore.getState().setDraft(e.target.value)}
+      onBlur={end}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          end();
+        }
+      }}
+    />
+  );
+}
+
 function CardContent({ item }: { item: CanvasItem }) {
   const { t } = useTranslation();
   switch (item.kind) {
-    case "note":
-      return item.text ? <NotePreview text={item.text} /> : <p className="card-placeholder">{t("Double-clique pour écrire")}</p>;
     case "voice":
       return (
         <div className="card-row">
@@ -127,35 +252,6 @@ function CardContent({ item }: { item: CanvasItem }) {
     }
   }
 }
-
-/** Aperçu d'une note : titres, listes, tâches et citations, ligne par ligne (le vrai rendu : étape 4) */
-function NotePreview({ text }: { text: string }) {
-  const lines = text.split("\n");
-  return (
-    <div className="note-preview">
-      {lines.map((line, i) => {
-        const heading = /^(#{1,6})\s+(.*)$/.exec(line);
-        if (heading) return <p key={i} className={`note-h${Math.min(heading[1].length, 3)}`}>{inline(heading[2])}</p>;
-        const task = /^\s*[-*•]\s+\[([ xX])\]\s?(.*)$/.exec(line);
-        if (task)
-          return (
-            <p key={i} className={`note-task ${task[1] !== " " ? "done" : ""}`}>
-              <span className="note-checkbox" />
-              {inline(task[2])}
-            </p>
-          );
-        const bullet = /^\s*[-*•]\s+(.*)$/.exec(line);
-        if (bullet) return <p key={i} className="note-bullet">{inline(bullet[1])}</p>;
-        const quote = /^>\s?(.*)$/.exec(line);
-        if (quote) return <p key={i} className="note-quote">{inline(quote[1])}</p>;
-        return <p key={i}>{line ? inline(line) : " "}</p>;
-      })}
-    </div>
-  );
-}
-
-/** Retire les marques de mise en forme en ligne (`**`, `` ` ``) en attendant le vrai rendu */
-const inline = (s: string) => s.replaceAll("**", "").replaceAll("`", "");
 
 function host(url: string | undefined): string {
   if (!url) return "";

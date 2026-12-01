@@ -105,7 +105,8 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   select: async (id) => {
     const canvas = useCanvasStore.getState();
-    // La vue du canvas qu'on quitte est enregistrée avant d'en ouvrir un autre
+    // Le canvas qu'on quitte est enregistré (saisie en cours comprise) avant d'en ouvrir un autre
+    await canvas.endEditing();
     await canvas.flush();
     canvas.clear();
     set({ selectedId: id, opened: null, openError: null });
@@ -146,6 +147,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   importSwift: async (replace) => {
     // Rust ferme le canvas ouvert pendant la copie : sa vue est enregistrée avant
     const canvas = useCanvasStore.getState();
+    await canvas.endEditing();
     await canvas.flush();
     canvas.clear();
     try {

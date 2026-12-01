@@ -91,6 +91,11 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   `CanvasDocument::apply`, avec un test dans `tests/edit_tests.rs`. La page anime le geste (`gesture` dans
   `canvasStore.ts`) et n'envoie que le résultat, au relâchement (`canvas_edit`) ; elle garde l'aperçu jusqu'à
   l'arrivée de la nouvelle scène.
+- Double-clic sur le canvas : reconnu dans `useCanvasPointer` à partir des appuis (500 ms, 6 points), et
+  l'élément visé trouvé par la géométrie de la scène (`hitItem`). Ne pas utiliser l'événement `dblclick` :
+  la capture du pointeur et WebKit l'adressent à la surface au lieu de la carte.
+- Ce qui est cliquable dans une carte (case, lien, bouton, champ) porte `data-interactive` : un clic dessus
+  ne sélectionne ni ne déplace la carte. Un champ qui défile lui-même porte `data-scrollable`.
 - Historique : chaque `CanvasEdit` qui change le document fait une entrée (instantané complet, 100 au plus),
   sauf `is_silent()`. Un geste continu passe le même `group` à `canvas_edit` pour ne faire qu'une entrée ;
   `canvas_end_group` le termine. Annuler / rétablir : `canvas_undo` / `canvas_redo`. L'historique est
@@ -113,7 +118,7 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 3b. Canvas : édition spatiale | Fait : `CanvasEdit` (10 tests), clic, ⇧ / ⌘ clic, ⌘A, Échap, rectangle (conteneur pris seulement s'il est entier), déplacement avec aperçu et conteneur visé, rangement dans les conteneurs et croissance à l'arrivée, flèches (1 / 10 pt), redimensionnement 4 coins + 4 côtés (tailles minimales, proportions, conteneur réduit), poignées « + » et création de liens, clic sur un lien, Suppr, chevron des conteneurs |
 | 3c. Liens aux côtés choisis | Fait : en tirant un lien, les 4 points d'accroche de la carte visée apparaissent ; lâché sur un point, le lien garde ce côté et celui du « + » de départ (`fromSide` / `toSide`, fixes quand on déplace les cartes) ; lâché sur la carte, il reste automatique. `CanvasEdit::SetConnectionSides` pour revenir à l'automatique (menu du lien à l'étape 5). 7 tests Rust, 3 vitest |
 | 4a. Historique et enregistrement | Fait : historique dans la session Rust (`History`, 2 tests), ⌘Z / ⇧⌘Z, enregistrement en continu / toutes les N minutes / désactivé, ⌘S, voyant vert / orange / rouge dans l'en-tête, enregistrement à l'arrière-plan seulement si l'automatique est activé |
-| 4b. Notes | À faire : écriture dans la carte, barre Markdown, rendu, cases à cocher, hauteur automatique, éditeur complet, double-clic, note vide supprimée, titre des conteneurs |
+| 4b. Notes | Fait : rendu Markdown (blocs par Rust dans la scène, mise en forme dans la ligne par `markdown/inline.ts`, 3 tests), cases à cocher, compteur de tâches, saisie dans la carte (une entrée d'historique par saisie), barre Markdown (`markdown_apply`), éditeur complet flottant (code / aperçu, copier, supprimer), double-clic (fond : nouvelle note ; note, conteneur : saisie), note neuve laissée vide supprimée sans trace, titre des conteneurs, hauteur des notes à la mesure du texte (`FitNotes`, hors historique, 1 400 au plus). 3 tests Rust |
 | 5. Bibliothèque et interface | À faire |
 | 6. Médias et liens web | À faire |
 | 7. Notes vocales | À faire |
@@ -157,7 +162,14 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
   À ⌘Q, Rust enregistre le canvas ouvert avec la dernière vue reçue.
 - Le style du fond (points, quadrillage, uni) et l'affichage de la miniature ne sont pas encore réglables
   (étape 5) : points et miniature visibles.
-- Pas encore de création au double-clic : étape 4b, avec l'écriture des notes.
+- Saisie d'une note : envoyée à Rust 400 ms après la dernière frappe (en Swift, à chaque frappe), et tout de
+  suite avec ⌘S, au changement de canvas, à la fermeture de la fenêtre et au passage à l'arrière-plan. Un
+  ⌘Q en pleine saisie peut perdre ces 400 dernières millisecondes.
+- Éditeur complet : pas de bouton « Dupliquer » (la duplication arrive avec les menus, étape 5) ni de
+  bouton « nouvelle note dans l'éditeur complet » (barre d'outils, étape 5).
+- Mise en forme dans une ligne : lecteur maison (`inline.ts`) à la place d'`AttributedString` ; gras,
+  italique, code, barré, liens (ouverts dans le navigateur), caractères échappés.
+- Double-clic sur une image, une vidéo, un document, une note vocale ou un lien : étape 6.
 - ⌘Z / ⇧⌘Z sont des raccourcis de la page tant que les menus natifs n'existent pas (étape 8) ; dans un
   champ de texte, ils restent ceux du champ.
 - Magnétisme de la grille et type des prochains liens : valeurs par défaut de la version Swift (pas de

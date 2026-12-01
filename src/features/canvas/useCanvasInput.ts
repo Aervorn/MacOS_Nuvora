@@ -44,6 +44,8 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
     let pinchStart = 1;
 
     const onWheel = (e: WheelEvent) => {
+      // Texte long en cours de saisie : il défile lui-même (sans ⌘ ni pincement)
+      if (!e.ctrlKey && !e.metaKey && (e.target as Element | null)?.closest?.("[data-scrollable]")) return;
       e.preventDefault();
       const unit = e.deltaMode === 1 ? LINE_HEIGHT : e.deltaMode === 2 ? el.clientHeight : 1;
       const dx = e.deltaX * unit;

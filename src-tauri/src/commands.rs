@@ -5,7 +5,9 @@
 
 use std::sync::Mutex;
 
+use nuvora_core::markdown::{Edit as MarkdownEdit, NoteMarkdown, TextRange};
 use nuvora_core::{
+    MarkdownBlock,
     CanvasEdit, CanvasEntry, CanvasScene, EditOutcome, HistoryState, Id, ItemColor, LibraryFolder, LibraryIndex, Viewport,
 };
 use nuvora_storage::{
@@ -214,7 +216,7 @@ pub fn canvas_edit(state: State<LibraryState>, id: Id, edit: CanvasEdit, group: 
 pub fn canvas_undo(state: State<LibraryState>, id: Id) -> CommandResult<Edited> {
     with_canvas(&state, id, |_, session| {
         let undone = session.undo();
-        let outcome = EditOutcome { changed: undone.is_some(), selected_link: None };
+        let outcome = EditOutcome { changed: undone.is_some(), ..Default::default() };
         Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone })
     })
 }
@@ -224,7 +226,7 @@ pub fn canvas_undo(state: State<LibraryState>, id: Id) -> CommandResult<Edited> 
 pub fn canvas_redo(state: State<LibraryState>, id: Id) -> CommandResult<Edited> {
     with_canvas(&state, id, |_, session| {
         let redone = session.redo();
-        let outcome = EditOutcome { changed: redone.is_some(), selected_link: None };
+        let outcome = EditOutcome { changed: redone.is_some(), ..Default::default() };
         Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: redone })
     })
 }
@@ -246,6 +248,26 @@ pub struct Edited {
     history: HistoryState,
     /// Modification annulée ou rétablie (`canvas_undo`, `canvas_redo`)
     undone: Option<String>,
+}
+
+/// Rendu Markdown d'un texte (aperçu de l'éditeur complet)
+#[tauri::command]
+pub fn markdown_blocks(text: String) -> Vec<MarkdownBlock> {
+    NoteMarkdown::blocks(&text)
+}
+
+/// Mise en forme de la barre Markdown : nouveau texte et sélection à rétablir (en unités UTF-16, comme
+/// `selectionStart` / `selectionEnd` d'un champ de texte)
+#[tauri::command]
+pub fn markdown_apply(edit: MarkdownEdit, text: String, selection: TextRange, placeholder: String) -> Formatted {
+    let (text, selection) = NoteMarkdown::apply(&edit, &text, selection, &placeholder);
+    Formatted { text, selection }
+}
+
+#[derive(Serialize)]
+pub struct Formatted {
+    text: String,
+    selection: TextRange,
 }
 
 /// Ferme le canvas ouvert (aucun canvas sélectionné)

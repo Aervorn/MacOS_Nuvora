@@ -22,7 +22,7 @@ function item(kind: ItemKind, x: number, y: number, w: number, h: number, parent
 }
 
 function scene(containers: CanvasItem[], items: CanvasItem[]): CanvasScene {
-  return { containers, items, connections: [], collapsed: [], bounds: null, cardCount: items.length, containerCount: containers.length };
+  return { containers, items, connections: [], collapsed: [], bounds: null, cardCount: items.length, containerCount: containers.length, notes: {} };
 }
 
 describe("index de la scène", () => {

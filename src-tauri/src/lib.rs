@@ -31,6 +31,8 @@ pub fn run() {
             commands::canvas_undo,
             commands::canvas_redo,
             commands::canvas_end_group,
+            commands::markdown_blocks,
+            commands::markdown_apply,
             commands::canvas_close,
             commands::canvas_save,
             commands::folder_create,

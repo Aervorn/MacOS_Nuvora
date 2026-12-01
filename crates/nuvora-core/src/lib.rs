@@ -21,7 +21,7 @@ pub mod ops;
 pub mod scene;
 pub mod shared;
 
-pub use edit::{CanvasEdit, EditOutcome};
+pub use edit::{CanvasEdit, EditOutcome, NoteHeight};
 pub use history::{History, HistoryState};
 pub use geometry::{CanvasTransform, ConnectionCurve, Point, Rect, Size};
 pub use ids::{Id, Timestamp};

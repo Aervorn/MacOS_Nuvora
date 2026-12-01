@@ -12,4 +12,8 @@ changed: boolean,
 /**
  * Lien à sélectionner : celui qui vient d'être créé, ou le lien existant qu'on a retracé
  */
-selectedLink: Id | null, };
+selectedLink: Id | null, 
+/**
+ * Élément créé (nouvelle note), à sélectionner
+ */
+createdItem: Id | null, };
