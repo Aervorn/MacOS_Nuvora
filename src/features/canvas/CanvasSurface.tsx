@@ -5,7 +5,9 @@ import { useCanvasStore } from "./canvasStore";
 import { ConnectionsLayer } from "./ConnectionsLayer";
 import { CULL_MARGIN, box, gridScreenStep, inset, intersects, visibleWorld } from "./geometry";
 import { ItemCard } from "./ItemCard";
+import { SelectionLayer } from "./SelectionLayer";
 import { useCanvasInput } from "./useCanvasInput";
+import { useCanvasPointer } from "./useCanvasPointer";
 
 // La surface infinie (`CanvasView.swift`) : fond, conteneurs, liens, puis les autres éléments.
 // Un seul calque « monde » reçoit la transformation (décalage + zoom) ; les cartes y sont posées dans les
@@ -24,8 +26,12 @@ export function CanvasSurface({ gridStyle = "dots" }: { gridStyle?: GridStyle })
   const moving = useCanvasStore((s) => s.moving);
   const panReady = useCanvasStore((s) => s.spacePanning || s.handMode);
   const setViewSize = useCanvasStore((s) => s.setViewSize);
+  const frames = useCanvasStore((s) => s.gesture.frames);
+  const marquee = useCanvasStore((s) => s.gesture.marquee);
+  const selectedLink = useCanvasStore((s) => s.selectedLink);
 
   useCanvasInput(ref);
+  useCanvasPointer(ref);
 
   // Taille de la vue (cadrage initial, miniature, zoom au centre)
   useEffect(() => {
@@ -50,7 +56,12 @@ export function CanvasSurface({ gridStyle = "dots" }: { gridStyle?: GridStyle })
     [scene],
   );
   const containers = useMemo(() => scene?.containers.filter((i) => intersects(box(i.frame), area)) ?? [], [scene, area]);
-  const items = useMemo(() => scene?.items.filter((i) => intersects(box(i.frame), area)) ?? [], [scene, area]);
+  const visibleItems = useMemo(() => scene?.items.filter((i) => intersects(box(i.frame), area)) ?? [], [scene, area]);
+  // Pendant un déplacement, les cartes déplacées passent au-dessus des autres (l'ordre enregistré ne change pas)
+  const items = useMemo(
+    () => (frames ? [...visibleItems.filter((i) => !frames.has(i.id)), ...visibleItems.filter((i) => frames.has(i.id))] : visibleItems),
+    [visibleItems, frames],
+  );
 
   // Fond : points ou quadrillage dont le pas suit le zoom (`GridBackground`)
   const step = gridScreenStep(zoom);
@@ -79,13 +90,20 @@ export function CanvasSurface({ gridStyle = "dots" }: { gridStyle?: GridStyle })
           style={{ transform: `translate(${offsetX}px, ${offsetY}px) scale(${zoom})` }}
         >
           {containers.map((item) => (
-            <ItemCard key={item.id} item={item} summary={summaries.get(item.id)} />
+            <ItemCard key={item.id} item={item} summary={summaries.get(item.id)} frame={frames?.get(item.id)} />
           ))}
-          <ConnectionsLayer connections={scene.connections} zoom={zoom} area={area} />
+          <ConnectionsLayer connections={scene.connections} zoom={zoom} area={area} frames={frames} selected={selectedLink} />
           {items.map((item) => (
-            <ItemCard key={item.id} item={item} />
+            <ItemCard key={item.id} item={item} frame={frames?.get(item.id)} />
           ))}
+          <SelectionLayer />
         </div>
+      )}
+      {marquee && (
+        <div
+          className="marquee"
+          style={{ transform: `translate(${marquee.x}px, ${marquee.y}px)`, width: marquee.width, height: marquee.height }}
+        />
       )}
     </div>
   );

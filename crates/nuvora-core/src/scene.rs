@@ -16,8 +16,14 @@ use crate::model::{CanvasDocument, CanvasItem, Connection, ItemKind};
 /// Lien à dessiner, avec les cadres de ses deux extrémités visibles.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, PartialEq, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct VisibleConnection {
     pub link: Connection,
+    /// Extrémités affichées (un élément masqué est remplacé par son conteneur réduit)
+    #[serde(rename = "fromID")]
+    pub from_id: Id,
+    #[serde(rename = "toID")]
+    pub to_id: Id,
     pub from: Rect,
     pub to: Rect,
 }
@@ -75,6 +81,8 @@ impl CanvasDocument {
             }
             result.push(VisibleConnection {
                 link: link.clone(),
+                from_id: a,
+                to_id: b,
                 from: self.items[ia].frame,
                 to: self.items[ib].frame,
             });

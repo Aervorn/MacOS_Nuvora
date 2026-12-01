@@ -55,5 +55,8 @@
   "Zoom arrière (⌘−)": "Zoom Out (⌘−)",
   "Zoom avant (⌘+)": "Zoom In (⌘+)",
   "1 élément dans ce conteneur": "1 item in this container",
-  "{{count}} éléments dans ce conteneur": "{{count}} items in this container"
+  "{{count}} éléments dans ce conteneur": "{{count}} items in this container",
+  "Développer": "Expand",
+  "Réduire": "Collapse",
+  "Tirer vers un autre élément pour les relier": "Drag to another item to link them"
 }

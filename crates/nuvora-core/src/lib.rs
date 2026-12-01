@@ -8,6 +8,7 @@
 //! Le format JSON est celui de la version Swift (`JSONEncoder` avec `.sortedKeys` et dates ISO 8601) :
 //! identifiants en majuscules, dates à la seconde, rectangles `[[x, y], [largeur, hauteur]]`.
 
+pub mod edit;
 pub mod geometry;
 pub mod helpers;
 pub mod ids;
@@ -19,6 +20,7 @@ pub mod ops;
 pub mod scene;
 pub mod shared;
 
+pub use edit::{CanvasEdit, EditOutcome};
 pub use geometry::{CanvasTransform, ConnectionCurve, Point, Rect, Size};
 pub use ids::{Id, Timestamp};
 pub use library::{CanvasEntry, LibraryFolder, LibraryIndex};

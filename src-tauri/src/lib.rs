@@ -27,7 +27,7 @@ pub fn run() {
             commands::canvas_set_color,
             commands::canvas_open,
             commands::canvas_scene,
-            commands::canvas_save_view,
+            commands::canvas_edit,
             commands::canvas_close,
             commands::canvas_save,
             commands::folder_create,

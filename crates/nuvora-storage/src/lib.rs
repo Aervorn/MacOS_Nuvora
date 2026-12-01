@@ -55,6 +55,8 @@ mod bindings {
         nuvora_core::CanvasFile::export_all(&config).unwrap();
         nuvora_core::SharedFile::export_all(&config).unwrap();
         nuvora_core::MarkdownBlock::export_all(&config).unwrap();
+        nuvora_core::CanvasEdit::export_all(&config).unwrap();
+        nuvora_core::EditOutcome::export_all(&config).unwrap();
         nuvora_core::markdown::NoteTask::export_all(&config).unwrap();
         nuvora_core::markdown::Edit::export_all(&config).unwrap();
         nuvora_core::markdown::TextRange::export_all(&config).unwrap();

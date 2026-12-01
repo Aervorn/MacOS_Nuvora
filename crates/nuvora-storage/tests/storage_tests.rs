@@ -338,7 +338,8 @@ fn session_keeps_the_document_and_saves_the_view() {
     assert!(session.set_viewport(nuvora_core::Viewport { offset_x: 0.0, offset_y: 0.0, zoom: 0.0 }).is_err());
     session.set_viewport(nuvora_core::Viewport { offset_x: 12.0, offset_y: -40.0, zoom: 9.0 }).unwrap();
 
-    let saved = lib.save_session(&mut session, false).unwrap();
+    assert!(!session.is_dirty());
+    let saved = lib.save_session(&mut session).unwrap();
     assert_eq!(saved.entry.modified_at, entry.modified_at, "seule la vue a changé");
     let file = read_file(&lib, entry.id);
     let viewport = file.viewport.unwrap();
@@ -349,9 +350,20 @@ fn session_keeps_the_document_and_saves_the_view() {
     let (_, view) = lib.open_session(entry.id).unwrap();
     assert_eq!(view.viewport.unwrap().zoom, 4.0);
 
+    // Une modification : le contenu est enregistré et la bibliothèque mise à jour
+    let first = session.file().document.items[0].id;
+    let outcome = session.apply(&nuvora_core::CanvasEdit::Delete { ids: vec![first] });
+    assert!(outcome.changed && session.is_dirty());
+    std::thread::sleep(std::time::Duration::from_millis(1100)); // dates à la seconde
+    let saved = lib.save_session(&mut session).unwrap();
+    assert!(!session.is_dirty());
+    assert_eq!(saved.entry.card_count, Some(1));
+    assert_ne!(saved.entry.modified_at, entry.modified_at);
+    assert_eq!(read_file(&lib, entry.id).document.items.len(), 1);
+
     // Canvas supprimé : la session ne réécrit rien
     lib.delete_canvas(entry.id).unwrap();
-    assert!(lib.save_session(&mut session, false).is_err());
+    assert!(lib.save_session(&mut session).is_err());
     assert!(!lib.canvas_dir(entry.id).exists());
 }
 

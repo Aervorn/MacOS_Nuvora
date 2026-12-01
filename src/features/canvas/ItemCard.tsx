@@ -6,7 +6,7 @@ import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { CollapsedSummary } from "../../bindings/CollapsedSummary";
 import type { ItemColor } from "../../bindings/ItemColor";
 import type { ItemKind } from "../../bindings/ItemKind";
-import { box } from "./geometry";
+import { box, type Box } from "./geometry";
 
 // Cartes du canvas, en version simple pour l'étape 3a : chaque type a sa forme et son titre ; le vrai
 // contenu (Markdown complet, images, lecteurs audio et vidéo, aperçus de liens) arrive aux étapes 4 et 6.
@@ -29,11 +29,13 @@ interface Props {
   item: CanvasItem;
   /** Résumé affiché dans l'en-tête d'un conteneur réduit */
   summary?: CollapsedSummary;
+  /** Cadre provisoire pendant un déplacement ou un redimensionnement */
+  frame?: Box;
 }
 
 /** Un élément posé sur le canvas, à sa position dans le canvas */
-export const ItemCard = memo(function ItemCard({ item, summary }: Props) {
-  const frame = box(item.frame);
+export const ItemCard = memo(function ItemCard({ item, summary, frame: moving }: Props) {
+  const frame = moving ?? box(item.frame);
   const color = tint(item.color);
   const style = {
     transform: `translate(${frame.x}px, ${frame.y}px)`,
@@ -44,13 +46,17 @@ export const ItemCard = memo(function ItemCard({ item, summary }: Props) {
 
   if (item.kind === "container")
     return (
-      <div className={`canvas-item container ${item.collapsed ? "collapsed" : ""} ${color ? "tinted" : ""}`} style={style}>
+      <div
+        className={`canvas-item container ${item.collapsed ? "collapsed" : ""} ${color ? "tinted" : ""}`}
+        style={style}
+        data-item-id={item.id}
+      >
         <ContainerHeader item={item} summary={summary} />
       </div>
     );
 
   return (
-    <div className={`canvas-item card kind-${item.kind} ${color ? "tinted" : ""}`} style={style}>
+    <div className={`canvas-item card kind-${item.kind} ${color ? "tinted" : ""}`} style={style} data-item-id={item.id}>
       <CardContent item={item} />
     </div>
   );
@@ -60,7 +66,9 @@ function ContainerHeader({ item, summary }: Props) {
   const { t } = useTranslation();
   return (
     <div className="container-header">
-      <ChevronRight size={11} strokeWidth={3} className="container-chevron" />
+      <span className="container-chevron" data-collapse={item.id} title={item.collapsed ? t("Développer") : t("Réduire")}>
+        <ChevronRight size={11} strokeWidth={3} />
+      </span>
       <span className="container-title">{item.text || t("Sans titre")}</span>
       {item.sharedID && (
         <span title={t("Conteneur synchronisé avec d'autres canvas")}>

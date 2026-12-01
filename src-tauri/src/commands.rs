@@ -5,7 +5,7 @@
 
 use std::sync::Mutex;
 
-use nuvora_core::{CanvasEntry, CanvasFile, CanvasScene, Id, ItemColor, LibraryFolder, LibraryIndex, Viewport};
+use nuvora_core::{CanvasEdit, CanvasEntry, CanvasScene, EditOutcome, Id, ItemColor, LibraryFolder, LibraryIndex, Viewport};
 use nuvora_storage::{
     import_from, CanvasSession, ContainerInsert, ContainerRef, ImportReport, Language, Library, LoadReport, OpenedSession,
     SavedCanvas, SourceStatus,
@@ -57,7 +57,7 @@ fn flush_if_open(workspace: &mut Workspace, ids: &[Id]) -> CommandResult<()> {
     let Workspace { library, canvas } = workspace;
     if let (Some(library), Some(session)) = (library.as_mut(), canvas.as_mut()) {
         if ids.contains(&session.id()) {
-            library.save_session(session, false)?;
+            library.save_session(session)?;
         }
     }
     Ok(())
@@ -162,7 +162,7 @@ pub fn save_on_exit(state: &LibraryState) {
     let Ok(mut guard) = state.0.lock() else { return };
     let Workspace { library, canvas } = &mut *guard;
     if let (Some(library), Some(session)) = (library.as_mut(), canvas.as_mut()) {
-        if let Err(e) = library.save_session(session, false) {
+        if let Err(e) = library.save_session(session) {
             eprintln!("Nuvora : canvas non enregistré à la sortie : {e}");
         }
     }
@@ -186,14 +186,31 @@ pub fn canvas_scene(state: State<LibraryState>, id: Id) -> CommandResult<CanvasS
     with_canvas(&state, id, |_, session| Ok(session.scene()))
 }
 
-/// Enregistre la position de la vue du canvas ouvert (la page l'envoie peu après le dernier mouvement,
-/// et avant de changer de canvas)
+/// Enregistre le canvas ouvert avec la position de la vue que la page envoie (peu après le dernier
+/// mouvement ou la dernière modification, et avant de changer de canvas). Le contenu n'est réécrit dans la
+/// bibliothèque (date, nombre de cartes) que s'il a changé.
 #[tauri::command]
-pub fn canvas_save_view(state: State<LibraryState>, id: Id, viewport: Viewport) -> CommandResult<SavedCanvas> {
+pub fn canvas_save(state: State<LibraryState>, id: Id, viewport: Viewport) -> CommandResult<SavedCanvas> {
     with_canvas(&state, id, |lib, session| {
         session.set_viewport(viewport)?;
-        lib.save_session(session, false)
+        lib.save_session(session)
     })
+}
+
+/// Modification du canvas ouvert, à la fin d'un geste ; renvoie la nouvelle scène
+#[tauri::command]
+pub fn canvas_edit(state: State<LibraryState>, id: Id, edit: CanvasEdit) -> CommandResult<Edited> {
+    with_canvas(&state, id, |_, session| {
+        let outcome = session.apply(&edit);
+        Ok(Edited { scene: session.scene(), outcome })
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Edited {
+    scene: CanvasScene,
+    outcome: EditOutcome,
 }
 
 /// Ferme le canvas ouvert (aucun canvas sélectionné)
@@ -201,16 +218,6 @@ pub fn canvas_save_view(state: State<LibraryState>, id: Id, viewport: Viewport) 
 pub fn canvas_close(state: State<LibraryState>) -> CommandResult<()> {
     lock(&state)?.canvas = None;
     Ok(())
-}
-
-/// Ancienne commande d'enregistrement (document envoyé par la page). Gardée pour un canvas qui n'est pas
-/// le canvas ouvert ; le canvas ouvert s'enregistre depuis sa session.
-#[tauri::command]
-pub fn canvas_save(state: State<LibraryState>, id: Id, file: CanvasFile, content_changed: bool) -> CommandResult<SavedCanvas> {
-    if lock(&state)?.canvas.as_ref().is_some_and(|s| s.id() == id) {
-        return Err("ce canvas est ouvert : il s'enregistre depuis sa session".into());
-    }
-    with_library(&state, |lib| lib.save_canvas(id, file, content_changed))
 }
 
 /// Développement seulement (refusée dans l'app empaquetée) : crée un canvas d'environ `count` éléments

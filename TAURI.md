@@ -32,13 +32,13 @@ NUVORA_DATA_DIR="$HOME/Library/Application Support/Nuvora" cargo test -p nuvora-
 
 | Dossier | Rôle |
 | --- | --- |
-| `crates/nuvora-core/` | Modèle et logique, portés de `Nuvora/Core` : aucun accès au disque, au réseau ni à macOS. Se teste seul, y compris sous Linux. `scene.rs` : ce que la page dessine (ordre d'affichage, liens visibles, conteneurs réduits). |
+| `crates/nuvora-core/` | Modèle et logique, portés de `Nuvora/Core` : aucun accès au disque, au réseau ni à macOS. Se teste seul, y compris sous Linux. `scene.rs` : ce que la page dessine (ordre d'affichage, liens visibles, conteneurs réduits). `edit.rs` : les modifications envoyées par la page (`CanvasEdit`). |
 | `crates/nuvora-storage/` | Tout l'accès au disque (porté de `LibraryStore`, `SharedStore` et de l'enregistrement de `CanvasStore`) : bibliothèque, canvas, conteneurs partagés, import depuis la version Swift. `session.rs` : le canvas ouvert. `dev.rs` : canvas de test de 500 éléments. Pas de Tauri : se teste seul, sur des dossiers temporaires. |
 | `src-tauri/` | App Tauri : démarrage (`lib.rs`), commandes (`commands.rs`, simples relais vers `nuvora-storage`), emplacement des données (`paths.rs`) |
 | `src/bindings/` | Types TypeScript **générés** depuis le Rust par `cargo test` (ts-rs). Ne pas les modifier à la main. |
 | `src/app/` | Coque de la page, état global (`store.ts`, zustand) |
 | `src/features/` | Une vue par partie de l'app (`sidebar`, `library`, `migration`, `canvas`) |
-| `src/features/canvas/` | Le canvas : `canvasStore.ts` (vue, gestes, enregistrement de la vue), `CanvasSurface` (calque monde, culling, grille), `ConnectionsLayer` (liens SVG), `ItemCard`, `Minimap`, `useCanvasInput` (molette, pincement, clavier), `geometry.ts` (copie de `geometry.rs`, testée par vitest) |
+| `src/features/canvas/` | Le canvas : `canvasStore.ts` (vue, sélection, geste en cours, modifications, enregistrement), `CanvasSurface` (calque monde, culling, grille), `ConnectionsLayer` (liens SVG), `ItemCard`, `SelectionLayer` (cadres, poignées, lien en cours), `Minimap`, `useCanvasInput` (molette, pincement, clavier), `useCanvasPointer` (clics et glisser), `geometry.ts` (copie de `geometry.rs`) et `sceneIndex.ts` (parents, conteneur visé, contraintes de taille, copiés de `ops.rs`), testés par vitest |
 | `src/ui/` | Composants partagés (`ContextMenu`, `InlineRename`) |
 | `src/lib/ipc.ts` | Tous les appels au Rust |
 | `src/styles/tokens.css` | Variables (couleurs, typo, rayons) ; les couleurs ne s'écrivent qu'ici |
@@ -82,9 +82,15 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   `export_typescript_bindings` (`crates/nuvora-storage/src/lib.rs`), puis `cargo test` : `src/bindings/` est à jour.
 - Toute écriture passe par `fsutil::write_atomic`, toute suppression par `fsutil::move_to_trash`
   (sauf le nettoyage des fichiers inutilisés d'`assets/`, définitif comme en Swift).
-- Le canvas ouvert s'enregistre depuis sa session (`canvas_save_view`, puis les opérations de l'étape 3b) ;
-  `canvas_save` (document envoyé par la page) est refusé pour lui. Dupliquer un canvas ou préparer l'insertion
-  d'un conteneur enregistre d'abord la session côté Rust (`flush_if_open`).
+- Le canvas ouvert s'enregistre depuis sa session : `canvas_save(id, viewport)` écrit le document de la
+  session, et ne met à jour la bibliothèque (date, nombre de cartes) que si le contenu a changé. La page
+  n'envoie jamais le document. Dupliquer un canvas ou préparer l'insertion d'un conteneur enregistre d'abord
+  la session côté Rust (`flush_if_open`).
+- Nouvelle modification du canvas : une variante de `CanvasEdit` (`edit.rs`), appliquée par
+  `CanvasDocument::apply`, avec un test dans `tests/edit_tests.rs`. La page anime le geste (`gesture` dans
+  `canvasStore.ts`) et n'envoie que le résultat, au relâchement (`canvas_edit`) ; elle garde l'aperçu jusqu'à
+  l'arrivée de la nouvelle scène.
+- Toute modification de `sceneIndex.ts` se reporte dans `ops.rs` / `model.rs` (et inversement).
 - Avant d'ouvrir un autre canvas, la page enregistre la vue du canvas qu'elle quitte (`useCanvasStore.flush`).
 - Toute modification de `geometry.ts` se reporte dans `geometry.rs` (et inversement) ; les tests comparent les mêmes cas.
 
@@ -96,7 +102,7 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 1. Cœur Rust | Fait : `nuvora-core`, 35 tests portés, 5 tests de compatibilité + 1 test sur les vraies données |
 | 2. Stockage et commandes | Fait : `nuvora-storage` (13 tests), 23 commandes Tauri, types générés, barre latérale réelle, import depuis la version Swift |
 | 3a. Canvas : affichage et navigation | Fait : session Rust + scène (5 tests), calque monde, zoom ancré (⌘ + molette, pincement), défilement, Espace + glisser, mode main (H / V), ⌘0 / ⌘1 / ⌘+ / ⌘−, grille adaptative, culling (+200 pt), cartes simples des 7 types, liens Bézier en SVG avec flèches et libellés, conteneurs réduits, miniature, vue enregistrée (600 ms, changement de canvas, fermeture, ⌘Q) |
-| 3b. Canvas : édition spatiale | À faire : sélection, rectangle, déplacement avec grille, flèches, redimensionnement, appartenance aux conteneurs, création de liens, double-clic |
+| 3b. Canvas : édition spatiale | Fait : `CanvasEdit` (10 tests), clic, ⇧ / ⌘ clic, ⌘A, Échap, rectangle (conteneur pris seulement s'il est entier), déplacement avec aperçu et conteneur visé, rangement dans les conteneurs et croissance à l'arrivée, flèches (1 / 10 pt), redimensionnement 4 coins + 4 côtés (tailles minimales, proportions, conteneur réduit), poignées « + » et création de liens, clic sur un lien, Suppr, chevron des conteneurs |
 | 4. Historique, sauvegarde, notes | À faire |
 | 5. Bibliothèque et interface | À faire |
 | 6. Médias et liens web | À faire |
@@ -137,3 +143,10 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
   (les modes périodique et manuel arrivent à l'étape 4). À ⌘Q, Rust enregistre la dernière vue reçue.
 - Le style du fond (points, quadrillage, uni) et l'affichage de la miniature ne sont pas encore réglables
   (étape 5) : points et miniature visibles.
+- Pas encore d'annulation (⌘Z) ni de création au double-clic : étape 4 (l'historique et l'écriture des notes
+  arrivent ensemble). Les modifications sont donc définitives d'ici là (dans `Nuvora-dev` seulement).
+- Magnétisme de la grille et type des prochains liens : valeurs par défaut de la version Swift (pas de
+  magnétisme ; flèche vers la cible, trait plein, neutre) jusqu'aux réglages et au menu de la barre d'outils
+  (étape 5). Pas encore de menus contextuels ni de ⌘G (étape 5).
+- Pendant un déplacement ou un redimensionnement, les conteneurs ne s'agrandissent qu'au relâchement (en
+  Swift, en direct). Les cartes déplacées passent au-dessus des autres le temps du geste.

@@ -7,7 +7,7 @@ import type { Id } from "../bindings/Id";
 import type { Language } from "../bindings/Language";
 import type { LibraryIndex } from "../bindings/LibraryIndex";
 import type { OpenedSession } from "../bindings/OpenedSession";
-import { useCanvasStore } from "../features/canvas/canvasStore";
+import { setOnContentSaved, useCanvasStore } from "../features/canvas/canvasStore";
 
 // État global de l'app (zustand, comme Octopus).
 // Piège noté pour Octopus : un sélecteur ne doit jamais renvoyer un nouveau tableau ou objet à chaque appel
@@ -170,3 +170,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   dismiss: () => set({ error: null, notice: null }),
 }));
+
+// Contenu du canvas enregistré : nombre de cartes et date à jour dans la barre latérale
+setOnContentSaved(() => void useAppStore.getState().refresh());

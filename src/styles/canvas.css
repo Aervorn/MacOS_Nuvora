@@ -251,12 +251,20 @@
 
 .container-chevron {
   flex-shrink: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 22px;
+  height: 22px;
   color: var(--tint, var(--text-secondary));
+}
+
+.container-chevron svg {
   transform: rotate(90deg);
 }
 
-.container.collapsed .container-chevron {
+.container.collapsed .container-chevron svg {
   transform: none;
 }
 
@@ -289,6 +297,88 @@
   left: 0;
   top: 0;
   overflow: visible;
+  pointer-events: none;
+}
+
+/* Zone cliquable le long du trait (le reste du SVG laisse passer les clics) */
+.link-hit {
+  pointer-events: stroke;
+}
+
+.pending-link {
+  fill: var(--accent);
+  stroke: var(--accent);
+  opacity: 0.8;
+}
+
+/* ── Sélection et poignées ───────────────────────────────────────────────── */
+
+.selection-outline {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-style: solid;
+  border-color: var(--accent);
+  pointer-events: none;
+}
+
+/* Conteneur où tomberait l'élément, élément visé par le lien */
+.selection-outline.faint {
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+}
+
+.resize-handle,
+.connect-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.resize-handle.corner::after {
+  content: "";
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.resize-handle.side::after {
+  content: "";
+  width: var(--mark-w);
+  height: var(--mark-h);
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.connect-handle {
+  cursor: crosshair;
+}
+
+.connect-handle::after {
+  content: "";
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 var(--ring) var(--accent) inset;
+}
+
+.connect-handle:hover::after {
+  width: var(--dot-over);
+  height: var(--dot-over);
+  background: var(--accent);
+}
+
+/* Rectangle de sélection, en coordonnées de l'écran */
+.marquee {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 80%, transparent);
   pointer-events: none;
 }
 

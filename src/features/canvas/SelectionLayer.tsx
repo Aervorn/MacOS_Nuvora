@@ -1,0 +1,193 @@
+import { useTranslation } from "react-i18next";
+import type { CanvasItem } from "../../bindings/CanvasItem";
+import type { Id } from "../../bindings/Id";
+import { useCanvasStore } from "./canvasStore";
+import { box, connectionCurve, linkShape, maxX, maxY, midX, midY, type Box } from "./geometry";
+import { indexScene } from "./sceneIndex";
+
+// Ce qui se dessine par-dessus les éléments, dans le calque du canvas : cadre de sélection, poignées de
+// taille (`ResizeHandles`), poignées « + » pour tirer un lien (`ConnectHandle`), lien en cours, élément ou
+// conteneur visé. Les tailles sont données à l'écran comme en Swift, d'où les divisions par le zoom.
+
+const EDGES: { dx: -1 | 0 | 1; dy: -1 | 0 | 1; cursor: string }[] = [
+  { dx: -1, dy: -1, cursor: "nwse-resize" },
+  { dx: 1, dy: -1, cursor: "nesw-resize" },
+  { dx: -1, dy: 1, cursor: "nesw-resize" },
+  { dx: 1, dy: 1, cursor: "nwse-resize" },
+  { dx: 0, dy: -1, cursor: "ns-resize" },
+  { dx: 0, dy: 1, cursor: "ns-resize" },
+  { dx: -1, dy: 0, cursor: "ew-resize" },
+  { dx: 1, dy: 0, cursor: "ew-resize" },
+];
+
+export function SelectionLayer() {
+  const { t } = useTranslation();
+  const scene = useCanvasStore((s) => s.scene);
+  const zoom = useCanvasStore((s) => s.viewport.zoom);
+  const selection = useCanvasStore((s) => s.selection);
+  const hovered = useCanvasStore((s) => s.hovered);
+  const gesture = useCanvasStore((s) => s.gesture);
+  const linkDefaults = useCanvasStore((s) => s.linkDefaults);
+  if (!scene) return null;
+
+  const index = indexScene(scene);
+  const frameOf = (item: CanvasItem): Box => gesture.frames?.get(item.id) ?? box(item.frame);
+  const radius = (item: CanvasItem) => (item.kind === "container" ? 14 : 12);
+  const stroke = 1.5 / zoom;
+  const busy = gesture.frames !== null || gesture.marquee !== null;
+
+  const outline = (item: CanvasItem, faint: boolean) => {
+    const f = frameOf(item);
+    return (
+      <div
+        key={`outline-${item.id}`}
+        className={`selection-outline ${faint ? "faint" : ""}`}
+        style={{
+          transform: `translate(${f.x}px, ${f.y}px)`,
+          width: f.width,
+          height: f.height,
+          borderWidth: stroke,
+          borderRadius: radius(item),
+        }}
+      />
+    );
+  };
+
+  const selected = [...selection].flatMap((id) => {
+    const item = index.byId.get(id);
+    return item ? [item] : [];
+  });
+  const highlighted = [gesture.dropContainer, gesture.target].flatMap((id) => {
+    const item = id && !selection.has(id) ? index.byId.get(id) : undefined;
+    return item ? [item] : [];
+  });
+
+  // Poignées de taille : un seul élément sélectionné, pendant qu'on ne déplace rien
+  const single = selected.length === 1 && !gesture.pending && !(gesture.frames && !gesture.frames.has(selected[0].id)) ? selected[0] : null;
+  // Poignées « + » : élément survolé ; pendant qu'on tire un lien, seule celle du départ reste
+  const source = gesture.pending ? index.byId.get(gesture.pending.from) : hovered && !busy ? index.byId.get(hovered) : undefined;
+
+  return (
+    <>
+      {highlighted.map((item) => outline(item, true))}
+      {selected.map((item) => outline(item, false))}
+      {single && <ResizeHandles item={single} frame={frameOf(single)} zoom={zoom} />}
+      {source && <ConnectHandles id={source.id} frame={frameOf(source)} zoom={zoom} title={t("Tirer vers un autre élément pour les relier")} />}
+      {gesture.pending && (
+        <PendingLink
+          from={frameOf(index.byId.get(gesture.pending.from)!)}
+          to={
+            gesture.target && index.byId.get(gesture.target)
+              ? frameOf(index.byId.get(gesture.target)!)
+              : { x: gesture.pending.point.x, y: gesture.pending.point.y, width: 0, height: 0 }
+          }
+          zoom={zoom}
+          atStart={linkDefaults.direction === "backward" || linkDefaults.direction === "both"}
+          atEnd={linkDefaults.direction === "forward" || linkDefaults.direction === "both"}
+        />
+      )}
+    </>
+  );
+}
+
+/** Quatre coins (ronds visibles) et quatre côtés (bandes le long du bord, marquées en leur milieu) */
+function ResizeHandles({ item, frame, zoom }: { item: CanvasItem; frame: Box; zoom: number }) {
+  const dot = 8 / zoom;
+  const inset = 6 / zoom;
+  const band = 10 / zoom;
+  return (
+    <>
+      {EDGES.map(({ dx, dy, cursor }) => {
+        const corner = dx !== 0 && dy !== 0;
+        // Hauteur figée d'un conteneur réduit : pas de poignée verticale
+        if (item.kind === "container" && item.collapsed && dx === 0) return null;
+        const x = dx < 0 ? frame.x : dx > 0 ? maxX(frame) : midX(frame);
+        const y = dy < 0 ? frame.y : dy > 0 ? maxY(frame) : midY(frame);
+        let w: number;
+        let h: number;
+        let cx: number;
+        let cy: number;
+        if (corner) {
+          w = h = dot + inset * 2;
+          cx = x + dx * (inset + dot / 2);
+          cy = y + dy * (inset + dot / 2);
+        } else {
+          // Le long du côté, en laissant les coins libres
+          w = dx === 0 ? Math.max(0, frame.width - 28 / zoom) : band;
+          h = dy === 0 ? Math.max(0, frame.height - 28 / zoom) : band;
+          cx = x;
+          cy = y;
+        }
+        return (
+          <div
+            key={`${dx},${dy}`}
+            className={`resize-handle ${corner ? "corner" : "side"}`}
+            data-resize
+            data-id={item.id}
+            data-dx={dx}
+            data-dy={dy}
+            style={
+              {
+                transform: `translate(${cx - w / 2}px, ${cy - h / 2}px)`,
+                width: w,
+                height: h,
+                cursor,
+                "--dot": `${dot}px`,
+                "--mark-w": `${(dx === 0 ? 24 : 3) / zoom}px`,
+                "--mark-h": `${(dy === 0 ? 24 : 3) / zoom}px`,
+              } as React.CSSProperties
+            }
+          />
+        );
+      })}
+    </>
+  );
+}
+
+/** Un « + » au milieu de chaque côté pour tirer un lien */
+function ConnectHandles({ id, frame, zoom, title }: { id: Id; frame: Box; zoom: number; title: string }) {
+  const zone = 22 / zoom;
+  const offset = 11 / zoom;
+  const points = [
+    { x: maxX(frame) + offset, y: midY(frame) },
+    { x: frame.x - offset, y: midY(frame) },
+    { x: midX(frame), y: frame.y - offset },
+    { x: midX(frame), y: maxY(frame) + offset },
+  ];
+  return (
+    <>
+      {points.map((p, i) => (
+        <div
+          key={i}
+          className="connect-handle"
+          data-connect={id}
+          data-hover-id={id}
+          title={title}
+          style={
+            {
+              transform: `translate(${p.x - zone / 2}px, ${p.y - zone / 2}px)`,
+              width: zone,
+              height: zone,
+              "--dot": `${8 / zoom}px`,
+              "--dot-over": `${12 / zoom}px`,
+              "--ring": `${1.5 / zoom}px`,
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </>
+  );
+}
+
+/** Lien en train d'être tiré, avec le type des prochains liens */
+function PendingLink({ from, to, zoom, atStart, atEnd }: { from: Box; to: Box; zoom: number; atStart: boolean; atEnd: boolean }) {
+  const arrow = 16 / zoom;
+  const shape = linkShape(connectionCurve(from, to, 30 / zoom), arrow, atStart, atEnd);
+  return (
+    <svg className="links pending-link" width="1" height="1" aria-hidden>
+      <path d={shape.line} fill="none" strokeWidth={2 / zoom} strokeLinecap="round" />
+      {shape.endArrow && <path d={shape.endArrow} stroke="none" />}
+      {shape.startArrow && <path d={shape.startArrow} stroke="none" />}
+    </svg>
+  );
+}

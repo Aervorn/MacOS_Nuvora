@@ -1,9 +1,10 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { CanvasEntry } from "../bindings/CanvasEntry";
-import type { CanvasFile } from "../bindings/CanvasFile";
+import type { CanvasEdit } from "../bindings/CanvasEdit";
 import type { CanvasScene } from "../bindings/CanvasScene";
 import type { ContainerInsert } from "../bindings/ContainerInsert";
 import type { ContainerRef } from "../bindings/ContainerRef";
+import type { EditOutcome } from "../bindings/EditOutcome";
 import type { Id } from "../bindings/Id";
 import type { ImportReport } from "../bindings/ImportReport";
 import type { ItemColor } from "../bindings/ItemColor";
@@ -55,11 +56,11 @@ export const ipc = {
   /** Le canvas devient le canvas ouvert : son document reste dans Rust (enregistrer la vue du précédent avant) */
   canvasOpen: (id: Id) => invoke<OpenedSession>("canvas_open", { id }),
   canvasScene: (id: Id) => invoke<CanvasScene>("canvas_scene", { id }),
-  canvasSaveView: (id: Id, viewport: Viewport) => invoke<SavedCanvas>("canvas_save_view", { id, viewport }),
+  /** Enregistre le canvas ouvert avec cette position de la vue (le contenu seulement s'il a changé) */
+  canvasSave: (id: Id, viewport: Viewport) => invoke<SavedCanvas>("canvas_save", { id, viewport }),
+  /** Modification du canvas ouvert : renvoie la nouvelle scène */
+  canvasEdit: (id: Id, edit: CanvasEdit) => invoke<{ scene: CanvasScene; outcome: EditOutcome }>("canvas_edit", { id, edit }),
   canvasClose: () => invoke<void>("canvas_close"),
-  /** Pour un canvas qui n'est pas ouvert (refusé pour le canvas ouvert, qui s'enregistre depuis sa session) */
-  canvasSave: (id: Id, file: CanvasFile, contentChanged: boolean) =>
-    invoke<SavedCanvas>("canvas_save", { id, file, contentChanged }),
 
   folderCreate: (name: string | null, parentId: Id | null) => invoke<LibraryFolder>("folder_create", { name, parentId }),
   folderRename: (id: Id, name: string) => invoke<void>("folder_rename", { id, name }),

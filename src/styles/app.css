@@ -15,6 +15,8 @@ body {
   color: var(--text);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
+  /* WebKit (la fenêtre de l'app) ne lit que la forme préfixée */
+  -webkit-user-select: none;
   user-select: none;
   cursor: default;
 }
@@ -22,6 +24,13 @@ body {
 button {
   font: inherit;
   color: inherit;
+}
+
+/* Les champs de saisie restent sélectionnables */
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 .shell {
@@ -362,6 +371,7 @@ button {
   border-radius: var(--radius-m);
   background: var(--bg-elevated);
   white-space: pre-wrap;
+  -webkit-user-select: text;
   user-select: text;
 }
 

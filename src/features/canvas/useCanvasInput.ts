@@ -3,7 +3,8 @@ import { useCanvasStore } from "./canvasStore";
 
 // Gestes et raccourcis du canvas (`CanvasInputCatcher.swift`) : défilement à deux doigts ou à la molette,
 // ⌘ + molette et pincement pour zoomer, Espace + glisser et mode main (H) pour faire défiler,
-// ⌘0 / ⌘1 / ⌘+ / ⌘−.
+// ⌘0 / ⌘1 / ⌘+ / ⌘−, ⌘A, Suppr, Échap et flèches (1 point, 10 avec Maj). Les clics et glisser sur les
+// éléments sont dans `useCanvasPointer`.
 //
 // Différence avec la version Swift : le double tape à deux doigts (« zoom intelligent ») n'arrive pas
 // jusqu'à la page dans WKWebView ; il n'est pas disponible pour l'instant.
@@ -96,9 +97,10 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
       el.classList.remove("grabbing");
     };
 
-    // Le canvas a le clavier tant que le dernier clic a eu lieu dessus
+    // Le canvas a le clavier tant que le dernier clic a eu lieu dessus (barre flottante et miniature comprises)
+    const area = el.closest(".canvas-area") ?? el;
     const onAnyPointerDown = (e: PointerEvent) => {
-      hasFocus.current = el.contains(e.target as Node);
+      hasFocus.current = area.contains(e.target as Node);
     };
 
     // ── Clavier ───────────────────────────────────────────────────────────
@@ -111,11 +113,37 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
         else if (e.code === "Digit1" || e.code === "Numpad1") s.fitAll();
         else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") s.zoomIn();
         else if (e.key === "-" || e.code === "NumpadSubtract") s.zoomOut();
-        else return;
+        else if (e.code === "KeyA") {
+          // Jamais « tout sélectionner » le texte de l'interface ; sur le canvas, tous les éléments
+          if (hasFocus.current) s.selectAll();
+        } else return;
         e.preventDefault();
         return;
       }
       if (!hasFocus.current || e.metaKey || e.ctrlKey || e.altKey) return;
+      const step = e.shiftKey ? 10 : 1;
+      const arrows: Record<string, [number, number]> = {
+        ArrowLeft: [-step, 0],
+        ArrowRight: [step, 0],
+        ArrowUp: [0, -step],
+        ArrowDown: [0, step],
+      };
+      if (arrows[e.key] && s.selection.size) {
+        e.preventDefault();
+        s.nudge(...arrows[e.key]);
+        return;
+      }
+      if (e.key === "Backspace" || e.key === "Delete") {
+        if (s.selection.size || s.selectedLink) {
+          e.preventDefault();
+          s.deleteSelection();
+        }
+        return;
+      }
+      if (e.key === "Escape") {
+        s.escape();
+        return;
+      }
       if (e.code === "Space") {
         e.preventDefault();
         if (!e.repeat) s.setSpacePanning(true);

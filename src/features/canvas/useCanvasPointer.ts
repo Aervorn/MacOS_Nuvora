@@ -1,0 +1,269 @@
+import { useEffect, type RefObject } from "react";
+import type { Id } from "../../bindings/Id";
+import { useCanvasStore } from "./canvasStore";
+import { box, toWorld, type Box, type Point } from "./geometry";
+import {
+  ancestors,
+  center,
+  hitItem,
+  indexScene,
+  innermostContainer,
+  marqueeHits,
+  movingSet,
+  resizedFrame,
+  snapped,
+  topLevel,
+  type ResizeEdge,
+} from "./sceneIndex";
+import { GRID_STEP } from "./geometry";
+
+// Gestes à la souris et au trackpad sur le canvas (`ItemView.moveGesture`, `ResizeHandles`, `ConnectHandle`,
+// `CanvasView.backgroundDrag` en Swift). Un seul écouteur sur la surface ; ce qui est sous le pointeur est
+// reconnu par ses attributs `data-*` :
+//   data-link-id      trait d'un lien          → sélectionne le lien
+//   data-collapse     chevron d'un conteneur   → réduit / développe
+//   data-resize       poignée de taille        → redimensionne (data-id, data-dx, data-dy)
+//   data-connect      poignée « + »            → tire un lien (data-id)
+//   data-item-id      carte ou conteneur       → sélectionne, puis déplace
+//   (rien)            fond                     → rectangle de sélection, ou désélection au clic
+// Le geste est dessiné par la page (`gesture`), puis envoyé à Rust au relâchement.
+// Espace enfoncée ou mode main : `useCanvasInput` fait défiler, ce crochet ne fait rien.
+
+/** Distance (points d'écran) au-delà de laquelle un clic devient un glisser */
+const DRAG_THRESHOLD = 3;
+
+type Drag =
+  | { kind: "background"; start: Point; base: Set<Id>; moved: boolean }
+  | {
+      kind: "move";
+      id: Id;
+      start: Point;
+      moved: boolean;
+      /** Sélectionné avec d'autres : on ne garde que lui au relâchement, s'il n'a pas bougé */
+      selectOnly: boolean;
+      origins: Map<Id, Box> | null;
+      roots: Set<Id>;
+      delta: Point;
+    }
+  | { kind: "resize"; id: Id; edge: ResizeEdge; start: Point; frame: Box; result: Box | null }
+  | { kind: "connect"; from: Id; start: Point; moved: boolean };
+
+export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const el = surface.current;
+    if (!el) return;
+    const store = useCanvasStore.getState;
+    let drag: Drag | null = null;
+    let pointerId: number | null = null;
+
+    const local = (e: PointerEvent): Point => {
+      const r = el.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const world = (p: Point) => toWorld(store().viewport, p);
+    const far = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) > DRAG_THRESHOLD;
+
+    const onPointerDown = (e: PointerEvent) => {
+      const s = store();
+      if (e.button !== 0 || s.spacePanning || s.handMode || !s.scene) return;
+      const target = e.target as Element;
+      const p = local(e);
+      const extend = e.shiftKey || e.metaKey;
+
+      const link = target.closest("[data-link-id]");
+      if (link) {
+        s.selectLink(link.getAttribute("data-link-id"));
+        return;
+      }
+      const collapse = target.closest("[data-collapse]");
+      if (collapse) {
+        void s.edit({ type: "toggleCollapse", id: collapse.getAttribute("data-collapse")! });
+        return;
+      }
+
+      const index = indexScene(s.scene);
+      const resize = target.closest("[data-resize]");
+      const connect = target.closest("[data-connect]");
+      const item = target.closest("[data-item-id]");
+      if (resize) {
+        const id = resize.getAttribute("data-id")!;
+        const current = index.byId.get(id);
+        if (!current) return;
+        const edge = {
+          dx: Number(resize.getAttribute("data-dx")),
+          dy: Number(resize.getAttribute("data-dy")),
+        } as ResizeEdge;
+        drag = { kind: "resize", id, edge, start: p, frame: box(current.frame), result: null };
+      } else if (connect) {
+        drag = { kind: "connect", from: connect.getAttribute("data-connect")!, start: p, moved: false };
+      } else if (item) {
+        const id = item.getAttribute("data-item-id")!;
+        let selectOnly = false;
+        if (extend) {
+          const next = new Set(s.selection);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          s.select(next);
+        } else if (!s.selection.has(id)) {
+          s.select([id]);
+        } else {
+          selectOnly = true;
+        }
+        drag = { kind: "move", id, start: p, moved: false, selectOnly, origins: null, roots: new Set(), delta: { x: 0, y: 0 } };
+      } else {
+        drag = { kind: "background", start: p, base: extend ? new Set(s.selection) : new Set(), moved: false };
+      }
+      e.preventDefault();
+      pointerId = e.pointerId;
+      el.setPointerCapture(e.pointerId);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const s = store();
+      if (!drag || e.pointerId !== pointerId || !s.scene) {
+        updateHover(e);
+        return;
+      }
+      const p = local(e);
+      const index = indexScene(s.scene);
+      const zoom = s.viewport.zoom;
+
+      switch (drag.kind) {
+        case "background": {
+          if (!drag.moved && !far(p, drag.start)) return;
+          drag.moved = true;
+          const rect = {
+            x: Math.min(drag.start.x, p.x),
+            y: Math.min(drag.start.y, p.y),
+            width: Math.abs(p.x - drag.start.x),
+            height: Math.abs(p.y - drag.start.y),
+          };
+          const a = world({ x: rect.x, y: rect.y });
+          const hits = marqueeHits(index, { x: a.x, y: a.y, width: rect.width / zoom, height: rect.height / zoom });
+          s.setGesture({ marquee: rect });
+          s.select([...drag.base, ...hits]);
+          return;
+        }
+        case "move": {
+          if (!drag.moved && !far(p, drag.start)) return;
+          if (!drag.moved) {
+            drag.moved = true;
+            // Ce qui bouge : la sélection (sans ce qui est déjà dans un élément sélectionné) et son contenu
+            if (!store().selection.has(drag.id)) return;
+            const moving = movingSet(index, store().selection);
+            drag.roots = topLevel(index, store().selection);
+            drag.origins = new Map([...moving].flatMap((id) => {
+              const i = index.byId.get(id);
+              return i ? [[id, box(i.frame)] as [Id, Box]] : [];
+            }));
+          }
+          if (!drag.origins) return;
+          const primary = drag.origins.get(drag.id)!;
+          let dx = (p.x - drag.start.x) / zoom;
+          let dy = (p.y - drag.start.y) / zoom;
+          if (s.snapToGrid) {
+            dx = snapped(primary.x + dx, GRID_STEP) - primary.x;
+            dy = snapped(primary.y + dy, GRID_STEP) - primary.y;
+          }
+          drag.delta = { x: dx, y: dy };
+          const frames = new Map<Id, Box>();
+          for (const [id, f] of drag.origins) frames.set(id, { ...f, x: f.x + dx, y: f.y + dy });
+          // Conteneur visé : celui sous le centre de l'élément tiré
+          const dropContainer = drag.roots.has(drag.id)
+            ? innermostContainer(index, center(frames.get(drag.id)!), new Set(drag.origins.keys()))
+            : null;
+          s.setGesture({ frames, dropContainer });
+          return;
+        }
+        case "resize": {
+          const item = index.byId.get(drag.id);
+          if (!item) return;
+          const frame = resizedFrame(item, drag.frame, drag.edge, (p.x - drag.start.x) / zoom, (p.y - drag.start.y) / zoom, s.snapToGrid);
+          drag.result = frame;
+          s.setGesture({ frames: new Map([[drag.id, frame]]) });
+          return;
+        }
+        case "connect": {
+          if (!drag.moved && !far(p, drag.start)) return;
+          drag.moved = true;
+          const point = world(p);
+          // Ni l'élément de départ ni les conteneurs qui l'englobent
+          const excluded = new Set([drag.from, ...ancestors(index, drag.from)]);
+          s.setGesture({ pending: { from: drag.from, point }, target: hitItem(index, point, excluded) });
+          return;
+        }
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (!drag || e.pointerId !== pointerId) return;
+      const s = store();
+      const finished = drag;
+      drag = null;
+      pointerId = null;
+      if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
+
+      switch (finished.kind) {
+        case "background":
+          // Simple clic sur le fond : tout est désélectionné
+          if (!finished.moved) s.escape();
+          s.endGesture();
+          return;
+        case "move": {
+          const { x: dx, y: dy } = finished.delta;
+          if (finished.moved && finished.origins && (dx !== 0 || dy !== 0)) {
+            // L'aperçu reste affiché jusqu'à l'arrivée de la nouvelle scène (pas de saut en arrière)
+            void s.edit({ type: "move", ids: [...s.selection], dx, dy }).then(() => store().endGesture());
+            return;
+          }
+          if (!finished.moved && finished.selectOnly) s.select([finished.id]);
+          s.endGesture();
+          return;
+        }
+        case "resize": {
+          const f = finished.result;
+          if (f) {
+            void s
+              .edit({ type: "resize", id: finished.id, frame: [[f.x, f.y], [f.width, f.height]] })
+              .then(() => store().endGesture());
+          } else s.endGesture();
+          return;
+        }
+        case "connect": {
+          const { target } = s.gesture;
+          if (finished.moved && target) {
+            const { direction, style, color } = s.linkDefaults;
+            void s.edit({ type: "connect", from: finished.from, to: target, direction, style, color });
+          }
+          s.endGesture();
+          return;
+        }
+      }
+    };
+
+    /** Élément survolé : ses poignées « + » apparaissent (les poignées elles-mêmes gardent le survol) */
+    const updateHover = (e: PointerEvent) => {
+      const s = store();
+      if (s.spacePanning || s.handMode) return s.setHovered(null);
+      const target = e.target as Element | null;
+      const holder = target?.closest?.("[data-hover-id], [data-item-id]");
+      s.setHovered(holder?.getAttribute("data-hover-id") ?? holder?.getAttribute("data-item-id") ?? null);
+    };
+    const onLeave = () => {
+      if (!drag) store().setHovered(null);
+    };
+
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointermove", onPointerMove);
+    el.addEventListener("pointerup", onPointerUp);
+    el.addEventListener("pointercancel", onPointerUp);
+    el.addEventListener("pointerleave", onLeave);
+    return () => {
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointercancel", onPointerUp);
+      el.removeEventListener("pointerleave", onLeave);
+    };
+  }, [surface]);
+}

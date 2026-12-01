@@ -53,6 +53,7 @@ fn links_folded_on_a_collapsed_container_make_one_line() {
     assert_eq!(scene.connections.len(), 1);
     let line = &scene.connections[0];
     assert_eq!(line.link.from, a);
+    assert_eq!((line.from_id, line.to_id), (bx, out));
     assert_eq!(line.from, doc.item(bx).unwrap().frame);
     assert_eq!(line.to, doc.item(out).unwrap().frame);
     // Résumé du conteneur réduit
@@ -98,4 +99,5 @@ fn scene_serializes_with_the_names_the_page_expects() {
     }
     assert!(value["collapsed"][0].get("containerID").is_some());
     assert!(value["connections"][0]["from"].is_array());
+    assert!(value["connections"][0].get("fromID").is_some());
 }
