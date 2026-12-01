@@ -3,7 +3,7 @@ import { useCanvasStore } from "./canvasStore";
 
 // Gestes et raccourcis du canvas (`CanvasInputCatcher.swift`) : défilement à deux doigts ou à la molette,
 // ⌘ + molette et pincement pour zoomer, Espace + glisser et mode main (H) pour faire défiler,
-// ⌘0 / ⌘1 / ⌘+ / ⌘−, ⌘A, Suppr, Échap et flèches (1 point, 10 avec Maj). Les clics et glisser sur les
+// ⌘0 / ⌘1 / ⌘+ / ⌘−, ⌘A, ⌘Z / ⇧⌘Z, ⌘S, Suppr, Échap et flèches (1 point, 10 avec Maj). Les clics et glisser sur les
 // éléments sont dans `useCanvasPointer`.
 //
 // Différence avec la version Swift : le double tape à deux doigts (« zoom intelligent ») n'arrive pas
@@ -105,15 +105,26 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
 
     // ── Clavier ───────────────────────────────────────────────────────────
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isTyping(e.target)) return;
       const s = store();
+      // Lettres : `e.key` (le caractère, quelle que soit la disposition) ; chiffres : `e.code` (en AZERTY,
+      // ⌘1 donne `e.key = "&"`, et la touche A est à la place du Q du QWERTY)
+      const letter = e.key.length === 1 ? e.key.toLowerCase() : "";
+      if (e.metaKey && !e.ctrlKey && !e.altKey && letter === "s") {
+        // ⌘S : enregistrer tout de suite, même pendant la saisie
+        e.preventDefault();
+        void s.flush();
+        return;
+      }
+      if (isTyping(e.target)) return;
       if (e.metaKey && !e.ctrlKey && !e.altKey) {
-        // `e.code` pour les chiffres (en AZERTY, ⌘1 donne `e.key = "&"`)
         if (e.code === "Digit0" || e.code === "Numpad0") s.zoomToActualSize();
         else if (e.code === "Digit1" || e.code === "Numpad1") s.fitAll();
         else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") s.zoomIn();
         else if (e.key === "-" || e.code === "NumpadSubtract") s.zoomOut();
-        else if (e.code === "KeyA") {
+        else if (letter === "z") {
+          if (e.shiftKey) void s.redo();
+          else void s.undo();
+        } else if (letter === "a") {
           // Jamais « tout sélectionner » le texte de l'interface ; sur le canvas, tous les éléments
           if (hasFocus.current) s.selectAll();
         } else return;

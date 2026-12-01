@@ -5,6 +5,7 @@ import type { CanvasScene } from "../bindings/CanvasScene";
 import type { ContainerInsert } from "../bindings/ContainerInsert";
 import type { ContainerRef } from "../bindings/ContainerRef";
 import type { EditOutcome } from "../bindings/EditOutcome";
+import type { HistoryState } from "../bindings/HistoryState";
 import type { Id } from "../bindings/Id";
 import type { ImportReport } from "../bindings/ImportReport";
 import type { ItemColor } from "../bindings/ItemColor";
@@ -37,6 +38,15 @@ export interface SwiftImported {
   library: LibraryLoaded;
 }
 
+/** Résultat d'une modification, d'une annulation ou d'un rétablissement */
+export interface Edited {
+  scene: CanvasScene;
+  outcome: EditOutcome;
+  history: HistoryState;
+  /** Modification annulée ou rétablie */
+  undone: string | null;
+}
+
 export const ipc = {
   libraryLoad: (language: Language) => invoke<LibraryLoaded>("library_load", { language }),
   libraryGet: () => invoke<LibraryIndex>("library_get"),
@@ -58,8 +68,12 @@ export const ipc = {
   canvasScene: (id: Id) => invoke<CanvasScene>("canvas_scene", { id }),
   /** Enregistre le canvas ouvert avec cette position de la vue (le contenu seulement s'il a changé) */
   canvasSave: (id: Id, viewport: Viewport) => invoke<SavedCanvas>("canvas_save", { id, viewport }),
-  /** Modification du canvas ouvert : renvoie la nouvelle scène */
-  canvasEdit: (id: Id, edit: CanvasEdit) => invoke<{ scene: CanvasScene; outcome: EditOutcome }>("canvas_edit", { id, edit }),
+  /** Modification du canvas ouvert : renvoie la nouvelle scène. Même `group` : une seule entrée d'historique */
+  canvasEdit: (id: Id, edit: CanvasEdit, group?: string) => invoke<Edited>("canvas_edit", { id, edit, group: group ?? null }),
+  canvasUndo: (id: Id) => invoke<Edited>("canvas_undo", { id }),
+  canvasRedo: (id: Id) => invoke<Edited>("canvas_redo", { id }),
+  /** Fin d'un geste continu (la suite fera une nouvelle entrée d'historique) */
+  canvasEndGroup: (id: Id) => invoke<void>("canvas_end_group", { id }),
   canvasClose: () => invoke<void>("canvas_close"),
 
   folderCreate: (name: string | null, parentId: Id | null) => invoke<LibraryFolder>("folder_create", { name, parentId }),

@@ -1,9 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Hand, MousePointer2, Scan, ZoomIn, ZoomOut } from "lucide-react";
 import { useAppStore } from "../../app/store";
-import { useCanvasStore, zoomLabel } from "./canvasStore";
+import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
+import { AUTOSAVE_CHOICES, AUTOSAVE_CONTINUOUS, AUTOSAVE_OFF, useCanvasStore, zoomLabel } from "./canvasStore";
 import { CanvasSurface } from "./CanvasSurface";
 import { Minimap } from "./Minimap";
 
@@ -18,10 +19,12 @@ export function CanvasScreen() {
   const viewWidth = useCanvasStore((s) => s.viewSize.width);
   const name = useAppStore((s) => s.index?.canvases.find((c) => c.id === id)?.name ?? "");
 
-  // Fermeture de la fenêtre ou passage en arrière-plan : la vue est enregistrée tout de suite
+  // Fermeture de la fenêtre : enregistré tout de suite ; passage en arrière-plan : seulement si
+  // l'enregistrement automatique est activé (`saveIfAutosaving`)
   useEffect(() => {
-    const flush = () => void useCanvasStore.getState().flush();
-    const onVisibility = () => document.visibilityState === "hidden" && flush();
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") void useCanvasStore.getState().flushIfAutosaving();
+    };
     document.addEventListener("visibilitychange", onVisibility);
     const unlisten = getCurrentWindow()
       .onCloseRequested(() => useCanvasStore.getState().flush())
@@ -48,6 +51,8 @@ export function CanvasScreen() {
         <span className="muted" data-tauri-drag-region>
           {counts}
         </span>
+        <span className="header-spacer" data-tauri-drag-region />
+        <SaveIndicator />
       </header>
       <div className="canvas-area">
         <CanvasSurface />
@@ -56,6 +61,63 @@ export function CanvasScreen() {
         <FloatingToolbar />
       </div>
     </div>
+  );
+}
+
+/** Voyant d'enregistrement (`saveColor` / `saveStatus` en Swift) : vert enregistré, orange modifications
+    en attente, rouge échec. Un clic ouvre un menu : enregistrer maintenant, et le mode d'enregistrement
+    automatique (provisoire : ce choix rejoindra les réglages à l'étape 5). */
+function SaveIndicator() {
+  const { t } = useTranslation();
+  const unsaved = useCanvasStore((s) => s.unsaved);
+  const saveError = useCanvasStore((s) => s.saveError);
+  const lastSaved = useCanvasStore((s) => s.lastSaved);
+  const autosave = useCanvasStore((s) => s.autosave);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+
+  const state = saveError ? "failed" : unsaved ? "unsaved" : "saved";
+  const status = saveError
+    ? t("Échec de l'enregistrement")
+    : unsaved
+      ? t("Modifications non enregistrées")
+      : lastSaved
+        ? t("Enregistré à {{time}}", { time: new Date(lastSaved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })
+        : t("Enregistré");
+
+  const modeLabel = (mode: number) =>
+    mode === AUTOSAVE_CONTINUOUS
+      ? t("En continu")
+      : mode === AUTOSAVE_OFF
+        ? t("Désactivé")
+        : mode === 1
+          ? t("Toutes les minutes")
+          : t("Toutes les {{count}} minutes", { count: mode });
+
+  const items: MenuEntry[] = [
+    { label: t("Enregistrer maintenant"), shortcut: "⌘S", action: () => void useCanvasStore.getState().flush() },
+    "separator",
+    { label: t("Enregistrement automatique"), disabled: true, action: () => undefined },
+    ...AUTOSAVE_CHOICES.map((mode) => ({
+      label: modeLabel(mode),
+      checked: mode === autosave,
+      action: () => useCanvasStore.getState().setAutosave(mode),
+    })),
+  ];
+
+  return (
+    <>
+      <button
+        className={`save-indicator ${state}`}
+        title={saveError ? `${status}\n${saveError}` : status}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMenu({ x: r.right - 220, y: r.bottom + 6 });
+        }}
+      >
+        <span className="save-dot" />
+      </button>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
+    </>
   );
 }
 

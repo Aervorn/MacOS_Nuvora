@@ -10,6 +10,7 @@
 
 pub mod edit;
 pub mod geometry;
+pub mod history;
 pub mod helpers;
 pub mod ids;
 pub mod json;
@@ -21,6 +22,7 @@ pub mod scene;
 pub mod shared;
 
 pub use edit::{CanvasEdit, EditOutcome};
+pub use history::{History, HistoryState};
 pub use geometry::{CanvasTransform, ConnectionCurve, Point, Rect, Size};
 pub use ids::{Id, Timestamp};
 pub use library::{CanvasEntry, LibraryFolder, LibraryIndex};

@@ -5,7 +5,7 @@
 //! session : la page n'envoie jamais le document entier.
 
 use nuvora_core::model::{MAX_ZOOM, MIN_ZOOM};
-use nuvora_core::{CanvasEdit, CanvasEntry, CanvasFile, CanvasScene, EditOutcome, Id, Viewport};
+use nuvora_core::{CanvasEdit, CanvasEntry, CanvasFile, CanvasScene, EditOutcome, History, HistoryState, Id, Viewport};
 use serde::Serialize;
 
 use crate::canvas::SavedCanvas;
@@ -19,6 +19,8 @@ pub struct CanvasSession {
     file: CanvasFile,
     /// Le contenu a changé depuis le dernier enregistrement (pas seulement la vue)
     dirty: bool,
+    /// Annuler / rétablir, propre à ce canvas (vidé quand on en ouvre un autre)
+    history: History,
 }
 
 /// Ce que la page reçoit à l'ouverture d'un canvas
@@ -54,11 +56,43 @@ impl CanvasSession {
         self.dirty
     }
 
-    /// Applique une modification envoyée par la page
-    pub fn apply(&mut self, edit: &CanvasEdit) -> EditOutcome {
+    /// Applique une modification envoyée par la page et l'inscrit dans l'historique. Les modifications d'un
+    /// même `group` (un geste continu) ne font qu'une entrée.
+    pub fn apply(&mut self, edit: &CanvasEdit, group: Option<&str>) -> EditOutcome {
+        let before = self.file.document.clone();
         let outcome = self.file.document.apply(edit);
-        self.dirty |= outcome.changed;
+        if outcome.changed {
+            self.dirty = true;
+            if !edit.is_silent() {
+                self.history.record(edit.kind(), before, &self.file.document, group);
+            }
+        }
         outcome
+    }
+
+    /// ⌘Z : rend le document d'avant la dernière modification (`None` : rien à annuler)
+    pub fn undo(&mut self) -> Option<String> {
+        let (document, kind) = self.history.undo(&self.file.document)?;
+        self.file.document = document;
+        self.dirty = true;
+        Some(kind)
+    }
+
+    /// ⇧⌘Z : rétablit la dernière modification annulée
+    pub fn redo(&mut self) -> Option<String> {
+        let (document, kind) = self.history.redo(&self.file.document)?;
+        self.file.document = document;
+        self.dirty = true;
+        Some(kind)
+    }
+
+    /// Fin d'un geste continu : la suite fera une nouvelle entrée dans l'historique
+    pub fn close_group(&mut self) {
+        self.history.close_group();
+    }
+
+    pub fn history(&self) -> HistoryState {
+        self.history.state()
     }
 
     /// Nouvelle position de la vue. Une valeur incohérente (zoom nul, NaN) est refusée plutôt qu'écrite.
@@ -77,7 +111,7 @@ impl Library {
     /// fichier illisible jamais ouvert).
     pub fn open_session(&mut self, id: Id) -> Result<(CanvasSession, OpenedSession)> {
         let opened = self.open_canvas(id)?;
-        let session = CanvasSession { id, file: opened.file, dirty: false };
+        let session = CanvasSession { id, file: opened.file, dirty: false, history: History::default() };
         let view = OpenedSession {
             entry: opened.entry,
             viewport: session.file.viewport,

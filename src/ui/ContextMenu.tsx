@@ -5,6 +5,10 @@ export interface MenuItem {
   action: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** Choix en cours (coche devant le libellé) */
+  checked?: boolean;
+  /** Raccourci affiché à droite (« ⌘S ») */
+  shortcut?: string;
 }
 
 export type MenuEntry = MenuItem | "separator";
@@ -55,7 +59,9 @@ export function ContextMenu({ x, y, items, onClose }: Props) {
               item.action();
             }}
           >
-            {item.label}
+            {item.checked !== undefined && <span className="context-menu-check">{item.checked ? "✓" : ""}</span>}
+            <span className="context-menu-label">{item.label}</span>
+            {item.shortcut && <span className="context-menu-shortcut">{item.shortcut}</span>}
           </button>
         ),
       )}

@@ -22,6 +22,42 @@
   overflow: hidden;
 }
 
+.header-spacer {
+  flex: 1;
+  align-self: stretch;
+}
+
+/* Voyant d'enregistrement */
+.save-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+}
+
+.save-indicator:hover {
+  background: var(--hover);
+}
+
+.save-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--item-green);
+}
+
+.save-indicator.unsaved .save-dot {
+  background: var(--item-orange);
+}
+
+.save-indicator.failed .save-dot {
+  background: var(--item-red);
+}
+
 .canvas-name {
   font-size: 14px;
   font-weight: 600;

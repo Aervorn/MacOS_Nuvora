@@ -1,7 +1,8 @@
 import { create } from "zustand";
-import { ipc } from "../../lib/ipc";
+import { ipc, type Edited } from "../../lib/ipc";
 import type { CanvasEdit } from "../../bindings/CanvasEdit";
 import type { CanvasScene } from "../../bindings/CanvasScene";
+import type { HistoryState } from "../../bindings/HistoryState";
 import type { Id } from "../../bindings/Id";
 import type { ItemColor } from "../../bindings/ItemColor";
 import type { LinkDirection } from "../../bindings/LinkDirection";
@@ -16,11 +17,29 @@ import { indexScene } from "./sceneIndex";
 // la sélection et le geste en cours. Le document reste dans Rust : un geste s'anime ici (`gesture`), puis
 // sa fin part à Rust (`edit`), qui renvoie la nouvelle scène.
 //
-// Enregistrement : 600 ms après le dernier mouvement de la vue ou la dernière modification (comme
-// l'enregistrement continu de la version Swift ; les autres modes arrivent à l'étape 4), et tout de suite
-// avant de changer de canvas.
+// Enregistrement (`scheduleSave` en Swift), selon le réglage :
+// - en continu : 600 ms après le dernier mouvement de la vue ou la dernière modification ;
+// - toutes les N minutes : à partir de la première modification ;
+// - désactivé : seulement avec ⌘S.
+// Dans tous les cas, tout de suite avant de changer de canvas et à la fermeture de la fenêtre.
 
 const SAVE_DELAY = 600;
+
+/** Réglage d'enregistrement automatique : 0 en continu, N minutes, -1 désactivé (`Prefs.autosave`) */
+export type AutosaveMode = number;
+export const AUTOSAVE_CONTINUOUS = 0;
+export const AUTOSAVE_OFF = -1;
+export const AUTOSAVE_CHOICES: AutosaveMode[] = [AUTOSAVE_CONTINUOUS, 1, 2, 5, 10, 15, 30, AUTOSAVE_OFF];
+const AUTOSAVE_KEY = "save.autosaveMinutes";
+
+function readAutosave(): AutosaveMode {
+  try {
+    const value = Number(localStorage.getItem(AUTOSAVE_KEY));
+    return AUTOSAVE_CHOICES.includes(value) ? value : AUTOSAVE_CONTINUOUS;
+  } catch {
+    return AUTOSAVE_CONTINUOUS;
+  }
+}
 /** Après le dernier mouvement, le calque redevient net (voir `.world.moving` dans canvas.css) */
 const SETTLE_DELAY = 150;
 
@@ -68,6 +87,13 @@ interface CanvasState {
   moving: boolean;
   /** Dernier échec d'enregistrement ou de modification */
   saveError: string | null;
+  /** Le contenu a changé depuis le dernier enregistrement (voyant orange) */
+  unsaved: boolean;
+  /** Heure du dernier enregistrement réussi */
+  lastSaved: number | null;
+  autosave: AutosaveMode;
+  /** Ce que ⌘Z annulerait et ⇧⌘Z rétablirait */
+  history: HistoryState;
 
   selection: ReadonlySet<Id>;
   selectedLink: Id | null;
@@ -101,18 +127,26 @@ interface CanvasState {
   setGesture: (gesture: Partial<Gesture>) => void;
   endGesture: () => void;
 
-  /** Envoie une modification à Rust et affiche la nouvelle scène */
-  edit: (edit: CanvasEdit) => Promise<void>;
+  /** Envoie une modification à Rust et affiche la nouvelle scène ; même `group` : une entrée d'historique */
+  edit: (edit: CanvasEdit, group?: string) => Promise<void>;
+  undo: () => Promise<void>;
+  redo: () => Promise<void>;
+  setAutosave: (mode: AutosaveMode) => void;
   /** Flèches du clavier : décale la sélection d'un point (dix avec Maj) */
   nudge: (dx: number, dy: number) => void;
   /** Suppr : le lien sélectionné, sinon les éléments sélectionnés */
   deleteSelection: () => void;
 
-  /** Enregistre tout de suite si la vue ou le contenu ont changé (avant de changer de canvas, à la fermeture) */
+  /** Enregistre tout de suite si la vue ou le contenu ont changé (⌘S, changement de canvas, fermeture) */
   flush: () => Promise<void>;
+  /** Passage à l'arrière-plan : enregistre, sauf si l'enregistrement automatique est désactivé */
+  flushIfAutosaving: () => Promise<void>;
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** Numéro de la dernière modification du contenu : le voyant ne repasse au vert que si rien n'a changé
+    pendant l'enregistrement */
+let editCounter = 0;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 /** La vue ou le contenu ont changé depuis le dernier enregistrement */
 let needsSave = false;
@@ -134,20 +168,57 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     needsSave = false;
     const refresh = contentSaved;
     contentSaved = false;
+    const counter = editCounter;
     try {
       await ipc.canvasSave(id, viewport);
-      set({ saveError: null });
+      if (get().id !== id) return;
+      set({ saveError: null, lastSaved: Date.now(), ...(counter === editCounter ? { unsaved: false } : {}) });
       if (refresh) onContentSaved();
     } catch (e) {
       // Canvas supprimé ou fermé entre-temps : rien à faire de plus
-      set({ saveError: String(e) });
+      if (get().id === id) set({ saveError: String(e) });
     }
   };
 
-  const scheduleSave = () => {
+  /** Programme l'enregistrement selon le réglage ; `content` : le contenu a changé (pas seulement la vue) */
+  const scheduleSave = (content = false) => {
     needsSave = true;
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => void save(), SAVE_DELAY);
+    if (content) {
+      contentSaved = true;
+      editCounter += 1;
+      if (!get().unsaved) set({ unsaved: true });
+    }
+    const mode = get().autosave;
+    if (mode === AUTOSAVE_OFF) {
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+    } else if (mode === AUTOSAVE_CONTINUOUS) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => void save(), SAVE_DELAY);
+    } else if (!saveTimer) {
+      // Toutes les N minutes : un seul enregistrement programmé, à partir de la première modification
+      saveTimer = setTimeout(() => void save(), mode * 60_000);
+    }
+  };
+
+  /** Nouvelle scène venue de Rust (modification, annulation) : sélection nettoyée, enregistrement programmé */
+  const receive = (id: Id, result: Edited) => {
+    if (get().id !== id) return;
+    const { scene, outcome, history } = result;
+    // Ce qui a disparu (supprimé, masqué dans un conteneur réduit) n'est plus sélectionné
+    const visible = indexScene(scene).byId;
+    const current = get().selection;
+    const kept = [...current].filter((s) => visible.has(s));
+    const links = new Set(scene.connections.map((c) => c.link.id));
+    const selectedLink = get().selectedLink;
+    set({
+      scene,
+      history,
+      selection: kept.length === current.size ? current : new Set(kept),
+      selectedLink: selectedLink && links.has(selectedLink) ? selectedLink : null,
+    });
+    if (outcome.selectedLink) set({ selectedLink: outcome.selectedLink, selection: NO_SELECTION });
+    if (outcome.changed) scheduleSave(true);
   };
 
   /** Toute nouvelle position de la vue passe par ici */
@@ -170,6 +241,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     gesture: NO_GESTURE,
     spacePanning: false,
     saveError: null,
+    unsaved: false,
+    lastSaved: null,
+    history: { undo: null, redo: null },
   };
 
   return {
@@ -182,6 +256,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     spacePanning: false,
     moving: false,
     saveError: null,
+    unsaved: false,
+    lastSaved: null,
+    autosave: readAutosave(),
+    history: { undo: null, redo: null },
     selection: NO_SELECTION,
     selectedLink: null,
     hovered: null,
@@ -271,32 +349,47 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     setGesture: (gesture) => set({ gesture: { ...get().gesture, ...gesture } }),
     endGesture: () => set({ gesture: NO_GESTURE }),
 
-    edit: async (edit) => {
+    edit: async (edit, group) => {
       const id = get().id;
       if (!id) return;
       try {
-        const { scene, outcome } = await ipc.canvasEdit(id, edit);
-        if (get().id !== id) return;
-        // Sélection nettoyée : ce qui a disparu (supprimé, masqué dans un conteneur réduit) n'y est plus
-        const visible = indexScene(scene).byId;
-        const current = get().selection;
-        const kept = [...current].filter((s) => visible.has(s));
-        const links = new Set(scene.connections.map((c) => c.link.id));
-        const selectedLink = get().selectedLink;
-        set({
-          scene,
-          selection: kept.length === current.size ? current : new Set(kept),
-          selectedLink: selectedLink && links.has(selectedLink) ? selectedLink : null,
-          saveError: null,
-        });
-        if (outcome.selectedLink) set({ selectedLink: outcome.selectedLink, selection: NO_SELECTION });
-        if (outcome.changed) {
-          contentSaved = true;
-          scheduleSave();
-        }
+        receive(id, await ipc.canvasEdit(id, edit, group));
       } catch (e) {
         set({ saveError: String(e) });
       }
+    },
+
+    undo: async () => {
+      const id = get().id;
+      if (!id || !get().history.undo) return;
+      try {
+        receive(id, await ipc.canvasUndo(id));
+      } catch (e) {
+        set({ saveError: String(e) });
+      }
+    },
+
+    redo: async () => {
+      const id = get().id;
+      if (!id || !get().history.redo) return;
+      try {
+        receive(id, await ipc.canvasRedo(id));
+      } catch (e) {
+        set({ saveError: String(e) });
+      }
+    },
+
+    setAutosave: (mode) => {
+      try {
+        localStorage.setItem(AUTOSAVE_KEY, String(mode));
+      } catch {
+        // Stockage indisponible : le choix vaut jusqu'à la fermeture
+      }
+      set({ autosave: mode });
+      // Le nouveau réglage s'applique à ce qui attend d'être enregistré
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+      if (needsSave) scheduleSave();
     },
 
     nudge: (dx, dy) => {
@@ -311,6 +404,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     flush: save,
+    flushIfAutosaving: async () => {
+      if (get().autosave !== AUTOSAVE_OFF) await save();
+    },
   };
 });
 

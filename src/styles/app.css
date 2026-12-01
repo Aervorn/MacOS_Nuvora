@@ -268,7 +268,8 @@ textarea {
 }
 
 .context-menu-item {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
   padding: 4px 10px;
   border: none;
@@ -282,6 +283,10 @@ textarea {
   color: white;
 }
 
+.context-menu-item:hover:not(:disabled) .context-menu-shortcut {
+  color: inherit;
+}
+
 .context-menu-item.danger {
   color: var(--danger);
 }
@@ -289,6 +294,24 @@ textarea {
 .context-menu-item.danger:hover {
   background: var(--danger);
   color: white;
+}
+
+.context-menu-item:disabled {
+  color: var(--text-secondary);
+}
+
+.context-menu-check {
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.context-menu-label {
+  flex: 1;
+}
+
+.context-menu-shortcut {
+  margin-left: 18px;
+  color: var(--text-secondary);
 }
 
 .context-menu-separator {

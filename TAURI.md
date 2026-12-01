@@ -74,7 +74,8 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   facultatif), sinon les anciens fichiers ne se lisent plus. Ajouter un cas dans `tests/compat_tests.rs`.
 - **Un fichier illisible n'est jamais écrasé** (bibliothèque renommée, canvas non ouvert), comme en Swift.
 - Commentaires en français, l'interface tutoie.
-- Raccourcis clavier : lire `e.code`, pas `e.key` (en AZERTY, ⌘1 donne `e.key = "&"`).
+- Raccourcis clavier : chiffres avec `e.code` (en AZERTY, ⌘1 donne `e.key = "&"`), lettres avec `e.key`
+  (`e.code` est la position de la touche : en AZERTY, le A est à la place du Q du QWERTY).
 - Sélecteur zustand : jamais un nouveau tableau ou objet à chaque appel (fenêtre noire).
 - Nouvelle commande Tauri : l'ajouter à `generate_handler!` dans `src-tauri/src/lib.rs`, et à `src/lib/ipc.ts`.
 - Nouveau type échangé avec la page : `#[cfg_attr(test, derive(ts_rs::TS))]` dans `nuvora-storage` (ou
@@ -90,6 +91,10 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   `CanvasDocument::apply`, avec un test dans `tests/edit_tests.rs`. La page anime le geste (`gesture` dans
   `canvasStore.ts`) et n'envoie que le résultat, au relâchement (`canvas_edit`) ; elle garde l'aperçu jusqu'à
   l'arrivée de la nouvelle scène.
+- Historique : chaque `CanvasEdit` qui change le document fait une entrée (instantané complet, 100 au plus),
+  sauf `is_silent()`. Un geste continu passe le même `group` à `canvas_edit` pour ne faire qu'une entrée ;
+  `canvas_end_group` le termine. Annuler / rétablir : `canvas_undo` / `canvas_redo`. L'historique est
+  celui du canvas ouvert (vidé quand on en ouvre un autre).
 - Toute modification de `sceneIndex.ts` se reporte dans `ops.rs` / `model.rs` (et inversement).
 - Format : les liens peuvent porter `fromSide` / `toSide` (côtés choisis à la main, étape 3c). Ce sont les
   seuls champs que la version Swift ne connaît pas : elle les ignore à la lecture et les perd si elle
@@ -107,7 +112,8 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 3a. Canvas : affichage et navigation | Fait : session Rust + scène (5 tests), calque monde, zoom ancré (⌘ + molette, pincement), défilement, Espace + glisser, mode main (H / V), ⌘0 / ⌘1 / ⌘+ / ⌘−, grille adaptative, culling (+200 pt), cartes simples des 7 types, liens Bézier en SVG avec flèches et libellés, conteneurs réduits, miniature, vue enregistrée (600 ms, changement de canvas, fermeture, ⌘Q) |
 | 3b. Canvas : édition spatiale | Fait : `CanvasEdit` (10 tests), clic, ⇧ / ⌘ clic, ⌘A, Échap, rectangle (conteneur pris seulement s'il est entier), déplacement avec aperçu et conteneur visé, rangement dans les conteneurs et croissance à l'arrivée, flèches (1 / 10 pt), redimensionnement 4 coins + 4 côtés (tailles minimales, proportions, conteneur réduit), poignées « + » et création de liens, clic sur un lien, Suppr, chevron des conteneurs |
 | 3c. Liens aux côtés choisis | Fait : en tirant un lien, les 4 points d'accroche de la carte visée apparaissent ; lâché sur un point, le lien garde ce côté et celui du « + » de départ (`fromSide` / `toSide`, fixes quand on déplace les cartes) ; lâché sur la carte, il reste automatique. `CanvasEdit::SetConnectionSides` pour revenir à l'automatique (menu du lien à l'étape 5). 7 tests Rust, 3 vitest |
-| 4. Historique, sauvegarde, notes | À faire |
+| 4a. Historique et enregistrement | Fait : historique dans la session Rust (`History`, 2 tests), ⌘Z / ⇧⌘Z, enregistrement en continu / toutes les N minutes / désactivé, ⌘S, voyant vert / orange / rouge dans l'en-tête, enregistrement à l'arrière-plan seulement si l'automatique est activé |
+| 4b. Notes | À faire : écriture dans la carte, barre Markdown, rendu, cases à cocher, hauteur automatique, éditeur complet, double-clic, note vide supprimée, titre des conteneurs |
 | 5. Bibliothèque et interface | À faire |
 | 6. Médias et liens web | À faire |
 | 7. Notes vocales | À faire |
@@ -146,12 +152,14 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
   courbe : sur une courbe qui tourne près de l'arrivée, le trait sortait par le côté de la tête.
 - Notes : hauteur fixe (pas encore d'agrandissement automatique au texte) et aperçu Markdown simplifié
   jusqu'à l'étape 4. Images, vidéos, documents et aperçus de liens : icône et nom jusqu'à l'étape 6.
-- La vue est enregistrée 600 ms après le dernier mouvement quel que soit le réglage d'enregistrement
-  (les modes périodique et manuel arrivent à l'étape 4). À ⌘Q, Rust enregistre la dernière vue reçue.
+- Le mode d'enregistrement automatique se choisit pour l'instant dans le menu du voyant d'enregistrement
+  (en-tête du canvas) ; il rejoindra les réglages à l'étape 5 (même clé : `save.autosaveMinutes`).
+  À ⌘Q, Rust enregistre le canvas ouvert avec la dernière vue reçue.
 - Le style du fond (points, quadrillage, uni) et l'affichage de la miniature ne sont pas encore réglables
   (étape 5) : points et miniature visibles.
-- Pas encore d'annulation (⌘Z) ni de création au double-clic : étape 4 (l'historique et l'écriture des notes
-  arrivent ensemble). Les modifications sont donc définitives d'ici là (dans `Nuvora-dev` seulement).
+- Pas encore de création au double-clic : étape 4b, avec l'écriture des notes.
+- ⌘Z / ⇧⌘Z sont des raccourcis de la page tant que les menus natifs n'existent pas (étape 8) ; dans un
+  champ de texte, ils restent ceux du champ.
 - Magnétisme de la grille et type des prochains liens : valeurs par défaut de la version Swift (pas de
   magnétisme ; flèche vers la cible, trait plein, neutre) jusqu'aux réglages et au menu de la barre d'outils
   (étape 5). Pas encore de menus contextuels ni de ⌘G (étape 5).

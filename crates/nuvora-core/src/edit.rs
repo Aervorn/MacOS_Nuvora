@@ -64,6 +64,26 @@ pub struct EditOutcome {
     pub selected_link: Option<Id>,
 }
 
+impl CanvasEdit {
+    /// Nature de la modification, inscrite dans l'historique (la page la traduit : « Annuler Déplacer »)
+    pub fn kind(&self) -> &'static str {
+        match self {
+            CanvasEdit::Move { .. } => "move",
+            CanvasEdit::Resize { .. } => "resize",
+            CanvasEdit::Connect { .. } => "connect",
+            CanvasEdit::SetConnectionSides { .. } => "connectionSides",
+            CanvasEdit::Delete { .. } => "delete",
+            CanvasEdit::DeleteConnection { .. } => "deleteConnection",
+            CanvasEdit::ToggleCollapse { .. } => "toggleCollapse",
+        }
+    }
+
+    /// Modification qui ne passe pas par l'historique (`updateSilently` en Swift)
+    pub fn is_silent(&self) -> bool {
+        false
+    }
+}
+
 impl CanvasDocument {
     /// Applique une modification.
     pub fn apply(&mut self, edit: &CanvasEdit) -> EditOutcome {

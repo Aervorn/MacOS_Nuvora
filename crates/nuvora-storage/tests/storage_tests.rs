@@ -352,7 +352,7 @@ fn session_keeps_the_document_and_saves_the_view() {
 
     // Une modification : le contenu est enregistré et la bibliothèque mise à jour
     let first = session.file().document.items[0].id;
-    let outcome = session.apply(&nuvora_core::CanvasEdit::Delete { ids: vec![first] });
+    let outcome = session.apply(&nuvora_core::CanvasEdit::Delete { ids: vec![first] }, None);
     assert!(outcome.changed && session.is_dirty());
     std::thread::sleep(std::time::Duration::from_millis(1100)); // dates à la seconde
     let saved = lib.save_session(&mut session).unwrap();
@@ -377,4 +377,69 @@ fn stress_canvas_round_trips_through_the_library() {
     let (session, view) = lib.open_session(entry.id).unwrap();
     assert_eq!(session.file().document.items.len(), count);
     assert!(view.scene.connections.len() > 100);
+}
+
+/// Étape 4a : annuler / rétablir dans la session, un geste continu ne fait qu'une entrée
+#[test]
+fn session_undo_redo_and_groups() {
+    use nuvora_core::CanvasEdit;
+    let dir = tempfile::tempdir().unwrap();
+    let mut lib = open(dir.path());
+    let doc = CanvasDocument { items: vec![note("Un", 0.0)], connections: Vec::new() };
+    let entry = lib.create_canvas(None, None, doc).unwrap();
+    let (mut session, _) = lib.open_session(entry.id).unwrap();
+    let id = session.file().document.items[0].id;
+    let x = |s: &nuvora_storage::CanvasSession| s.file().document.items[0].frame.x;
+
+    assert_eq!(session.history().undo, None);
+    session.apply(&CanvasEdit::Move { ids: vec![id], dx: 10.0, dy: 0.0 }, None);
+    // Trois petits déplacements du même geste : une seule entrée
+    for _ in 0..3 {
+        session.apply(&CanvasEdit::Move { ids: vec![id], dx: 1.0, dy: 0.0 }, Some("geste"));
+    }
+    assert_eq!(x(&session), 13.0);
+    assert_eq!(session.history().undo.as_deref(), Some("move"));
+    assert_eq!(session.undo().as_deref(), Some("move"));
+    assert_eq!(x(&session), 10.0);
+    assert_eq!(session.undo().as_deref(), Some("move"));
+    assert_eq!(x(&session), 0.0);
+    assert_eq!(session.undo(), None);
+    assert_eq!(session.history().redo.as_deref(), Some("move"));
+    session.redo();
+    session.redo();
+    assert_eq!(x(&session), 13.0);
+    assert!(session.redo().is_none());
+
+    // Annulé puis enregistré : le fichier suit
+    session.undo();
+    lib.save_session(&mut session).unwrap();
+    assert_eq!(read_file(&lib, entry.id).document.items[0].frame.x, 10.0);
+
+    // Une modification nouvelle efface ce qui pouvait être rétabli
+    session.apply(&CanvasEdit::Move { ids: vec![id], dx: 0.0, dy: 5.0 }, None);
+    assert_eq!(session.history().redo, None);
+    // Une modification sans effet n'entre pas dans l'historique
+    session.undo();
+    session.apply(&CanvasEdit::Move { ids: vec![id], dx: 0.0, dy: 0.0 }, None);
+    assert_eq!(session.history().redo.as_deref(), Some("move"));
+}
+
+#[test]
+fn a_group_brought_back_to_its_start_leaves_no_entry() {
+    use nuvora_core::CanvasEdit;
+    let dir = tempfile::tempdir().unwrap();
+    let mut lib = open(dir.path());
+    let doc = CanvasDocument { items: vec![note("Un", 0.0)], connections: Vec::new() };
+    let entry = lib.create_canvas(None, None, doc).unwrap();
+    let (mut session, _) = lib.open_session(entry.id).unwrap();
+    let id = session.file().document.items[0].id;
+    session.apply(&CanvasEdit::Move { ids: vec![id], dx: 5.0, dy: 0.0 }, Some("g"));
+    session.apply(&CanvasEdit::Move { ids: vec![id], dx: -5.0, dy: 0.0 }, Some("g"));
+    assert_eq!(session.history().undo, None);
+    // Groupe fermé : le même nom ouvre une nouvelle entrée
+    session.apply(&CanvasEdit::Move { ids: vec![id], dx: 5.0, dy: 0.0 }, Some("g"));
+    session.close_group();
+    session.apply(&CanvasEdit::Move { ids: vec![id], dx: 5.0, dy: 0.0 }, Some("g"));
+    session.undo();
+    assert_eq!(session.file().document.items[0].frame.x, 5.0);
 }

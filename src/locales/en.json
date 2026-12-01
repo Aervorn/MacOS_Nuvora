@@ -58,5 +58,15 @@
   "{{count}} éléments dans ce conteneur": "{{count}} items in this container",
   "Développer": "Expand",
   "Réduire": "Collapse",
-  "Tirer vers un autre élément pour les relier": "Drag to another item to link them"
+  "Tirer vers un autre élément pour les relier": "Drag to another item to link them",
+  "Échec de l'enregistrement": "Save failed",
+  "Modifications non enregistrées": "Unsaved changes",
+  "Enregistré à {{time}}": "Saved at {{time}}",
+  "Enregistré": "Saved",
+  "En continu": "Continuously",
+  "Désactivé": "Off",
+  "Toutes les minutes": "Every minute",
+  "Toutes les {{count}} minutes": "Every {{count}} minutes",
+  "Enregistrer maintenant": "Save Now",
+  "Enregistrement automatique": "Autosave"
 }

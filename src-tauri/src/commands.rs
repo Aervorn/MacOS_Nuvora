@@ -5,7 +5,9 @@
 
 use std::sync::Mutex;
 
-use nuvora_core::{CanvasEdit, CanvasEntry, CanvasScene, EditOutcome, Id, ItemColor, LibraryFolder, LibraryIndex, Viewport};
+use nuvora_core::{
+    CanvasEdit, CanvasEntry, CanvasScene, EditOutcome, HistoryState, Id, ItemColor, LibraryFolder, LibraryIndex, Viewport,
+};
 use nuvora_storage::{
     import_from, CanvasSession, ContainerInsert, ContainerRef, ImportReport, Language, Library, LoadReport, OpenedSession,
     SavedCanvas, SourceStatus,
@@ -197,12 +199,42 @@ pub fn canvas_save(state: State<LibraryState>, id: Id, viewport: Viewport) -> Co
     })
 }
 
-/// Modification du canvas ouvert, à la fin d'un geste ; renvoie la nouvelle scène
+/// Modification du canvas ouvert, à la fin d'un geste ; renvoie la nouvelle scène. Les modifications d'un
+/// même `group` (saisie d'un texte…) ne font qu'une entrée dans l'historique.
 #[tauri::command]
-pub fn canvas_edit(state: State<LibraryState>, id: Id, edit: CanvasEdit) -> CommandResult<Edited> {
+pub fn canvas_edit(state: State<LibraryState>, id: Id, edit: CanvasEdit, group: Option<String>) -> CommandResult<Edited> {
     with_canvas(&state, id, |_, session| {
-        let outcome = session.apply(&edit);
-        Ok(Edited { scene: session.scene(), outcome })
+        let outcome = session.apply(&edit, group.as_deref());
+        Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
+    })
+}
+
+/// ⌘Z sur le canvas ouvert
+#[tauri::command]
+pub fn canvas_undo(state: State<LibraryState>, id: Id) -> CommandResult<Edited> {
+    with_canvas(&state, id, |_, session| {
+        let undone = session.undo();
+        let outcome = EditOutcome { changed: undone.is_some(), selected_link: None };
+        Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone })
+    })
+}
+
+/// ⇧⌘Z sur le canvas ouvert
+#[tauri::command]
+pub fn canvas_redo(state: State<LibraryState>, id: Id) -> CommandResult<Edited> {
+    with_canvas(&state, id, |_, session| {
+        let redone = session.redo();
+        let outcome = EditOutcome { changed: redone.is_some(), selected_link: None };
+        Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: redone })
+    })
+}
+
+/// Fin d'un geste continu : la suite fera une nouvelle entrée dans l'historique
+#[tauri::command]
+pub fn canvas_end_group(state: State<LibraryState>, id: Id) -> CommandResult<()> {
+    with_canvas(&state, id, |_, session| {
+        session.close_group();
+        Ok(())
     })
 }
 
@@ -211,6 +243,9 @@ pub fn canvas_edit(state: State<LibraryState>, id: Id, edit: CanvasEdit) -> Comm
 pub struct Edited {
     scene: CanvasScene,
     outcome: EditOutcome,
+    history: HistoryState,
+    /// Modification annulée ou rétablie (`canvas_undo`, `canvas_redo`)
+    undone: Option<String>,
 }
 
 /// Ferme le canvas ouvert (aucun canvas sélectionné)
