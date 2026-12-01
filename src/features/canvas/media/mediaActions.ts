@@ -11,6 +11,8 @@ import { setOnActivateFile, useCanvasStore } from "../canvasStore";
 import type { Point } from "../geometry";
 import { indexScene } from "../sceneIndex";
 import { addLinkFromText } from "../links/linkActions";
+import { enrichNewVoices } from "../voice/voiceActions";
+import type { Edited } from "../../../lib/ipc";
 
 // Fichiers du canvas (étape 6a, partie « Fichiers » de `CanvasStore.swift`) : import par le dialogue, le
 // dépôt et le collage, aperçu, ouverture, affichage dans le Finder, copie. Les fichiers sont copiés dans le
@@ -39,6 +41,12 @@ export const extensionOf = (name: string | undefined | null) => {
 /** Montre une erreur en bandeau, comme les autres actions de la bibliothèque */
 const report = (e: unknown) => useAppStore.setState({ error: String(e) });
 
+/** Éléments créés par un import (le dernier, ou tous ceux qui sont sélectionnés) : les notes vocales sont complétées */
+function enrichCreated(result: Edited) {
+  const { createdItem, select } = result.outcome;
+  enrichNewVoices(select ?? (createdItem ? [createdItem] : []));
+}
+
 /** Fichiers qui n'ont pas pu être copiés : signalés en bandeau, les autres sont posés */
 function reportFailed(failed: string[]) {
   if (failed.length)
@@ -55,6 +63,7 @@ export async function importPaths(paths: string[], at?: Point) {
   try {
     const result = await ipc.canvasImportFiles(id, paths, center);
     useCanvasStore.getState().receiveEdited(result);
+    enrichCreated(result);
     reportFailed(result.failed);
   } catch (e) {
     report(e);
@@ -81,6 +90,7 @@ export async function importBlobs(files: File[], at?: Point) {
         },
       });
       useCanvasStore.getState().receiveEdited(result);
+      enrichCreated(result);
     } catch (e) {
       report(e);
     }

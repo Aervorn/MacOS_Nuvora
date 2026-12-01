@@ -279,5 +279,21 @@
   "Copier l'adresse": "Copy Address",
   "Actualiser l'aperçu": "Refresh Preview",
   "Chargement de l'aperçu…": "Loading preview…",
-  "Titre de la page": "Page title"
+  "Titre de la page": "Page title",
+  "Enregistrer une note vocale (⌥⌘2)": "Record a Voice Note (⌥⌘2)",
+  "Terminer": "Done",
+  "Ouvrir les réglages du micro": "Open Microphone Settings",
+  "Nuvora n'a pas accès au micro. Autorise-le dans Réglages Système › Confidentialité et sécurité › Micro.": "Nuvora can't access the microphone. Allow it in System Settings › Privacy & Security › Microphone.",
+  "L'enregistrement n'a pas pu démarrer.": "Recording couldn't start.",
+  "Pause": "Pause",
+  "Lire ou mettre en pause": "Play or Pause",
+  "Transcrire": "Transcribe",
+  "Transcrire à nouveau": "Transcribe Again",
+  "Transcription…": "Transcribing…",
+  "Copier la transcription": "Copy Transcript",
+  "Créer une note avec la transcription": "Create a Note from the Transcript",
+  "Nuvora n'a pas accès à la reconnaissance vocale. Autorise-la dans Réglages Système › Confidentialité et sécurité.": "Nuvora can't access speech recognition. Allow it in System Settings › Privacy & Security.",
+  "La reconnaissance vocale n'est pas disponible pour cette langue.": "Speech recognition isn't available for this language.",
+  "La transcription sur le Mac n'est pas disponible pour cette langue. Télécharge-la dans Réglages Système › Clavier › Dictée.": "On-device transcription isn't available for this language. Download it in System Settings › Keyboard › Dictation.",
+  "Aucune parole reconnue.": "No speech recognized."
 }

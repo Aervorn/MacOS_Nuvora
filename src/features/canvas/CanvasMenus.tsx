@@ -8,6 +8,8 @@ import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, 
 import { indexScene } from "./sceneIndex";
 import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
 import { copyAddress, openLink, refreshPreview, showEditAddress } from "./links/linkActions";
+import { togglePlayback } from "./voice/playback";
+import { copyTranscript, noteFromTranscript, transcribe, useVoiceStore } from "./voice/voiceActions";
 import type { ItemColor } from "../../bindings/ItemColor";
 
 // Menus contextuels du canvas (`ItemMenu` et `ConnectionMenu` en Swift) et fenêtre « Libellé du lien ».
@@ -59,6 +61,21 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
       { label: t("Aperçu rapide"), action: () => preview(id) },
       { label: t("Ouvrir avec l'app par défaut"), action: () => openWithDefaultApp(id) },
     );
+  if (item.kind === "voice") {
+    specific.push(
+      { label: t("Lire ou mettre en pause"), action: () => togglePlayback(id) },
+      {
+        label: item.transcript ? t("Transcrire à nouveau") : t("Transcrire"),
+        disabled: useVoiceStore.getState().transcribing.has(id),
+        action: () => transcribe(id),
+      },
+    );
+    if (item.transcript)
+      specific.push(
+        { label: t("Copier la transcription"), action: () => copyTranscript(id) },
+        { label: t("Créer une note avec la transcription"), action: () => noteFromTranscript(id) },
+      );
+  }
   // Actions sur le fichier (`fileActions` en Swift) ; une note vocale les a aussi
   if (item.asset && item.kind !== "link")
     specific.push(

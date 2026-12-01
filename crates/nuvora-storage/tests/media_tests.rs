@@ -3,7 +3,7 @@
 use std::fs;
 
 use nuvora_core::{CanvasDocument, CanvasEdit, ItemKind};
-use nuvora_storage::media::{self, image_size, import_data, import_files, pdf_page_count};
+use nuvora_storage::media::{self, image_size, import_data, import_files, import_recording, pdf_page_count};
 
 /// PNG minimal : signature et en-tête IHDR (assez pour lire sa taille)
 fn tiny_png(width: u32, height: u32) -> Vec<u8> {
@@ -193,4 +193,36 @@ fn a_macos_icon_is_square_at_its_largest_size() {
     assert_eq!(image_size(&path), Some((512.0, 512.0)));
     let (files, _) = import_files(&dir.path().join("assets"), &[path]);
     assert_eq!((files[0].kind, files[0].card_size().width, files[0].card_size().height), (ItemKind::Image, 360.0, 360.0));
+}
+
+#[test]
+fn a_recording_becomes_a_voice_note_with_its_duration() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = import_recording(dir.path(), b"\0\0\0\x18ftypM4A ", 12.5).unwrap();
+    assert!(file.asset.ends_with(".m4a"));
+    assert_eq!(file.kind, ItemKind::Voice);
+    assert_eq!(file.original_name, None);
+    assert_eq!(file.media.duration, Some(12.5));
+    assert_eq!(file.card_size().width, 300.0);
+    assert!(dir.path().join(&file.asset).exists());
+    assert!(import_recording(dir.path(), b"", 3.0).is_err());
+
+    // Posée sur le canvas, puis complétée par la page (forme d'onde) et par macOS (transcription)
+    let mut doc = CanvasDocument::default();
+    let id = doc.apply(&file.edit(0.0, 0.0)).created_item.unwrap();
+    let samples: Vec<f32> = (0..8000).map(|i| ((i as f32) / 100.0).sin() * (i as f32 / 8000.0)).collect();
+    let waveform = CanvasEdit::SetWaveform { id, samples };
+    assert!(waveform.is_silent());
+    doc.apply(&waveform);
+    let bars = doc.item(id).unwrap().waveform.clone().unwrap();
+    assert_eq!(bars.len(), 64);
+    assert!(bars.iter().all(|b| (0.06..=1.0).contains(b)));
+    assert!(bars[60] > bars[3]);
+
+    doc.apply(&CanvasEdit::SetTranscript { id, transcript: "  Bonjour Nuvora. ".into() });
+    assert_eq!(doc.item(id).unwrap().transcript.as_deref(), Some("Bonjour Nuvora."));
+    // Une forme d'onde ou une transcription ne va qu'à une note vocale
+    let note = doc.apply(&CanvasEdit::AddNote { frame: nuvora_core::Rect::new(500.0, 0.0, 200.0, 100.0), text: "x".into() });
+    let note = note.created_item.unwrap();
+    assert!(!doc.apply(&CanvasEdit::SetTranscript { id: note, transcript: "non".into() }).changed);
 }

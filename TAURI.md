@@ -34,13 +34,14 @@ NUVORA_DATA_DIR="$HOME/Library/Application Support/Nuvora" cargo test -p nuvora-
 | --- | --- |
 | `crates/nuvora-core/` | Modèle et logique, portés de `Nuvora/Core` : aucun accès au disque, au réseau ni à macOS. Se teste seul, y compris sous Linux. `scene.rs` : ce que la page dessine (ordre d'affichage, liens visibles, conteneurs réduits). `edit.rs` : les modifications envoyées par la page (`CanvasEdit`). |
 | `crates/nuvora-storage/` | Tout l'accès au disque (porté de `LibraryStore`, `SharedStore` et de l'enregistrement de `CanvasStore`) : bibliothèque, canvas, conteneurs partagés, import depuis la version Swift. `session.rs` : le canvas ouvert. `dev.rs` : canvas de test de 500 éléments. `settings.rs` : réglages (`settings.json`, reprise des préférences Swift). `fonts.rs` : polices installées. `files.rs` : app qui montre les fichiers. `media.rs` : fichiers importés dans un canvas (copie, taille des images, pages des PDF). `web.rs` : aperçu des liens web (page lue par `curl`, titre, image, icône). Pas de Tauri : se teste seul, sur des dossiers temporaires. |
-| `src-tauri/` | App Tauri : démarrage (`lib.rs`), commandes (`commands.rs`, simples relais vers `nuvora-storage`), emplacement des données (`paths.rs`) |
+| `src-tauri/` | App Tauri : démarrage (`lib.rs`), commandes (`commands.rs`, simples relais vers `nuvora-storage`), emplacement des données (`paths.rs`), transcription des notes vocales (`transcribe.rs`, framework Speech par `objc2-speech`, macOS seulement) |
 | `src/bindings/` | Types TypeScript **générés** depuis le Rust par `cargo test` (ts-rs). Ne pas les modifier à la main. |
 | `src/app/` | Coque de la page, état global (`store.ts`, zustand), réglages (`settings.ts` : copie de `settings.json`, apparence, thème, polices, langue) |
 | `src/features/` | Une vue par partie de l'app (`sidebar`, `library`, `palette`, `migration`, `canvas`) |
 | `src/features/library/` | Bibliothèque : icônes des canvas (`canvasIcons.tsx`, table symboles SF → lucide), choix de l'icône (`IconPicker`), calculs sur l'arbre des dossiers (`libraryTree.ts`, testé par vitest), glisser-déposer de la barre latérale (`libraryDrag.ts`) |
 | `src/features/settings/` | Réglages (`SettingsScreen`, affichés à la place du canvas) |
 | `src/features/palette/` | Palette ⌘K (`CommandPalette`) et recherche sans casse ni accents (`search.ts`, copie de `standard_contains`) |
+| `src/features/canvas/voice/` | Notes vocales (7) : lecture (`playback.ts`, un seul `<audio>` à la fois), forme d'onde et transcription (`voiceActions.ts`), carte (`VoiceCard.tsx`), fenêtre d'enregistrement (`VoiceRecorder.tsx`) |
 | `src/features/canvas/links/` | Liens web (6b) : actions (`linkActions.ts` : ajout, adresse, aperçu, ouvrir ; état des aperçus en cours et de la fenêtre), carte (`LinkCard.tsx`), fenêtre « Ajouter un lien » / « Modifier l'adresse » (`LinkAddressDialog.tsx`), adresses (`webAddress.ts`, copie de `WebAddress::parse`, testée par vitest) |
 | `src/features/canvas/media/` | Fichiers du canvas (6a) : actions (`mediaActions.ts` : import, collage, aperçu, ouvrir, afficher, copier), cartes (`MediaCards.tsx`), aperçu en grand et « Renommer » (`MediaViewer.tsx`), dépôt depuis le Finder (`useFileDrop.ts`) |
 | `src/features/canvas/` | Le canvas : `canvasStore.ts` (vue, sélection, geste en cours, modifications, enregistrement), `CanvasSurface` (calque monde, culling, grille), `ConnectionsLayer` (liens SVG), `ItemCard`, `SelectionLayer` (cadres, poignées, lien en cours), `Minimap`, `useCanvasInput` (molette, pincement, clavier), `useCanvasPointer` (clics et glisser), `geometry.ts` (copie de `geometry.rs`) et `sceneIndex.ts` (parents, conteneur visé, contraintes de taille, copiés de `ops.rs`), testés par vitest |
@@ -150,7 +151,7 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 5d. Réglages et apparence | Fait : réglages à la place du canvas (⌘,, roue dentée en bas de la barre latérale, palette), panneaux Général, Canvas, Mises à jour ; apparence automatique / claire / sombre (fenêtre comprise), 7 thèmes de couleur, langue sans relancer, polices de l'interface et du canvas (liste lue par Rust), gestionnaire de fichiers (Finder, détecté, ou une app choisie : `reveal_path`), dossier des données ; enregistrement automatique, fond, magnétisme, miniature, sens des liens ; notes vocales et liens web (enregistrés pour les étapes 6 et 7). Barre latérale réductible en barre d'icônes, liste des conteneurs repliable gardée. `settings.json` (repris de la version Swift au premier lancement, gardé lors d'un import), 6 tests Rust |
 | 6a. Fichiers | Fait : import (bouton trombone, ⌥⌘3), dépôt depuis le Finder là où on lâche, ⌘V (fichiers, image, texte), copie dans `assets/` par Rust (`media.rs` : taille en pixels avec l'orientation EXIF, pages d'un PDF, taille du fichier), cartes image, vidéo (image à 1 s, durée, bouton lire) et document (miniature Quick Look, extension, pages, taille), aperçu en grand (image, vidéo, PDF) ou Quick Look, ouvrir avec l'app par défaut, afficher dans le Finder (ou son remplaçant), enregistrer une copie, renommer ; menus et inspecteur. `CanvasEdit::AddFile`, `SetMedia`, `Rename`, 5 tests Rust, protocole `asset:` limité au dossier des données et aux miniatures |
 | 6b. Liens web | Fait : ajout (bouton de la barre flottante, ⌥⌘4, adresse du presse-papiers proposée), ⌘V et dépôt d'une adresse (lien là où on lâche), carte (image de la page, icône du site, nom du site, titre, bouton ouvrir ; chargement), aperçu lu par Rust (`web.rs` : `curl`, `og:` / `twitter:` / `<title>`, icône, images réduites à 900 par `sips`, dans `assets/`) si le réglage le permet, double-clic : ouvrir ; menu (ouvrir, copier l'adresse, renommer, modifier l'adresse, actualiser l'aperçu) et inspecteur. `CanvasEdit::AddLink`, `SetAddress`, `SetLinkPreview` (hors historique), commandes `canvas_link_preview` et `clipboard_text`. 3 tests Rust (édition), 5 (lecture des pages), 2 vitest |
-| 7. Notes vocales | À faire |
+| 7. Notes vocales | Fait : enregistrement (bouton micro, ⌥⌘2 ; niveau du micro, durée, Annuler / Terminer, gardé si on ferme autrement, jeté sous 0,3 s ; micro refusé : message et bouton vers Réglages Système), carte (lire / pause, nom, durée puis avancement, forme d'onde cliquable pour lire à partir de là, transcription estompée en bas, erreur, bouton « Transcrire »), double-clic : lire, une seule lecture à la fois (arrêtée si la note disparaît ou si on change de canvas), forme d'onde et durée des fichiers audio importés, transcription sur le Mac (automatique si le réglage le veut, langue des réglages), menu (lire, transcrire / à nouveau, copier la transcription, créer une note avec) et inspecteur. `CanvasEdit::SetWaveform`, `SetTranscript` (hors historique), `media::import_recording`, commandes `canvas_add_recording`, `canvas_transcribe`, `canvas_asset_bytes`, `open_privacy_settings`. 1 test Rust |
 | 8. Distribution | À faire |
 
 ## Tester la fluidité
@@ -187,8 +188,7 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
 - Gestionnaire de fichiers « Automatique » : seulement le réglage global `NSFileViewer` (en Swift, aussi l'app qui
   ouvre les dossiers, que seul AppKit connaît). Afficher passe par `/usr/bin/open` (`-R`, `-a` ou `-b`), avec le
   Finder en secours.
-- Réglages « Notes vocales » et « Liens web » : enregistrés, utilisés aux étapes 6 et 7. Panneau « Mises à jour » :
-  seulement la version (plugin `updater` à l'étape 8).
+- Panneau « Mises à jour » des réglages : seulement la version (plugin `updater` à l'étape 8).
 - Icônes des canvas (5c) : les symboles SF sont dessinés avec l'icône lucide la plus proche (même nom enregistré,
   donc rien ne change pour la version Swift). « Tous les emoji… » n'ouvre pas la palette de caractères de macOS :
   ⌃⌘Espace dans le champ « Un autre emoji ». Formats d'image acceptés : PNG, JPEG, GIF, WebP, HEIC, SVG (en Swift,
@@ -208,25 +208,32 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
   menu du lien les rend à Nuvora. Un lien replié sur un conteneur réduit retrouve des côtés calculés de ce
   côté-là.
 - Menus : menus de la page (pas encore les menus natifs de macOS, étape 8), d'où les raccourcis gérés par
-  la page. Les entrées propres aux notes vocales (lire, transcrire) arrivent à l'étape 7, avec le bouton note
-  vocale de la barre flottante.
+  la page.
 - Flèches des liens : le trait s'arrête à la base de la flèche, orientée de ce point vers la pointe
   (`linkShape`). En Swift, le trait allait jusqu'à la pointe et la flèche suivait la tangente du bout de la
   courbe : sur une courbe qui tourne près de l'arrivée, le trait sortait par le côté de la tête.
-- Notes vocales : nom et durée jusqu'à l'étape 7.
 - Le mode d'enregistrement automatique se choisit dans les réglages, et aussi dans le menu du voyant
   d'enregistrement (en-tête du canvas). À ⌘Q, Rust enregistre le canvas ouvert avec la dernière vue reçue.
 - Saisie d'une note : envoyée à Rust 400 ms après la dernière frappe (en Swift, à chaque frappe), et tout de
   suite avec ⌘S, au changement de canvas, à la fermeture de la fenêtre et au passage à l'arrière-plan. Un
   ⌘Q en pleine saisie peut perdre ces 400 dernières millisecondes.
-- Inspecteur (5b) : lire une note vocale (étape 7) n'y est pas encore ; « Actualiser l'aperçu » d'un lien web
-  y est en plus (6b) ; les pastilles de couleur de la sélection dans l'en-tête
+- Inspecteur (5b) : en plus de la version Swift, « Actualiser l'aperçu » d'un lien web (6b) et « Transcrire » d'une
+  note vocale (7) ; les pastilles de couleur de la sélection dans l'en-tête
   restent dans le menu contextuel et l'inspecteur.
 - Éditeur complet : pas de bouton « Dupliquer » (la duplication arrive avec les menus, étape 5) ni de
   bouton « nouvelle note dans l'éditeur complet » (barre d'outils, étape 5).
 - Mise en forme dans une ligne : lecteur maison (`inline.ts`) à la place d'`AttributedString` ; gras,
   italique, code, barré, liens (ouverts dans le navigateur), caractères échappés.
-- Double-clic sur une note vocale : étape 7.
+- Notes vocales (7) : enregistrées par WebKit (micro du WebView, `MediaRecorder` en `audio/mp4`, AAC 128 kbit/s
+  dans un `.m4a`) et non par `AVAudioRecorder` ; niveau du micro par Web Audio. Lues par `<audio>`. Forme d'onde :
+  la page décode l'audio (`decodeAudioData`, à 8 000 Hz) et envoie 8 000 échantillons que Rust ramène à 64 barres
+  (`waveform_bars`, comme en Swift) ; fichiers de plus de 300 Mo : pas de forme d'onde. Elle est aussi lue pour
+  les notes qui n'en avaient pas (en Swift, seulement à l'ajout). Transcription : même réglage qu'en Swift
+  (`SFSpeechRecognizer`, sur le Mac, ponctuation), en Rust par `objc2-speech` ; abandonnée après 30 minutes.
+  Les textes d'autorisation (micro, reconnaissance vocale) sont dans `src-tauri/Info.plist`, que Tauri intègre
+  aussi au binaire de `tauri dev`. À vérifier sur le Mac : l'autorisation du micro dans `tauri dev` (demandée au
+  nom du Terminal ?) et dans l'app compilée (étape 8, protocole `tauri:`), et la transcription d'un
+  enregistrement fait par WebKit.
 - Aperçu des liens web (6b) : la page est téléchargée par `/usr/bin/curl` et Rust lit les balises de son en-tête
   (`og:title`, `twitter:title`, `<title>` ; `og:image`, `twitter:image` ; `apple-touch-icon`, l'icône déclarée la
   plus grande, sinon `/favicon.ico`). En Swift, LinkPresentation chargeait la page dans un WebKit invisible : les

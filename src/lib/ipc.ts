@@ -124,6 +124,13 @@ export const ipc = {
   // (`canvas_import_data` reçoit des octets bruts : voir `importBlobs` dans `media/mediaActions.ts`)
   /** Aperçu d'un lien web lu par Rust ; `null` si le canvas a été fermé entre-temps */
   canvasLinkPreview: (id: Id, item: Id, url: string) => invoke<Edited | null>("canvas_link_preview", { id, item, url }),
+  // (`canvas_add_recording` reçoit l'audio en octets bruts : voir `voice/VoiceRecorder.tsx`)
+  /** Transcrit une note vocale ; rejet : un code (`denied`…) ou le message de macOS ; `null` si le canvas a été fermé */
+  canvasTranscribe: (id: Id, item: Id) => invoke<Edited | null>("canvas_transcribe", { id, item }),
+  /** Fichier du canvas ouvert, en octets (audio à décoder pour la forme d'onde) */
+  canvasAssetBytes: (id: Id, asset: string) => invoke<ArrayBuffer>("canvas_asset_bytes", { id, asset }),
+  /** Réglages Système : autorisation du micro ou de la reconnaissance vocale */
+  openPrivacySettings: (pane: "microphone" | "speech") => invoke<void>("open_privacy_settings", { pane }),
   /** Texte du presse-papiers, lu par Rust (sans la bulle « Coller » de WebKit) */
   clipboardText: () => invoke<string>("clipboard_text"),
   openPath: (path: string) => invoke<void>("open_path", { path }),

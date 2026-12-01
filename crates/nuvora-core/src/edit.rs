@@ -29,6 +29,8 @@ pub const MAX_NOTE_HEIGHT: f64 = 1400.0;
 pub const LINK_CARD_WIDTH: f64 = 300.0;
 pub const LINK_CARD_HEIGHT_WITH_IMAGE: f64 = 250.0;
 pub const LINK_CARD_HEIGHT: f64 = 96.0;
+/// Barres de la forme d'onde d'une note vocale (Swift : 64)
+pub const WAVEFORM_BARS: usize = 64;
 
 /// Hauteur dont une note a besoin pour montrer tout son texte, mesurée par la page
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -145,6 +147,11 @@ pub enum CanvasEdit {
     /// Aperçu d'un lien web, lu par Rust (`refreshPreview`). Hors historique, et ignoré si l'adresse du lien a
     /// changé entre-temps. Une carte restée à sa taille d'origine s'abaisse s'il n'y a pas d'image, et inversement.
     SetLinkPreview { id: Id, url: String, preview: LinkPreview },
+    /// Forme d'onde d'une note vocale (`WaveformReader` en Swift) : la page décode l'audio et envoie environ
+    /// 8 000 échantillons, ramenés ici à 64 barres. Hors historique.
+    SetWaveform { id: Id, samples: Vec<f32> },
+    /// Transcription d'une note vocale (`transcribe`), faite par macOS. Hors historique.
+    SetTranscript { id: Id, transcript: String },
     /// Conteneur venu d'un autre canvas (`insertContainer` en Swift), centré sur (`center_x`, `center_y`),
     /// au premier plan. Le contenu est préparé par `Library::prepare_container_insert` (la page ne l'envoie
     /// pas : voir la commande `container_insert`). Conteneur synchronisé déjà présent dans ce canvas : rien
@@ -213,12 +220,21 @@ impl CanvasEdit {
             CanvasEdit::AddLink { .. } => "addLink",
             CanvasEdit::SetAddress { .. } => "setAddress",
             CanvasEdit::SetLinkPreview { .. } => "setLinkPreview",
+            CanvasEdit::SetWaveform { .. } => "setWaveform",
+            CanvasEdit::SetTranscript { .. } => "setTranscript",
         }
     }
 
     /// Modification qui ne passe pas par l'historique (`updateSilently` en Swift)
     pub fn is_silent(&self) -> bool {
-        matches!(self, CanvasEdit::FitNotes { .. } | CanvasEdit::SetMedia { .. } | CanvasEdit::SetLinkPreview { .. })
+        matches!(
+            self,
+            CanvasEdit::FitNotes { .. }
+                | CanvasEdit::SetMedia { .. }
+                | CanvasEdit::SetLinkPreview { .. }
+                | CanvasEdit::SetWaveform { .. }
+                | CanvasEdit::SetTranscript { .. }
+        )
     }
 }
 
@@ -340,6 +356,19 @@ impl CanvasDocument {
             CanvasEdit::AddLink { frame, url } => outcome.created_item = self.add_link(*frame, url),
             CanvasEdit::SetAddress { id, url } => self.set_address(*id, url),
             CanvasEdit::SetLinkPreview { id, url, preview } => self.set_link_preview(*id, url, preview),
+            CanvasEdit::SetWaveform { id, samples } => {
+                if let Some(item) = self.item_mut(*id).filter(|i| i.kind == ItemKind::Voice) {
+                    if !samples.is_empty() && samples.iter().all(|s| s.is_finite()) {
+                        item.waveform = Some(crate::helpers::waveform_bars(samples, WAVEFORM_BARS));
+                    }
+                }
+            }
+            CanvasEdit::SetTranscript { id, transcript } => {
+                if let Some(item) = self.item_mut(*id).filter(|i| i.kind == ItemKind::Voice) {
+                    let text = transcript.trim();
+                    item.transcript = (!text.is_empty()).then(|| text.to_string());
+                }
+            }
             CanvasEdit::DetachShared { id } => {
                 if let Some(item) = self.item_mut(*id) {
                     item.shared_id = None;

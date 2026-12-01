@@ -168,43 +168,13 @@
 }
 
 .kind-voice {
-  padding: 12px 14px;
+  padding: 12px;
 }
 
 .card-placeholder {
   margin: 0;
   color: var(--text-secondary);
   opacity: 0.7;
-}
-
-.card-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 100%;
-}
-
-.card-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-}
-
-.card-lines .muted {
-  font-size: 11px;
-}
-
-.round-button {
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--tint, var(--accent)) 18%, transparent);
-  color: var(--tint, var(--accent));
 }
 
 .card-file {
@@ -1521,4 +1491,123 @@
   to {
     transform: rotate(360deg);
   }
+}
+
+/* ── Notes vocales (étape 7) ──────────────────────────────────────────────── */
+
+.voice-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  font-family: var(--font-canvas);
+}
+
+.voice-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.voice-play {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: var(--tint, var(--accent));
+  color: #fff;
+  cursor: pointer;
+}
+
+.voice-play svg {
+  /* Le triangle « lire » paraît centré un peu à droite */
+  margin-left: 1px;
+}
+
+.voice-lines {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.voice-lines strong {
+  font-size: 13px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.voice-lines .muted {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.voice-busy {
+  display: inline-flex;
+  color: var(--text-secondary);
+}
+
+.voice-waveform {
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  height: 30px;
+  cursor: pointer;
+}
+
+.voice-bar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.voice-bar span {
+  width: 60%;
+  min-width: 1px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-secondary) 45%, transparent);
+}
+
+.voice-bar span.played {
+  background: var(--tint, var(--accent));
+}
+
+.voice-transcript {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: color-mix(in srgb, var(--text) 85%, transparent);
+  /* Le texte qui dépasse s'efface vers le bas */
+  mask-image: linear-gradient(to bottom, #000 66%, transparent);
+}
+
+.voice-error {
+  margin: 0;
+  font-size: 11px;
+}
+
+.voice-transcribe {
+  align-self: flex-start;
+  height: 22px;
+  padding: 0 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--text);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.voice-transcribe:hover {
+  background: color-mix(in srgb, var(--text-secondary) 12%, var(--card));
 }

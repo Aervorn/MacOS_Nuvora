@@ -23,6 +23,7 @@ use tauri::ipc::Response;
 use tauri::{AppHandle, State};
 
 use crate::paths;
+use crate::transcribe;
 
 /// La bibliothèque ouverte et le canvas ouvert (un seul de chaque, partagés par toutes les commandes)
 #[derive(Default)]
@@ -489,6 +490,76 @@ pub async fn canvas_link_preview(state: State<'_, LibraryState>, id: Id, item: I
         Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
     });
     Ok(applied.ok())
+}
+
+/// Note vocale enregistrée par la page (`addRecording` en Swift) : l'audio arrive en octets (AAC, `.m4a`) ; le
+/// canvas, la durée en secondes et le point dans les en-têtes `x-canvas`, `x-duration`, `x-center-x` et `x-center-y`
+#[tauri::command]
+pub fn canvas_add_recording(state: State<LibraryState>, request: tauri::ipc::Request<'_>) -> CommandResult<Edited> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("l'enregistrement doit arriver en octets".into());
+    };
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let id: Id = header("x-canvas").parse().map_err(|_| "canvas inconnu")?;
+    let duration: f64 = header("x-duration").parse().unwrap_or(0.0);
+    let center_x: f64 = header("x-center-x").parse().map_err(|_| "position manquante")?;
+    let center_y: f64 = header("x-center-y").parse().map_err(|_| "position manquante")?;
+    with_canvas(&state, id, |lib, session| {
+        let file = media::import_recording(&lib.assets_dir(id), data, duration)?;
+        let outcome = place_files(session, std::slice::from_ref(&file), center_x, center_y);
+        Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
+    })
+}
+
+/// Transcrit une note vocale sur le Mac (`transcribe` en Swift), dans la langue des réglages, sans bloquer le
+/// canvas ; la transcription est posée hors historique. Erreur : un code (`denied`, `unavailable`,
+/// `onDeviceUnsupported`, `empty`) que la page traduit, ou le message de macOS. `None` : canvas fermé entre-temps.
+#[tauri::command]
+pub async fn canvas_transcribe(
+    state: State<'_, LibraryState>,
+    settings_state: State<'_, SettingsState>,
+    id: Id,
+    item: Id,
+) -> CommandResult<Option<Edited>> {
+    let path = with_canvas(&state, id, |lib, session| {
+        let asset = session.file().document.item(item).and_then(|i| i.asset.clone()).ok_or("note vocale introuvable")?;
+        Ok(lib.assets_dir(id).join(asset))
+    })?;
+    let choice = settings(&settings_state).transcription_locale;
+    let locale = (!choice.is_empty() && choice != "system").then_some(choice);
+    let transcript = tauri::async_runtime::spawn_blocking(move || transcribe::transcribe(&path, locale.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.code())?;
+    let applied = with_canvas(&state, id, |_, session| {
+        let outcome = session.apply(&CanvasEdit::SetTranscript { id: item, transcript }, None);
+        Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
+    });
+    Ok(applied.ok())
+}
+
+/// Contenu d'un fichier du canvas ouvert, en octets (la page décode l'audio d'une note vocale pour sa forme d'onde).
+/// Seulement un nom de fichier d'`assets/`, sans chemin.
+#[tauri::command]
+pub fn canvas_asset_bytes(state: State<LibraryState>, id: Id, asset: String) -> CommandResult<Response> {
+    if asset.is_empty() || asset.contains(['/', '\\']) || asset.starts_with('.') {
+        return Err(format!("nom de fichier refusé : {asset}"));
+    }
+    let path = with_canvas(&state, id, |lib, _| Ok(lib.assets_dir(id).join(&asset)))?;
+    std::fs::read(&path).map(Response::new).map_err(|e| format!("{} : {e}", path.display()))
+}
+
+/// Ouvre Réglages Système sur l'autorisation du micro (`microphone`) ou de la reconnaissance vocale (`speech`)
+#[tauri::command]
+pub fn open_privacy_settings(pane: String) -> CommandResult<()> {
+    let anchor = match pane.as_str() {
+        "microphone" => "Privacy_Microphone",
+        "speech" => "Privacy_SpeechRecognition",
+        _ => return Err(format!("réglage inconnu : {pane}")),
+    };
+    let url = format!("x-apple.systempreferences:com.apple.preference.security?{anchor}");
+    let ok = std::process::Command::new("/usr/bin/open").arg(&url).status().is_ok_and(|s| s.success());
+    ok.then_some(()).ok_or_else(|| "impossible d'ouvrir Réglages Système".into())
 }
 
 /// Texte du presse-papiers (fenêtre « Ajouter un lien » : proposé s'il contient une adresse). Lu par `pbpaste`

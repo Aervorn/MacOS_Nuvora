@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, File, Film, Image, Link, ListChecks, Maximize2, Mic, Pencil, Play, RefreshCw, SquareDashed, StickyNote } from "lucide-react";
+import { ChevronRight, File, Film, Image, Link, ListChecks, Maximize2, Mic, Pencil, RefreshCw, SquareDashed, StickyNote } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { CollapsedSummary } from "../../bindings/CollapsedSummary";
@@ -11,13 +11,13 @@ import { useCanvasStore } from "./canvasStore";
 import { box, type Box } from "./geometry";
 import { MarkdownView, taskProgress } from "./markdown/MarkdownView";
 import { registerTextField } from "./markdown/textField";
-import { formatDuration } from "./labels";
 import { DocumentCard, ImageCard, VideoCard } from "./media/MediaCards";
 import { LinkCard } from "./links/LinkCard";
+import { VoiceCard } from "./voice/VoiceCard";
 
 // Cartes du canvas. Les notes sont complètes (rendu Markdown, cases à cocher, saisie dans la carte,
 // hauteur à la mesure du texte) ; images, vidéos et documents : `media/MediaCards.tsx` (étape 6a) ; liens web :
-// `links/LinkCard.tsx` (étape 6b). Les notes vocales restent en version simple jusqu'à l'étape 7.
+// `links/LinkCard.tsx` (étape 6b) ; notes vocales : `voice/VoiceCard.tsx` (étape 7).
 // Les cartes sont dessinées à leur taille dans le canvas ; c'est le calque entier qui suit le zoom.
 // Ce qui est cliquable dans une carte porte `data-interactive` : un clic dessus ne la déplace pas.
 
@@ -89,6 +89,8 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, b
         <DocumentCard item={item} width={frame.width} />
       ) : item.kind === "link" ? (
         <LinkCard item={item} height={frame.height} />
+      ) : item.kind === "voice" ? (
+        <VoiceCard item={item} />
       ) : (
         <CardContent item={item} />
       )}
@@ -229,29 +231,13 @@ function TitleEditor() {
   );
 }
 
+/** Carte de secours (un type que la page ne dessine pas encore) : icône du type et nom */
 function CardContent({ item }: { item: CanvasItem }) {
-  const { t } = useTranslation();
-  switch (item.kind) {
-    case "voice":
-      return (
-        <div className="card-row">
-          <span className="round-button">
-            <Play size={14} fill="currentColor" />
-          </span>
-          <div className="card-lines">
-            <strong>{item.originalName ?? t("Note vocale")}</strong>
-            <span className="muted">{item.media?.duration != null ? formatDuration(item.media.duration) : ""}</span>
-          </div>
-        </div>
-      );
-    default: {
-      const Icon = KIND_ICONS[item.kind];
-      return (
-        <div className="card-file">
-          <Icon size={28} strokeWidth={1.4} className="muted" />
-          <span className="clamp-2">{item.originalName ?? ""}</span>
-        </div>
-      );
-    }
-  }
+  const Icon = KIND_ICONS[item.kind];
+  return (
+    <div className="card-file">
+      <Icon size={28} strokeWidth={1.4} className="muted" />
+      <span className="clamp-2">{item.originalName ?? ""}</span>
+    </div>
+  );
 }

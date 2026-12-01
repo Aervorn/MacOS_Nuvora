@@ -3,6 +3,7 @@
 
 mod commands;
 mod paths;
+mod transcribe;
 
 use tauri::Manager;
 
@@ -64,6 +65,10 @@ pub fn run() {
             commands::canvas_import_data,
             commands::canvas_link_preview,
             commands::clipboard_text,
+            commands::canvas_add_recording,
+            commands::canvas_transcribe,
+            commands::open_privacy_settings,
+            commands::canvas_asset_bytes,
             commands::open_path,
             commands::quick_look,
             commands::export_file,

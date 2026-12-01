@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Check, Copy, CopyPlus, Crosshair, Download, ExternalLink, Eye, FolderOpen, Globe, Pencil, RefreshCw, SquareDashed, Trash2 } from "lucide-react";
+import { Check, Copy, CopyPlus, Crosshair, Download, ExternalLink, Eye, FolderOpen, Globe, Pause, Pencil, Play, RefreshCw, SquareDashed, Trash2, AudioLines } from "lucide-react";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { Inspection } from "../../bindings/Inspection";
 import type { ItemInspection } from "../../bindings/ItemInspection";
@@ -18,6 +18,8 @@ import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, 
 import { parseInline, plainText } from "./markdown/inline";
 import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
 import { openLink, refreshPreview, showEditAddress } from "./links/linkActions";
+import { togglePlayback, usePlayback } from "./voice/playback";
+import { transcribe, useVoiceStore } from "./voice/voiceActions";
 
 // Panneau de détails, à droite du canvas (`InspectorView.swift`) : l'élément ou le lien sélectionné, ses
 // actions, ses tâches, les canvas où il apparaît, ses fils, parents et frères, et la zone de danger.
@@ -137,11 +139,20 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
     timeStyle: "short",
   });
   const done = details.tasks.filter((task) => task.done).length;
+  const playing = usePlayback((p) => p.currentId === item.id && p.playing);
+  const transcribing = useVoiceStore((v) => v.transcribing.has(item.id));
+  const transcriptionError = useVoiceStore((v) => v.errors.get(item.id));
 
-  // Action principale : modifier une note, renommer un conteneur, aperçu d'un fichier, ouvrir un lien
-  // (lire une note vocale : étape 7)
+  // Action principale : modifier une note, renommer un conteneur, aperçu d'un fichier, ouvrir un lien, lire une
+  // note vocale
   const primary =
-    item.kind === "image" || item.kind === "video" || item.kind === "document"
+    item.kind === "voice"
+      ? {
+          label: playing ? t("Pause") : t("Lire"),
+          icon: playing ? <Pause size={13} /> : <Play size={13} />,
+          run: () => togglePlayback(item.id),
+        }
+      : item.kind === "image" || item.kind === "video" || item.kind === "document"
       ? { label: t("Aperçu rapide"), icon: <Eye size={13} />, run: () => preview(item.id) }
       : item.kind === "note"
       ? {
@@ -260,9 +271,19 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
         </Section>
       )}
 
-      {item.kind === "voice" && item.transcript && (
+      {item.kind === "voice" && (
         <Section title={t("Transcription")}>
-          <p className="inspector-text selectable">{item.transcript}</p>
+          {item.transcript ? (
+            <p className="inspector-text selectable">{item.transcript}</p>
+          ) : transcriptionError ? (
+            <p className="muted inspector-text">{transcriptionError}</p>
+          ) : null}
+          <div className="inspector-buttons">
+            <button className="quiet" disabled={transcribing} onClick={() => transcribe(item.id)}>
+              <AudioLines size={13} />{" "}
+              {transcribing ? t("Transcription…") : item.transcript ? t("Transcrire à nouveau") : t("Transcrire")}
+            </button>
+          </div>
         </Section>
       )}
 

@@ -246,6 +246,11 @@ let onActivateLink: (id: Id) => void = () => undefined;
 export const setOnActivateLink = (f: (id: Id) => void) => {
   onActivateLink = f;
 };
+/** Double-clic sur une note vocale (lue par `voice/voiceActions.ts`) */
+let onActivateVoice: (id: Id) => void = () => undefined;
+export const setOnActivateVoice = (f: (id: Id) => void) => {
+  onActivateVoice = f;
+};
 let textTimer: ReturnType<typeof setTimeout> | undefined;
 /** Dernier texte envoyé à Rust pour la note en cours */
 let sentText = "";
@@ -638,10 +643,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     activate: (id) => {
       const item = get().scene ? indexScene(get().scene!).byId.get(id) : undefined;
       // Notes et conteneurs : saisie ; images, vidéos, documents : aperçu (`media/mediaActions.ts`) ; liens web :
-      // ouverts dans le navigateur (`links/linkActions.ts`). Les notes vocales arrivent à l'étape 7.
+      // ouverts dans le navigateur (`links/linkActions.ts`) ; notes vocales : lues (`voice/voiceActions.ts`).
       if (item?.kind === "note" || item?.kind === "container") get().beginEditing(id);
       else if (item && ["image", "video", "document"].includes(item.kind)) onActivateFile(id);
       else if (item?.kind === "link") onActivateLink(id);
+      else if (item?.kind === "voice") onActivateVoice(id);
     },
 
     toggleTask: (id, line) => {

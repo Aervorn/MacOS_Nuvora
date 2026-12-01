@@ -3,7 +3,8 @@
 //! carte (taille d'une image, nombre de pages d'un PDF, taille du fichier).
 //!
 //! La durée et la taille d'une vidéo sont lues ensuite par la page (`<video>`), qui les renvoie avec
-//! `CanvasEdit::SetMedia`. La forme d'onde et la transcription des sons arrivent à l'étape 7.
+//! `CanvasEdit::SetMedia`. Forme d'onde et transcription des notes vocales (étape 7) : `CanvasEdit::SetWaveform`
+//! (échantillons lus par la page) et `SetTranscript` (Speech, dans `src-tauri/src/transcribe.rs`).
 
 use std::fs::{self, File};
 use std::io::BufReader;
@@ -99,6 +100,20 @@ pub fn import_data(assets: &Path, name: &str, data: &[u8]) -> Result<ImportedFil
     write_atomic(&target, data)?;
     let generic = name.is_empty() || name.eq_ignore_ascii_case("image.png") || name.eq_ignore_ascii_case("image.tiff");
     Ok(probe(&target, asset, (!generic).then(|| name.to_string())))
+}
+
+/// Note vocale enregistrée par la page (`addRecording` en Swift) : de l'AAC dans un fichier `.m4a`, sans nom
+/// d'origine (la carte affiche « Note vocale »). La durée vient de l'enregistrement.
+pub fn import_recording(assets: &Path, data: &[u8], duration: f64) -> Result<ImportedFile> {
+    if data.is_empty() {
+        return Err("enregistrement vide".into());
+    }
+    let asset = new_asset_name("m4a");
+    let target = assets.join(&asset);
+    write_atomic(&target, data)?;
+    let mut file = probe(&target, asset, None);
+    file.media.duration = (duration.is_finite() && duration > 0.0).then_some(duration);
+    Ok(file)
 }
 
 /// Ce qu'on sait d'un fichier copié (`addFileItem` : taille, taille en pixels d'une image, pages d'un PDF)

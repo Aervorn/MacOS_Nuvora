@@ -2344,8 +2344,12 @@ dependencies = [
 name = "nuvora"
 version = "0.2.0"
 dependencies = [
+ "block2",
  "nuvora-core",
  "nuvora-storage",
+ "objc2",
+ "objc2-foundation",
+ "objc2-speech",
  "serde",
  "serde_json",
  "tauri",
@@ -2535,6 +2539,17 @@ dependencies = [
  "bitflags",
  "objc2",
  "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
+name = "objc2-speech"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f9eb609f9d2a25e0f8b76954f3acaa58348ce2a91285fe867643b2224ac4d263"
+dependencies = [
+ "block2",
+ "objc2",
  "objc2-foundation",
 ]
 
