@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Hand, MousePointer2, Scan, ZoomIn, ZoomOut } from "lucide-react";
+import { Hand, MousePointer2, Scan, SquareDashed, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { AUTOSAVE_CHOICES, AUTOSAVE_CONTINUOUS, AUTOSAVE_OFF, useCanvasStore, zoomLabel } from "./canvasStore";
 import { CanvasSurface } from "./CanvasSurface";
 import { Minimap } from "./Minimap";
+import { CanvasMenus } from "./CanvasMenus";
+import { LinkOptions } from "./LinkOptions";
 import { FullNoteEditor } from "./markdown/FullNoteEditor";
 import { MarkdownToolbar } from "./markdown/MarkdownToolbar";
 import { box, toScreen } from "./geometry";
@@ -69,6 +71,7 @@ export function CanvasScreen() {
         <FullNoteEditor />
         <Minimap raised={viewWidth <= 1180} />
         <FloatingToolbar />
+        <CanvasMenus />
       </div>
     </div>
   );
@@ -162,6 +165,16 @@ function FloatingToolbar() {
       <ToolButton title={t("Main : glisser pour faire défiler le canvas (H)")} selected={handMode} onClick={() => s().setHandMode(true)}>
         <Hand size={16} />
       </ToolButton>
+      <span className="toolbar-divider" />
+      {/* Notes vocales (étape 7), fichiers et liens web (étape 6) viendront ici */}
+      <ToolButton title={t("Nouvelle note (⌥⌘1, ou double-clic sur le fond)")} onClick={() => void s().addNote()}>
+        <StickyNote size={16} />
+      </ToolButton>
+      <ToolButton title={t("Nouveau conteneur, ou grouper la sélection (⌥⌘5)")} onClick={() => void s().addContainer()}>
+        <SquareDashed size={16} />
+      </ToolButton>
+      <span className="toolbar-divider" />
+      <LinkOptions />
       <span className="toolbar-divider" />
       <ToolButton title={t("Zoom arrière (⌘−)")} onClick={() => s().zoomOut()}>
         <ZoomOut size={16} />

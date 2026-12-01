@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import i18n from "../../i18n";
 import { ipc, type Edited } from "../../lib/ipc";
 import type { CanvasEdit } from "../../bindings/CanvasEdit";
 import type { CanvasScene } from "../../bindings/CanvasScene";
@@ -81,12 +82,34 @@ export const NEW_NOTE_SIZE = { width: 240, height: 160 };
 /** Délai avant d'envoyer la saisie à Rust (enregistrement, rendu sur la carte) */
 const TEXT_DELAY = 400;
 
-/** Type des prochains liens (le choix dans la barre d'outils arrive à l'étape 5 ; défauts de la version Swift) */
+/** Type des prochains liens, choisi dans la barre d'outils (défauts de la version Swift) */
 export interface LinkDefaults {
   direction: LinkDirection;
   style: LinkStyle;
   color: ItemColor;
 }
+
+const LINK_DEFAULTS_KEY = "links.defaults";
+
+function readLinkDefaults(): LinkDefaults {
+  const fallback: LinkDefaults = { direction: "forward", style: "solid", color: "plain" };
+  try {
+    return { ...fallback, ...(JSON.parse(localStorage.getItem(LINK_DEFAULTS_KEY) ?? "{}") as Partial<LinkDefaults>) };
+  } catch {
+    return fallback;
+  }
+}
+
+/** Menu contextuel ouvert sur le canvas : un élément ou un lien */
+export interface CanvasMenu {
+  x: number;
+  y: number;
+  kind: "item" | "link";
+  id: Id;
+}
+
+/** Taille d'un nouveau conteneur (Swift : 480 × 320) */
+export const NEW_CONTAINER_SIZE = { width: 480, height: 320 };
 
 interface CanvasState {
   id: Id | null;
@@ -114,6 +137,9 @@ interface CanvasState {
   editing: Editing | null;
   /** Texte en cours de saisie (envoyé à Rust peu après chaque frappe) */
   draft: string;
+  menu: CanvasMenu | null;
+  /** Lien dont on modifie le libellé (fenêtre « Libellé du lien ») */
+  labelEditing: Id | null;
 
   selection: ReadonlySet<Id>;
   selectedLink: Id | null;
@@ -171,6 +197,31 @@ interface CanvasState {
   toggleTask: (id: Id, line: number) => void;
   /** Hauteur mesurée d'une note : elle s'agrandit pour montrer tout son texte (hors historique) */
   noteMeasured: (id: Id, height: number) => void;
+
+  /** Éléments visés par une action du menu : la sélection si l'élément en fait partie, sinon lui seul */
+  targets: (id: Id) => Id[];
+  openMenu: (menu: CanvasMenu) => void;
+  closeMenu: () => void;
+  /** Change le type des prochains liens, et celui du lien sélectionné */
+  setLinkDefaults: (patch: Partial<LinkDefaults>) => void;
+  duplicate: (ids?: Id[]) => void;
+  /** ⌘G : range les éléments dans un nouveau conteneur */
+  group: (ids?: Id[]) => void;
+  /** ⇧⌘G : supprime les conteneurs en gardant leur contenu */
+  ungroup: (ids?: Id[]) => void;
+  /** ⌘L : relie les deux éléments sélectionnés, de gauche à droite */
+  connectSelection: () => void;
+  bringToFront: (ids?: Id[]) => void;
+  sendToBack: (ids?: Id[]) => void;
+  setColor: (ids: Id[], color: ItemColor) => void;
+  /** Nouveau conteneur ; sans point donné et avec une sélection, la groupe (⌥⌘5) */
+  addContainer: (at?: Point) => Promise<void>;
+  updateLink: (id: Id, patch: { direction?: LinkDirection; style?: LinkStyle; color?: ItemColor; label?: string }) => void;
+  reverseLink: (id: Id) => void;
+  /** Côtés du lien rendus à Nuvora (« Ancrage automatique ») */
+  autoAnchor: (id: Id) => void;
+  editLinkLabel: (id: Id | null) => void;
+  detachShared: (id: Id) => void;
 
   /** Enregistre tout de suite si la vue ou le contenu ont changé (⌘S, changement de canvas, fermeture) */
   flush: () => Promise<void>;
@@ -275,6 +326,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       selectedLink: selectedLink && links.has(selectedLink) ? selectedLink : null,
     });
     if (outcome.selectedLink) set({ selectedLink: outcome.selectedLink, selection: NO_SELECTION });
+    // Copies, contenu d'un conteneur dégroupé, nouvel élément : sélectionnés
+    if (outcome.select) set({ selection: new Set(outcome.select.filter((s) => visible.has(s))), selectedLink: null });
+    else if (outcome.createdItem) set({ selection: new Set([outcome.createdItem]), selectedLink: null });
     if (outcome.changed) scheduleSave(true);
   };
 
@@ -303,6 +357,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     history: { undo: null, redo: null },
     editing: null,
     draft: "",
+    menu: null,
+    labelEditing: null,
   };
 
   return {
@@ -321,12 +377,14 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     history: { undo: null, redo: null },
     editing: null,
     draft: "",
+    menu: null,
+    labelEditing: null,
     selection: NO_SELECTION,
     selectedLink: null,
     hovered: null,
     gesture: NO_GESTURE,
     snapToGrid: false,
-    linkDefaults: { direction: "forward", style: "solid", color: "plain" },
+    linkDefaults: readLinkDefaults(),
 
     open: (opened) => {
       clearTimeout(saveTimer);
@@ -592,6 +650,87 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         if (heights.length) void get().edit({ type: "fitNotes", heights });
       }, 80);
     },
+
+    targets: (id) => {
+      const selection = get().selection;
+      return selection.has(id) ? [...selection] : [id];
+    },
+    openMenu: (menu) => set({ menu }),
+    closeMenu: () => set({ menu: null }),
+
+    setLinkDefaults: (patch) => {
+      const linkDefaults = { ...get().linkDefaults, ...patch };
+      try {
+        localStorage.setItem(LINK_DEFAULTS_KEY, JSON.stringify(linkDefaults));
+      } catch {
+        // Stockage indisponible : le choix vaut jusqu'à la fermeture
+      }
+      set({ linkDefaults });
+      const selected = get().selectedLink;
+      if (selected) get().updateLink(selected, patch);
+    },
+
+    duplicate: (ids) => {
+      const list = ids ?? [...get().selection];
+      if (list.length) void get().edit({ type: "duplicate", ids: list });
+    },
+    group: (ids) => {
+      const list = ids ?? [...get().selection];
+      if (list.length) void get().edit({ type: "group", ids: list, title: i18n.t("Conteneur") });
+    },
+    ungroup: (ids) => {
+      const list = ids ?? [...get().selection];
+      if (list.length) void get().edit({ type: "ungroup", ids: list });
+    },
+    connectSelection: () => {
+      const { selection, scene, linkDefaults } = get();
+      if (selection.size !== 2 || !scene) return;
+      const index = indexScene(scene);
+      const [from, to] = [...selection]
+        .map((id) => index.byId.get(id)!)
+        .sort((a, b) => a.frame[0][0] - b.frame[0][0])
+        .map((i) => i.id);
+      void get().edit({ type: "connect", from, to, ...linkDefaults, fromSide: null, toSide: null });
+    },
+    bringToFront: (ids) => {
+      const list = ids ?? [...get().selection];
+      if (list.length) void get().edit({ type: "bringToFront", ids: list });
+    },
+    sendToBack: (ids) => {
+      const list = ids ?? [...get().selection];
+      if (list.length) void get().edit({ type: "sendToBack", ids: list });
+    },
+    setColor: (ids, color) => void get().edit({ type: "setColor", ids, color }),
+
+    addContainer: async (at) => {
+      await get().endEditing();
+      const { selection, viewport, viewSize, snapToGrid } = get();
+      if (!at && selection.size) return get().group();
+      const { width, height } = NEW_CONTAINER_SIZE;
+      let origin: Point;
+      if (at) origin = { x: at.x - width / 2, y: at.y - height / 2 };
+      else {
+        cascade = (cascade + 1) % 8;
+        const c = toWorld(viewport, { x: viewSize.width / 2, y: viewSize.height / 2 });
+        origin = { x: c.x - width / 2 + cascade * 24, y: c.y - height / 2 + cascade * 24 };
+      }
+      if (snapToGrid) origin = { x: snapped(origin.x, GRID_STEP), y: snapped(origin.y, GRID_STEP) };
+      await get().edit({ type: "addContainer", frame: [[origin.x, origin.y], [width, height]], title: i18n.t("Conteneur") });
+    },
+
+    updateLink: (id, patch) =>
+      void get().edit({
+        type: "updateConnection",
+        id,
+        direction: patch.direction ?? null,
+        style: patch.style ?? null,
+        color: patch.color ?? null,
+        label: patch.label ?? null,
+      }),
+    reverseLink: (id) => void get().edit({ type: "reverseConnection", id }),
+    autoAnchor: (id) => void get().edit({ type: "setConnectionSides", id, fromSide: null, toSide: null }),
+    editLinkLabel: (id) => set({ labelEditing: id }),
+    detachShared: (id) => void get().edit({ type: "detachShared", id }),
 
     flush: async () => {
       await get().syncText();

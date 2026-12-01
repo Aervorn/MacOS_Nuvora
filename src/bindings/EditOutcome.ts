@@ -14,6 +14,10 @@ changed: boolean,
  */
 selectedLink: Id | null, 
 /**
- * Élément créé (nouvelle note), à sélectionner
+ * Élément créé (nouvelle note, nouveau conteneur), à sélectionner
  */
-createdItem: Id | null, };
+createdItem: Id | null, 
+/**
+ * Éléments à sélectionner après la modification (copies, contenu d'un conteneur dégroupé)
+ */
+select: Array<Id> | null, };

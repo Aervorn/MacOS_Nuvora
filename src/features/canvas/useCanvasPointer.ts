@@ -4,6 +4,7 @@ import type { LinkSide } from "../../bindings/LinkSide";
 import { useCanvasStore } from "./canvasStore";
 import { box, nearestSide, toWorld, type Box, type Point } from "./geometry";
 import {
+  CONTAINER_HEADER_HEIGHT,
   ancestors,
   center,
   hitItem,
@@ -28,7 +29,8 @@ import { GRID_STEP } from "./geometry";
 //   data-item-id      carte ou conteneur       → sélectionne, puis déplace
 //   (rien)            fond                     → rectangle de sélection, ou désélection au clic
 //   data-interactive  case, lien, bouton, champ → laissé à l'élément (pas de sélection ni de glisser)
-// Double-clic : sur une note ou un conteneur, la saisie de son texte ; sur le fond, une nouvelle note.
+// Double-clic : sur une note, sa saisie ; sur l'en-tête d'un conteneur, son titre ; sur le fond ou dans le
+// corps d'un conteneur, une nouvelle note ; sur un lien, son libellé. Clic droit : menu contextuel.
 // Il est reconnu ici, à partir des appuis (pas de l'événement `dblclick`, que la capture du pointeur et
 // WebKit adressent mal), et l'élément visé est trouvé par la géométrie de la scène.
 // Un clic ailleurs que dans le texte en cours de saisie termine la saisie.
@@ -104,12 +106,26 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
         previous &&
         now - previous.time < DOUBLE_CLICK_DELAY &&
         Math.hypot(e.clientX - previous.x, e.clientY - previous.y) < DOUBLE_CLICK_DISTANCE;
-      if (isDouble && !target.closest("[data-resize], [data-connect], [data-collapse], [data-link-id]")) {
+      if (isDouble && !target.closest("[data-resize], [data-connect], [data-collapse]")) {
         lastPress = null;
         e.preventDefault();
-        const hit = hitItem(indexScene(s.scene), world(p), new Set());
-        if (hit) s.activate(hit);
-        else void s.addNote(world(p));
+        // Sur un lien : son libellé
+        const linkHit = target.closest("[data-link-id]");
+        if (linkHit) {
+          s.editLinkLabel(linkHit.getAttribute("data-link-id"));
+          return;
+        }
+        const point = world(p);
+        const index = indexScene(s.scene);
+        const hit = hitItem(index, point, new Set());
+        const hitItemData = hit ? index.byId.get(hit) : undefined;
+        // Dans le corps d'un conteneur développé (sous l'en-tête) : une note à cet endroit, comme sur le fond
+        const inContainerBody =
+          hitItemData?.kind === "container" &&
+          !hitItemData.collapsed &&
+          point.y - hitItemData.frame[0][1] > CONTAINER_HEADER_HEIGHT;
+        if (hit && !inContainerBody) s.activate(hit);
+        else void s.addNote(point);
         return;
       }
 
@@ -311,13 +327,34 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
       if (!drag) store().setHovered(null);
     };
 
+    // Clic droit : menu de l'élément ou du lien (sans capture du pointeur, la cible est la bonne)
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+      const s = store();
+      if (!s.scene) return;
+      const target = e.target as Element;
+      if (target.closest("[data-interactive]") && !target.closest("[data-item-id]")) return;
+      const link = target.closest("[data-link-id]");
+      if (link) {
+        const id = link.getAttribute("data-link-id")!;
+        s.selectLink(id);
+        s.openMenu({ x: e.clientX, y: e.clientY, kind: "link", id });
+        return;
+      }
+      const item = target.closest("[data-item-id], [data-hover-id], [data-resize]");
+      const id = item?.getAttribute("data-item-id") ?? item?.getAttribute("data-hover-id") ?? item?.getAttribute("data-id");
+      if (id) s.openMenu({ x: e.clientX, y: e.clientY, kind: "item", id });
+    };
+
     el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("contextmenu", onContextMenu);
     el.addEventListener("pointermove", onPointerMove);
     el.addEventListener("pointerup", onPointerUp);
     el.addEventListener("pointercancel", onPointerUp);
     el.addEventListener("pointerleave", onLeave);
     return () => {
       el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("contextmenu", onContextMenu);
       el.removeEventListener("pointermove", onPointerMove);
       el.removeEventListener("pointerup", onPointerUp);
       el.removeEventListener("pointercancel", onPointerUp);

@@ -871,3 +871,112 @@
 .zoom-label:hover {
   background: var(--hover);
 }
+
+/* ── Type des liens (barre flottante) ────────────────────────────────────── */
+
+.link-options {
+  position: relative;
+}
+
+.link-options-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-secondary);
+}
+
+.link-options-button:hover {
+  background: var(--hover);
+}
+
+.link-sample {
+  display: block;
+}
+
+.link-options-panel {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow-panel);
+  font-size: 13px;
+}
+
+.link-options-panel strong {
+  margin-bottom: 8px;
+}
+
+.link-options-label {
+  margin-top: 8px;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.segmented.wide {
+  display: flex;
+}
+
+.segmented.wide button {
+  flex: 1;
+  width: auto;
+  font-size: 12px;
+}
+
+.link-options-colors {
+  display: flex;
+  gap: 7px;
+  padding: 3px 0;
+}
+
+.color-dot {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+}
+
+.color-dot.selected {
+  box-shadow:
+    0 0 0 2px var(--panel),
+    0 0 0 4px var(--text);
+}
+
+.link-options-separator {
+  height: 1px;
+  margin: 10px 0 6px;
+  background: var(--separator);
+}
+
+.link-options-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.link-options-actions button {
+  height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--separator);
+  border-radius: 6px;
+  background: var(--card);
+  font-size: 12px;
+}
+
+.link-options-hint {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+}

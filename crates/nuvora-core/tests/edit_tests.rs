@@ -278,3 +278,102 @@ fn notes_grow_to_their_text_but_never_shrink_or_exceed_the_limit() {
     // Seulement les notes
     assert!(!doc.apply(&fit(bx, 2000.0)).changed);
 }
+
+// ── Étape 5a : menus et barre d'outils ───────────────────────────────────────
+
+#[test]
+fn group_then_ungroup_selects_the_right_items() {
+    let (mut doc, bx, inside, outside) = sample();
+    let outcome = doc.apply(&CanvasEdit::Group { ids: vec![outside], title: "Conteneur".into() });
+    let group = outcome.created_item.expect("conteneur créé");
+    let frame = doc.item(group).unwrap().frame;
+    assert_eq!(doc.item(outside).unwrap().parent_id, Some(group));
+    assert_eq!(frame.x, 600.0 - edit::GROUP_PADDING);
+    assert_eq!(frame.y, 60.0 - edit::GROUP_PADDING - CONTAINER_HEADER_HEIGHT);
+    assert_eq!(doc.item(group).unwrap().text, "Conteneur");
+    // Dégrouper : le conteneur disparaît, son contenu est à sélectionner ; une note n'est pas dégroupée
+    let outcome = doc.apply(&CanvasEdit::Ungroup { ids: vec![bx, outside] });
+    assert_eq!(outcome.select, Some(vec![inside]));
+    assert!(doc.item(bx).is_none());
+    assert_eq!(doc.item(inside).unwrap().parent_id, None);
+    assert!(doc.item(outside).is_some());
+}
+
+#[test]
+fn duplicate_copies_content_and_inner_links() {
+    let (mut doc, bx, inside, outside) = sample();
+    doc.apply(&CanvasEdit::Connect {
+        from: inside,
+        to: outside,
+        direction: LinkDirection::Forward,
+        style: LinkStyle::Solid,
+        color: ItemColor::Plain,
+        from_side: None,
+        to_side: None,
+    });
+    let outcome = doc.apply(&CanvasEdit::Duplicate { ids: vec![bx, inside] });
+    let copies = outcome.select.unwrap();
+    assert_eq!(copies.len(), 1, "seulement le conteneur de premier niveau");
+    let copy = doc.item(copies[0]).unwrap();
+    assert_eq!(copy.frame, Rect::new(24.0, 24.0, 300.0, 200.0));
+    assert_eq!(doc.items.len(), 5, "le conteneur et sa note sont copiés");
+    // Le lien vers l'extérieur n'est pas copié
+    assert_eq!(doc.connections.len(), 1);
+}
+
+#[test]
+fn color_order_and_detach() {
+    let (mut doc, bx, inside, outside) = sample();
+    doc.apply(&CanvasEdit::SetColor { ids: vec![inside, outside], color: ItemColor::Teal });
+    assert_eq!(doc.item(inside).unwrap().color, ItemColor::Teal);
+    assert_eq!(doc.item(bx).unwrap().color, ItemColor::Plain);
+    doc.apply(&CanvasEdit::SendToBack { ids: vec![outside] });
+    assert!(doc.item(outside).unwrap().z_index < doc.item(bx).unwrap().z_index);
+    doc.apply(&CanvasEdit::BringToFront { ids: vec![bx] });
+    assert_eq!(doc.item(bx).unwrap().z_index, doc.items.iter().map(|i| i.z_index).fold(f64::MIN, f64::max));
+    doc.item_mut(bx).unwrap().shared_id = Some(Id::new());
+    doc.item_mut(bx).unwrap().shared_stamp = Some("ABC".into());
+    doc.apply(&CanvasEdit::DetachShared { id: bx });
+    assert_eq!((doc.item(bx).unwrap().shared_id, doc.item(bx).unwrap().shared_stamp.as_deref()), (None, None));
+}
+
+#[test]
+fn update_and_reverse_a_link() {
+    let (mut doc, _, inside, outside) = sample();
+    let id = doc
+        .apply(&CanvasEdit::Connect {
+            from: inside,
+            to: outside,
+            direction: LinkDirection::Forward,
+            style: LinkStyle::Solid,
+            color: ItemColor::Plain,
+            from_side: Some(LinkSide::Bottom),
+            to_side: None,
+        })
+        .selected_link
+        .unwrap();
+    let update = |direction, style, color, label: Option<&str>| CanvasEdit::UpdateConnection {
+        id,
+        direction,
+        style,
+        color,
+        label: label.map(str::to_string),
+    };
+    doc.apply(&update(Some(LinkDirection::Both), None, None, Some("  voir aussi ")));
+    doc.apply(&update(None, Some(LinkStyle::Dashed), Some(ItemColor::Red), None));
+    let link = &doc.connections[0];
+    assert_eq!((link.direction, link.style, link.color), (LinkDirection::Both, LinkStyle::Dashed, ItemColor::Red));
+    assert_eq!(link.label, "voir aussi");
+    doc.apply(&CanvasEdit::ReverseConnection { id });
+    let link = &doc.connections[0];
+    assert_eq!((link.from, link.to, link.from_side, link.to_side), (outside, inside, None, Some(LinkSide::Bottom)));
+}
+
+#[test]
+fn a_new_container_lands_inside_and_grows_its_parent() {
+    let (mut doc, bx, ..) = sample();
+    let outcome = doc.apply(&CanvasEdit::AddContainer { frame: Rect::new(50.0, 60.0, 280.0, 200.0), title: "Conteneur".into() });
+    let id = outcome.created_item.unwrap();
+    assert_eq!(doc.item(id).unwrap().parent_id, Some(bx));
+    assert!(doc.item(bx).unwrap().frame.contains_rect(&doc.item(id).unwrap().frame));
+}

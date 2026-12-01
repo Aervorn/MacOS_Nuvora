@@ -9,10 +9,15 @@ use serde::{Deserialize, Serialize};
 use crate::geometry::Rect;
 use crate::ids::Id;
 use crate::markdown::NoteMarkdown;
+use crate::geometry::Size;
 use crate::model::{CanvasDocument, CanvasItem, ItemColor, ItemKind, LinkDirection, LinkSide, LinkStyle, CONTAINER_HEADER_HEIGHT};
 
 /// Marge laissée autour d'un élément quand un conteneur s'agrandit pour l'accueillir (Swift : 16)
 pub const GROW_PADDING: f64 = 16.0;
+/// Marge autour du contenu d'un nouveau conteneur créé par « Grouper » (Swift : 24)
+pub const GROUP_PADDING: f64 = 24.0;
+/// Décalage d'une copie (Swift : 24 × 24)
+pub const DUPLICATE_OFFSET: f64 = 24.0;
 /// Hauteur au-delà de laquelle une note ne s'agrandit plus toute seule pour montrer son texte
 pub const MAX_NOTE_HEIGHT: f64 = 1400.0;
 
@@ -71,6 +76,33 @@ pub enum CanvasEdit {
     /// Les notes s'agrandissent pour montrer tout leur texte (jamais plus de 1 400, jamais en rétrécissant).
     /// Hors historique, comme `noteContentMeasured` en Swift.
     FitNotes { heights: Vec<NoteHeight> },
+    /// Nouveau conteneur (rangé dans le conteneur où il tombe, qui s'agrandit au besoin)
+    AddContainer { frame: Rect, title: String },
+    /// Range des éléments dans un nouveau conteneur (⌘G)
+    Group { ids: Vec<Id>, title: String },
+    /// Supprime des conteneurs en gardant leur contenu (⇧⌘G)
+    Ungroup { ids: Vec<Id> },
+    /// Copies décalées de 24 points, avec leur contenu et les liens entre eux (⌘D)
+    Duplicate { ids: Vec<Id> },
+    SetColor { ids: Vec<Id>, color: ItemColor },
+    BringToFront { ids: Vec<Id> },
+    SendToBack { ids: Vec<Id> },
+    /// Change le sens, le trait, la couleur ou le libellé d'un lien (ce qui est absent ne change pas)
+    UpdateConnection {
+        id: Id,
+        #[serde(default)]
+        direction: Option<LinkDirection>,
+        #[serde(default)]
+        style: Option<LinkStyle>,
+        #[serde(default)]
+        color: Option<ItemColor>,
+        #[serde(default)]
+        label: Option<String>,
+    },
+    /// Inverse un lien : la source devient la cible (avec ses côtés choisis)
+    ReverseConnection { id: Id },
+    /// Ce conteneur ne suit plus les autres canvas (son contenu reste)
+    DetachShared { id: Id },
 }
 
 /// Ce que la page doit savoir après une modification, en plus de la nouvelle scène
@@ -82,8 +114,10 @@ pub struct EditOutcome {
     pub changed: bool,
     /// Lien à sélectionner : celui qui vient d'être créé, ou le lien existant qu'on a retracé
     pub selected_link: Option<Id>,
-    /// Élément créé (nouvelle note), à sélectionner
+    /// Élément créé (nouvelle note, nouveau conteneur), à sélectionner
     pub created_item: Option<Id>,
+    /// Éléments à sélectionner après la modification (copies, contenu d'un conteneur dégroupé)
+    pub select: Option<Vec<Id>>,
 }
 
 impl CanvasEdit {
@@ -101,6 +135,16 @@ impl CanvasEdit {
             CanvasEdit::SetText { .. } => "setText",
             CanvasEdit::ToggleTask { .. } => "toggleTask",
             CanvasEdit::FitNotes { .. } => "fitNotes",
+            CanvasEdit::AddContainer { .. } => "addContainer",
+            CanvasEdit::Group { .. } => "group",
+            CanvasEdit::Ungroup { .. } => "ungroup",
+            CanvasEdit::Duplicate { .. } => "duplicate",
+            CanvasEdit::SetColor { .. } => "setColor",
+            CanvasEdit::BringToFront { .. } => "bringToFront",
+            CanvasEdit::SendToBack { .. } => "sendToBack",
+            CanvasEdit::UpdateConnection { .. } => "updateConnection",
+            CanvasEdit::ReverseConnection { .. } => "reverseConnection",
+            CanvasEdit::DetachShared { .. } => "detachShared",
         }
     }
 
@@ -162,6 +206,61 @@ impl CanvasDocument {
                 }
             }
             CanvasEdit::FitNotes { heights } => self.fit_notes(heights),
+            CanvasEdit::AddContainer { frame, title } => outcome.created_item = self.add_container(*frame, title),
+            CanvasEdit::Group { ids, title } => {
+                outcome.created_item = self.group(&ids.iter().copied().collect(), title, GROUP_PADDING);
+            }
+            CanvasEdit::Ungroup { ids } => {
+                let mut children = Vec::new();
+                for &id in ids {
+                    if self.item(id).is_some_and(|i| i.is_container()) {
+                        children.extend(self.children(id).iter().map(|c| c.id));
+                        self.ungroup(id);
+                    }
+                }
+                outcome.select = Some(children);
+            }
+            CanvasEdit::Duplicate { ids } => {
+                let copies = self.duplicate(&ids.iter().copied().collect(), Size::new(DUPLICATE_OFFSET, DUPLICATE_OFFSET));
+                let mut copies: Vec<Id> = copies.into_iter().collect();
+                copies.sort();
+                outcome.select = Some(copies);
+            }
+            CanvasEdit::SetColor { ids, color } => {
+                for item in self.items.iter_mut().filter(|i| ids.contains(&i.id)) {
+                    item.color = *color;
+                }
+            }
+            CanvasEdit::BringToFront { ids } => self.bring_to_front(&ids.iter().copied().collect()),
+            CanvasEdit::SendToBack { ids } => self.send_to_back(&ids.iter().copied().collect()),
+            CanvasEdit::UpdateConnection { id, direction, style, color, label } => {
+                if let Some(link) = self.connections.iter_mut().find(|c| c.id == *id) {
+                    if let Some(v) = direction {
+                        link.direction = *v;
+                    }
+                    if let Some(v) = style {
+                        link.style = *v;
+                    }
+                    if let Some(v) = color {
+                        link.color = *v;
+                    }
+                    if let Some(v) = label {
+                        link.label = v.trim().to_string();
+                    }
+                }
+            }
+            CanvasEdit::ReverseConnection { id } => {
+                if let Some(link) = self.connections.iter_mut().find(|c| c.id == *id) {
+                    std::mem::swap(&mut link.from, &mut link.to);
+                    std::mem::swap(&mut link.from_side, &mut link.to_side);
+                }
+            }
+            CanvasEdit::DetachShared { id } => {
+                if let Some(item) = self.item_mut(*id) {
+                    item.shared_id = None;
+                    item.shared_stamp = None;
+                }
+            }
         }
         outcome.changed = *self != before;
         outcome
@@ -203,6 +302,24 @@ impl CanvasDocument {
         let id = item.id;
         self.items.push(item);
         self.recompute_parents(&HashSet::from([id]));
+        Some(id)
+    }
+
+    /// Nouveau conteneur (`addContainer` / `insert` en Swift : rangé là où il tombe, conteneurs agrandis)
+    fn add_container(&mut self, frame: Rect, title: &str) -> Option<Id> {
+        if ![frame.x, frame.y, frame.width, frame.height].iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let mut item = CanvasItem::new(ItemKind::Container, frame);
+        let minimum = item.minimum_size();
+        item.frame.width = item.frame.width.max(minimum.width);
+        item.frame.height = item.frame.height.max(minimum.height);
+        item.z_index = self.max_z() + 1.0;
+        item.text = title.to_string();
+        let id = item.id;
+        self.items.push(item);
+        self.recompute_parents(&HashSet::from([id]));
+        self.grow_containers(id, GROW_PADDING);
         Some(id)
     }
 

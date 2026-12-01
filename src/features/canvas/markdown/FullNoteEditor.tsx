@@ -6,6 +6,7 @@ import { ipc } from "../../../lib/ipc";
 import { useCanvasStore } from "../canvasStore";
 import { indexScene } from "../sceneIndex";
 import { tint } from "../ItemCard";
+import { noteTitle } from "../labels";
 import { MarkdownToolbar } from "./MarkdownToolbar";
 import { MarkdownView, taskProgress } from "./MarkdownView";
 import { registerTextField } from "./textField";
@@ -153,17 +154,4 @@ export function FullNoteEditor() {
       </footer>
     </div>
   );
-}
-
-/** Titre d'une note : sa première ligne lisible, sans les marques (`NoteMarkdown::title`) */
-export function noteTitle(blocks: MarkdownBlock[]): string {
-  for (const block of blocks) {
-    if (block.type === "task") {
-      if (block.text) return block.text;
-      continue;
-    }
-    const plain = block.text.split("\n")[0].replaceAll("**", "").replaceAll("`", "");
-    if (plain) return plain;
-  }
-  return "";
 }

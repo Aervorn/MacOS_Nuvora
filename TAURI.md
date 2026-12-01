@@ -119,7 +119,10 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 3c. Liens aux côtés choisis | Fait : en tirant un lien, les 4 points d'accroche de la carte visée apparaissent ; lâché sur un point, le lien garde ce côté et celui du « + » de départ (`fromSide` / `toSide`, fixes quand on déplace les cartes) ; lâché sur la carte, il reste automatique. `CanvasEdit::SetConnectionSides` pour revenir à l'automatique (menu du lien à l'étape 5). 7 tests Rust, 3 vitest |
 | 4a. Historique et enregistrement | Fait : historique dans la session Rust (`History`, 2 tests), ⌘Z / ⇧⌘Z, enregistrement en continu / toutes les N minutes / désactivé, ⌘S, voyant vert / orange / rouge dans l'en-tête, enregistrement à l'arrière-plan seulement si l'automatique est activé |
 | 4b. Notes | Fait : rendu Markdown (blocs par Rust dans la scène, mise en forme dans la ligne par `markdown/inline.ts`, 3 tests), cases à cocher, compteur de tâches, saisie dans la carte (une entrée d'historique par saisie), barre Markdown (`markdown_apply`), éditeur complet flottant (code / aperçu, copier, supprimer), double-clic (fond : nouvelle note ; note, conteneur : saisie), note neuve laissée vide supprimée sans trace, titre des conteneurs, hauteur des notes à la mesure du texte (`FitNotes`, hors historique, 1 400 au plus). 3 tests Rust |
-| 5. Bibliothèque et interface | À faire |
+| 5a. Menus et outils du canvas | Fait : menus contextuels des éléments (couleur, relier, grouper, dupliquer, premier / arrière-plan, supprimer ; note : modifier, éditeur complet, copier ; conteneur : réduire, renommer, dégrouper, ne plus synchroniser) et des liens (sens, inverser, trait, couleur, libellé, ancrage automatique, supprimer), sous-menus ; barre flottante : nouvelle note, nouveau conteneur, type des liens ; ⌘D, ⌘G, ⇧⌘G, ⌘L, ⇧⌘] / ⇧⌘[, ⌥⌘1, ⌥⌘5 ; double-clic sur un lien (libellé) et dans le corps d'un conteneur (note) ; 10 nouvelles modifications Rust, 5 tests |
+| 5b. Inspecteur | À faire |
+| 5c. Bibliothèque | À faire : glisser-déposer, icônes et couleurs des canvas, palette ⌘K et recherche, insertion des conteneurs |
+| 5d. Réglages et apparence | À faire : fenêtre de réglages, thèmes, polices, langue |
 | 6. Médias et liens web | À faire |
 | 7. Notes vocales | À faire |
 | 8. Distribution | À faire |
@@ -149,9 +152,12 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
 - Un canvas dont des conteneurs partagés ont reçu une nouvelle version est enregistré dès son ouverture
   (en Swift : 600 ms après).
 - Double tape à deux doigts (« zoom intelligent ») : WKWebView ne le transmet pas à la page ; pas disponible.
-- Liens aux côtés choisis à la main (3c) : nouveauté de la version Tauri. Pour l'instant, revenir à
-  l'automatique demande de supprimer et retracer le lien (« Ancrage automatique » dans le menu du lien à
-  l'étape 5). Un lien replié sur un conteneur réduit retrouve des côtés calculés de ce côté-là.
+- Liens aux côtés choisis à la main (3c) : nouveauté de la version Tauri ; « Ancrage automatique » dans le
+  menu du lien les rend à Nuvora. Un lien replié sur un conteneur réduit retrouve des côtés calculés de ce
+  côté-là.
+- Menus : menus de la page (pas encore les menus natifs de macOS, étape 8), d'où les raccourcis gérés par
+  la page. Les entrées propres aux médias (lire, transcrire, afficher dans le Finder…) arrivent aux étapes 6
+  et 7, avec les boutons note vocale, fichiers et lien web de la barre flottante.
 - Flèches des liens : le trait s'arrête à la base de la flèche, orientée de ce point vers la pointe
   (`linkShape`). En Swift, le trait allait jusqu'à la pointe et la flèche suivait la tangente du bout de la
   courbe : sur une courbe qui tourne près de l'arrivée, le trait sortait par le côté de la tête.
@@ -172,8 +178,8 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
 - Double-clic sur une image, une vidéo, un document, une note vocale ou un lien : étape 6.
 - ⌘Z / ⇧⌘Z sont des raccourcis de la page tant que les menus natifs n'existent pas (étape 8) ; dans un
   champ de texte, ils restent ceux du champ.
-- Magnétisme de la grille et type des prochains liens : valeurs par défaut de la version Swift (pas de
-  magnétisme ; flèche vers la cible, trait plein, neutre) jusqu'aux réglages et au menu de la barre d'outils
-  (étape 5). Pas encore de menus contextuels ni de ⌘G (étape 5).
+- Magnétisme de la grille : désactivé, comme par défaut en Swift, jusqu'aux réglages (étape 5d). Le type
+  des prochains liens se choisit dans la barre flottante et est gardé dans le stockage local de la page
+  (`links.defaults`).
 - Pendant un déplacement ou un redimensionnement, les conteneurs ne s'agrandissent qu'au relâchement (en
   Swift, en direct). Les cartes déplacées passent au-dessus des autres le temps du geste.

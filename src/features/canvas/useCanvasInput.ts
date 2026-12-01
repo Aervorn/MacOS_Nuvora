@@ -3,7 +3,8 @@ import { useCanvasStore } from "./canvasStore";
 
 // Gestes et raccourcis du canvas (`CanvasInputCatcher.swift`) : défilement à deux doigts ou à la molette,
 // ⌘ + molette et pincement pour zoomer, Espace + glisser et mode main (H) pour faire défiler,
-// ⌘0 / ⌘1 / ⌘+ / ⌘−, ⌘A, ⌘Z / ⇧⌘Z, ⌘S, Suppr, Échap et flèches (1 point, 10 avec Maj). Les clics et glisser sur les
+// ⌘0 / ⌘1 / ⌘+ / ⌘−, ⌘A, ⌘Z / ⇧⌘Z, ⌘S, ⌘D, ⌘G / ⇧⌘G, ⌘L, ⇧⌘] / ⇧⌘[, ⌥⌘1 / ⌥⌘5, Suppr, Échap et
+// flèches (1 point, 10 avec Maj). Les clics et glisser sur les
 // éléments sont dans `useCanvasPointer`.
 //
 // Différence avec la version Swift : le double tape à deux doigts (« zoom intelligent ») n'arrive pas
@@ -118,6 +119,14 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
         return;
       }
       if (isTyping(e.target)) return;
+      // Menu « Insertion » : ⌥⌘1 note, ⌥⌘5 conteneur (⌥ change les caractères : `e.code`)
+      if (e.metaKey && e.altKey && !e.ctrlKey) {
+        if (e.code === "Digit1" || e.code === "Numpad1") void s.addNote();
+        else if (e.code === "Digit5" || e.code === "Numpad5") void s.addContainer();
+        else return;
+        e.preventDefault();
+        return;
+      }
       if (e.metaKey && !e.ctrlKey && !e.altKey) {
         if (e.code === "Digit0" || e.code === "Numpad0") s.zoomToActualSize();
         else if (e.code === "Digit1" || e.code === "Numpad1") s.fitAll();
@@ -129,7 +138,15 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
         } else if (letter === "a") {
           // Jamais « tout sélectionner » le texte de l'interface ; sur le canvas, tous les éléments
           if (hasFocus.current) s.selectAll();
-        } else return;
+        } else if (letter === "d") s.duplicate();
+        else if (letter === "g") {
+          if (e.shiftKey) s.ungroup();
+          else s.group();
+        } else if (letter === "l") s.connectSelection();
+        // Premier plan ⇧⌘], arrière-plan ⇧⌘[ (caractère ou position de la touche, selon le clavier)
+        else if (e.shiftKey && (e.key === "]" || e.key === "}" || e.code === "BracketRight")) s.bringToFront();
+        else if (e.shiftKey && (e.key === "[" || e.key === "{" || e.code === "BracketLeft")) s.sendToBack();
+        else return;
         e.preventDefault();
         return;
       }
