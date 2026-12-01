@@ -8,7 +8,8 @@ use std::sync::Mutex;
 use nuvora_core::markdown::{Edit as MarkdownEdit, NoteMarkdown, TextRange};
 use nuvora_core::{
     MarkdownBlock,
-    CanvasEdit, CanvasEntry, CanvasScene, EditOutcome, HistoryState, Id, ItemColor, LibraryFolder, LibraryIndex, Viewport,
+    CanvasEdit, CanvasEntry, CanvasScene, EditOutcome, HistoryState, Id, InspectTarget, Inspection, ItemColor, LibraryFolder,
+    LibraryIndex, Viewport,
 };
 use nuvora_storage::{
     import_from, CanvasSession, ContainerInsert, ContainerRef, ImportReport, Language, Library, LoadReport, OpenedSession,
@@ -248,6 +249,24 @@ pub struct Edited {
     history: HistoryState,
     /// Modification annulée ou rétablie (`canvas_undo`, `canvas_redo`)
     undone: Option<String>,
+}
+
+/// Panneau de détails : un élément ou un lien du canvas ouvert (`None` : il n'existe plus)
+#[tauri::command]
+pub fn canvas_inspect(state: State<LibraryState>, id: Id, target: InspectTarget) -> CommandResult<Option<Inspection>> {
+    with_canvas(&state, id, |lib, session| {
+        let mut inspection = session.file().document.inspect(target);
+        if let Some(Inspection::Item(item)) = inspection.as_mut() {
+            // Canvas où l'élément apparaît : ceux qui partagent son conteneur, sinon le canvas ouvert
+            let sharing = item.shared_id.map(|s| lib.canvases_sharing(s)).unwrap_or_default();
+            item.canvases = if sharing.is_empty() {
+                lib.index().canvases.iter().filter(|c| c.id == id).cloned().collect()
+            } else {
+                sharing
+            };
+        }
+        Ok(inspection)
+    })
 }
 
 /// Rendu Markdown d'un texte (aperçu de l'éditeur complet)

@@ -120,7 +120,7 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 4a. Historique et enregistrement | Fait : historique dans la session Rust (`History`, 2 tests), ⌘Z / ⇧⌘Z, enregistrement en continu / toutes les N minutes / désactivé, ⌘S, voyant vert / orange / rouge dans l'en-tête, enregistrement à l'arrière-plan seulement si l'automatique est activé |
 | 4b. Notes | Fait : rendu Markdown (blocs par Rust dans la scène, mise en forme dans la ligne par `markdown/inline.ts`, 3 tests), cases à cocher, compteur de tâches, saisie dans la carte (une entrée d'historique par saisie), barre Markdown (`markdown_apply`), éditeur complet flottant (code / aperçu, copier, supprimer), double-clic (fond : nouvelle note ; note, conteneur : saisie), note neuve laissée vide supprimée sans trace, titre des conteneurs, hauteur des notes à la mesure du texte (`FitNotes`, hors historique, 1 400 au plus). 3 tests Rust |
 | 5a. Menus et outils du canvas | Fait : menus contextuels des éléments (couleur, relier, grouper, dupliquer, premier / arrière-plan, supprimer ; note : modifier, éditeur complet, copier ; conteneur : réduire, renommer, dégrouper, ne plus synchroniser) et des liens (sens, inverser, trait, couleur, libellé, ancrage automatique, supprimer), sous-menus ; barre flottante : nouvelle note, nouveau conteneur, type des liens ; ⌘D, ⌘G, ⇧⌘G, ⌘L, ⇧⌘] / ⇧⌘[, ⌥⌘1, ⌥⌘5 ; double-clic sur un lien (libellé) et dans le corps d'un conteneur (note) ; 10 nouvelles modifications Rust, 5 tests |
-| 5b. Inspecteur | À faire |
+| 5b. Inspecteur | Fait : panneau « Détails » à droite (bouton dans l'en-tête, état gardé : `canvas.showInspector`) ; rien / plusieurs / un élément / un lien ; titre, date, modifier / renommer / ouvrir, dupliquer, copier le Markdown, couleur, tâches à cocher, contenu d'un conteneur (réduire, ne plus synchroniser), fichier, transcription, canvas où l'élément apparaît (clic : ouvrir), fils / parents / frères (clic : centrer et sélectionner), copier l'identifiant, supprimer ; lien : sens, trait, couleur, libellé, ancrage automatique. Bouton « Nouvelle note » (éditeur complet) dans l'en-tête. `canvas_inspect` (`nuvora_core::inspect`, 1 test) |
 | 5c. Bibliothèque | À faire : glisser-déposer, icônes et couleurs des canvas, palette ⌘K et recherche, insertion des conteneurs |
 | 5d. Réglages et apparence | À faire : fenêtre de réglages, thèmes, polices, langue |
 | 6. Médias et liens web | À faire |
@@ -143,7 +143,8 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
 ## Écarts connus avec le Swift
 
 - `FileClassifier` : listes d'extensions au lieu des `UTType` de macOS (`helpers::file_kind`).
-- `Format.fileSize` n'est pas porté : la taille sera mise en forme dans la page (`Intl.NumberFormat`).
+- `Format.fileSize` n'est pas porté : la taille est mise en forme dans la page (`fileSize` dans
+  `Inspector.tsx`, `Intl.NumberFormat`, unités de 1 000 comme le Finder).
 - Tri des noms (`localizedStandardCompare`) : imitation (sans casse ni accents, nombres par valeur),
   `library::standard_compare` ; dans la page, `Intl.Collator` avec `numeric`.
 - Le dernier canvas ouvert est gardé dans le stockage local de la page (les réglages arrivent à l'étape 5).
@@ -171,6 +172,9 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
 - Saisie d'une note : envoyée à Rust 400 ms après la dernière frappe (en Swift, à chaque frappe), et tout de
   suite avec ⌘S, au changement de canvas, à la fermeture de la fenêtre et au passage à l'arrière-plan. Un
   ⌘Q en pleine saisie peut perdre ces 400 dernières millisecondes.
+- Inspecteur (5b) : les actions propres aux médias (lire, aperçu, afficher dans le Finder, modifier
+  l'adresse d'un lien web) arrivent à l'étape 6 ; les pastilles de couleur de la sélection dans l'en-tête
+  restent dans le menu contextuel et l'inspecteur.
 - Éditeur complet : pas de bouton « Dupliquer » (la duplication arrive avec les menus, étape 5) ni de
   bouton « nouvelle note dans l'éditeur complet » (barre d'outils, étape 5).
 - Mise en forme dans une ligne : lecteur maison (`inline.ts`) à la place d'`AttributedString` ; gras,

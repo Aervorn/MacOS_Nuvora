@@ -117,7 +117,7 @@ export function LinkOptions() {
 }
 
 /** Petit dessin d'un lien : sens, trait et couleur (`LinkSample`) */
-function LinkSample({
+export function LinkSample({
   direction,
   style,
   color,

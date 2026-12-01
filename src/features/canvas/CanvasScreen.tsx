@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Hand, MousePointer2, Scan, SquareDashed, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
+import { Hand, MousePointer2, PanelRight, Plus, Scan, SquareDashed, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { AUTOSAVE_CHOICES, AUTOSAVE_CONTINUOUS, AUTOSAVE_OFF, useCanvasStore, zoomLabel } from "./canvasStore";
@@ -10,19 +10,20 @@ import { Minimap } from "./Minimap";
 import { CanvasMenus } from "./CanvasMenus";
 import { LinkOptions } from "./LinkOptions";
 import { FullNoteEditor } from "./markdown/FullNoteEditor";
+import { Inspector } from "./Inspector";
 import { MarkdownToolbar } from "./markdown/MarkdownToolbar";
 import { box, toScreen } from "./geometry";
 import { indexScene } from "./sceneIndex";
 
 // Un canvas ouvert (`CanvasScreen.swift`) : en-tête, surface, miniature et barre flottante.
-// Étape 3a : affichage et navigation. Les outils d'ajout, l'inspecteur et l'état de l'enregistrement
-// arrivent avec l'édition (étapes 3b et 4).
+// L'en-tête porte aussi « Nouvelle note » et le bouton du panneau de détails (inspecteur, à droite).
 
 export function CanvasScreen() {
   const { t } = useTranslation();
   const scene = useCanvasStore((s) => s.scene);
   const id = useCanvasStore((s) => s.id);
   const viewWidth = useCanvasStore((s) => s.viewSize.width);
+  const showInspector = useCanvasStore((s) => s.showInspector);
   const name = useAppStore((s) => s.index?.canvases.find((c) => c.id === id)?.name ?? "");
 
   // Fermeture de la fenêtre : enregistré tout de suite ; passage en arrière-plan : seulement si
@@ -63,15 +64,32 @@ export function CanvasScreen() {
         </span>
         <span className="header-spacer" data-tauri-drag-region />
         <SaveIndicator />
+        <button
+          className="header-button"
+          title={t("Nouvelle note")}
+          onClick={() => void useCanvasStore.getState().addNote(undefined, "full")}
+        >
+          <Plus size={14} /> {t("Nouvelle note")}
+        </button>
+        <button
+          className={`icon-button ${showInspector ? "active" : ""}`}
+          title={t("Afficher ou masquer les détails")}
+          onClick={() => useCanvasStore.getState().toggleInspector()}
+        >
+          <PanelRight size={16} />
+        </button>
       </header>
-      <div className="canvas-area">
-        <CanvasSurface />
-        {/* Dans le coin, au niveau de la barre flottante ; remontée quand la place manque */}
-        <NoteToolbar />
-        <FullNoteEditor />
-        <Minimap raised={viewWidth <= 1180} />
-        <FloatingToolbar />
-        <CanvasMenus />
+      <div className="canvas-body">
+        <div className="canvas-area">
+          <CanvasSurface />
+          {/* Dans le coin, au niveau de la barre flottante ; remontée quand la place manque */}
+          <NoteToolbar />
+          <FullNoteEditor />
+          <Minimap raised={viewWidth <= 1180} />
+          <FloatingToolbar />
+          <CanvasMenus />
+        </div>
+        {showInspector && <Inspector />}
       </div>
     </div>
   );

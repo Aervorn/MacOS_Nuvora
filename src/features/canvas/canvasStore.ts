@@ -108,6 +108,17 @@ export interface CanvasMenu {
   id: Id;
 }
 
+const INSPECTOR_KEY = "canvas.showInspector";
+
+function readFlag(key: string, fallback: boolean): boolean {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === "1";
+  } catch {
+    return fallback;
+  }
+}
+
 /** Taille d'un nouveau conteneur (Swift : 480 × 320) */
 export const NEW_CONTAINER_SIZE = { width: 480, height: 320 };
 
@@ -138,6 +149,8 @@ interface CanvasState {
   /** Texte en cours de saisie (envoyé à Rust peu après chaque frappe) */
   draft: string;
   menu: CanvasMenu | null;
+  /** Panneau de détails à droite du canvas (gardé d'une fois sur l'autre, fermé par défaut comme en Swift) */
+  showInspector: boolean;
   /** Lien dont on modifie le libellé (fenêtre « Libellé du lien ») */
   labelEditing: Id | null;
 
@@ -190,8 +203,9 @@ interface CanvasState {
   endEditing: () => Promise<void>;
   /** Envoie tout de suite la saisie en cours, sans la terminer (arrière-plan, ⌘S) */
   syncText: () => Promise<void>;
-  /** Nouvelle note, prête à écrire : au point donné (canvas), sinon au centre de la vue, décalée à chaque fois */
-  addNote: (at?: Point) => Promise<void>;
+  /** Nouvelle note, prête à écrire : au point donné (canvas), sinon au centre de la vue, décalée à chaque fois ;
+      `full` : ouverte dans l'éditeur complet */
+  addNote: (at?: Point, mode?: "card" | "full") => Promise<void>;
   /** Double-clic sur un élément (`activate`) */
   activate: (id: Id) => void;
   toggleTask: (id: Id, line: number) => void;
@@ -222,6 +236,9 @@ interface CanvasState {
   autoAnchor: (id: Id) => void;
   editLinkLabel: (id: Id | null) => void;
   detachShared: (id: Id) => void;
+  toggleInspector: () => void;
+  /** Sélectionne un élément et centre la vue dessus, sans changer le zoom (`reveal`) */
+  reveal: (id: Id, frame: Box) => void;
 
   /** Enregistre tout de suite si la vue ou le contenu ont changé (⌘S, changement de canvas, fermeture) */
   flush: () => Promise<void>;
@@ -379,6 +396,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     draft: "",
     menu: null,
     labelEditing: null,
+    showInspector: readFlag(INSPECTOR_KEY, false),
     selection: NO_SELECTION,
     selectedLink: null,
     hovered: null,
@@ -578,7 +596,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       await textChain;
     },
 
-    addNote: async (at) => {
+    addNote: async (at, mode = "card") => {
       await get().endEditing();
       const { viewport, viewSize, snapToGrid } = get();
       const { width, height } = NEW_NOTE_SIZE;
@@ -598,7 +616,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         const result = await ipc.canvasEdit(id, { type: "addNote", frame: [[origin.x, origin.y], [width, height]], text: "" }, group);
         receive(id, result);
         const created = result.outcome.createdItem;
-        if (created) get().beginEditing(created, "card", { isNew: true, group });
+        if (created) get().beginEditing(created, mode, { isNew: true, group });
       } catch (e) {
         set({ saveError: String(e) });
       }
@@ -731,6 +749,20 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     autoAnchor: (id) => void get().edit({ type: "setConnectionSides", id, fromSide: null, toSide: null }),
     editLinkLabel: (id) => set({ labelEditing: id }),
     detachShared: (id) => void get().edit({ type: "detachShared", id }),
+    toggleInspector: () => {
+      const showInspector = !get().showInspector;
+      try {
+        localStorage.setItem(INSPECTOR_KEY, showInspector ? "1" : "0");
+      } catch {
+        // Stockage indisponible : le choix vaut jusqu'à la fermeture
+      }
+      set({ showInspector });
+    },
+    reveal: (id, frame) => {
+      void get().endEditing();
+      set({ selection: new Set([id]), selectedLink: null });
+      get().centerOn({ x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 });
+    },
 
     flush: async () => {
       await get().syncText();

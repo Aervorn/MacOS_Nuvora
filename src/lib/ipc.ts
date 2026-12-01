@@ -9,6 +9,8 @@ import type { EditOutcome } from "../bindings/EditOutcome";
 import type { HistoryState } from "../bindings/HistoryState";
 import type { Id } from "../bindings/Id";
 import type { ImportReport } from "../bindings/ImportReport";
+import type { InspectTarget } from "../bindings/InspectTarget";
+import type { Inspection } from "../bindings/Inspection";
 import type { ItemColor } from "../bindings/ItemColor";
 import type { Language } from "../bindings/Language";
 import type { LibraryFolder } from "../bindings/LibraryFolder";
@@ -78,6 +80,8 @@ export const ipc = {
   /** Fin d'un geste continu (la suite fera une nouvelle entrée d'historique) */
   canvasEndGroup: (id: Id) => invoke<void>("canvas_end_group", { id }),
   canvasClose: () => invoke<void>("canvas_close"),
+  /** Panneau de détails : un élément ou un lien du canvas ouvert (`null` : il n'existe plus) */
+  canvasInspect: (id: Id, target: InspectTarget) => invoke<Inspection | null>("canvas_inspect", { id, target }),
   /** Rendu Markdown d'un texte (aperçu de l'éditeur complet) */
   markdownBlocks: (text: string) => invoke<MarkdownBlock[]>("markdown_blocks", { text }),
   /** Mise en forme de la barre Markdown : nouveau texte et sélection (unités UTF-16) */
