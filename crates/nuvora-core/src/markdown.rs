@@ -8,6 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 /// Un bloc d'une note écrite en Markdown.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum MarkdownBlock {
@@ -21,6 +22,7 @@ pub enum MarkdownBlock {
 }
 
 /// Une tâche d'une note
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct NoteTask {
     pub line: usize,
@@ -29,6 +31,7 @@ pub struct NoteTask {
 }
 
 /// Une mise en forme à appliquer à la sélection
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[serde(tag = "type", content = "marker", rename_all = "camelCase")]
 pub enum Edit {
@@ -41,6 +44,8 @@ pub enum Edit {
 }
 
 /// Sélection dans un texte, en unités UTF-16 (équivalent de `NSRange`)
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 pub struct TextRange {
     pub location: usize,

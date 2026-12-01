@@ -15,6 +15,7 @@ pub const MIN_ZOOM: f64 = 0.1;
 pub const MAX_ZOOM: f64 = 4.0;
 
 /// Nature d'un élément posé sur un canvas.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ItemKind {
@@ -41,6 +42,7 @@ impl ItemKind {
 }
 
 /// Teinte d'un élément ou d'un lien (traduite en couleur par l'interface).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ItemColor {
@@ -58,6 +60,7 @@ pub enum ItemColor {
 }
 
 /// Sens d'un lien entre deux éléments.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkDirection {
@@ -82,6 +85,7 @@ impl LinkDirection {
 }
 
 /// Trait plein, tirets, pointillés
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LinkStyle {
@@ -123,6 +127,8 @@ fn serialize_waveform<S: serde::Serializer>(values: &Option<Vec<f32>>, serialize
 }
 
 /// Informations sur un fichier importé (image, vidéo, audio, document).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MediaInfo {
@@ -142,6 +148,8 @@ pub struct MediaInfo {
 }
 
 /// Aperçu d'une page web, récupéré une fois puis gardé avec le canvas.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LinkPreview {
@@ -165,6 +173,8 @@ pub struct LinkPreview {
 ///
 /// Ajouter un champ : lui donner `#[serde(default)]` (et `skip_serializing_if` s'il est facultatif),
 /// sinon les fichiers des versions précédentes ne se liraient plus.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CanvasItem {
@@ -283,6 +293,8 @@ impl CanvasItem {
 }
 
 /// Lien entre deux éléments.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct Connection {
     pub id: Id,
@@ -313,6 +325,8 @@ impl Connection {
 }
 
 /// Position de la vue sur le canvas : point écran = point canvas × zoom + décalage.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, Copy, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Viewport {
@@ -322,6 +336,8 @@ pub struct Viewport {
 }
 
 /// Contenu d'un canvas : ses éléments et leurs liens.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Default, Serialize, Deserialize)]
 pub struct CanvasDocument {
     #[serde(default)]
@@ -331,6 +347,8 @@ pub struct CanvasDocument {
 }
 
 /// Fichier `canvas.json` d'un canvas.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct CanvasFile {
     #[serde(default = "CanvasFile::current_version")]

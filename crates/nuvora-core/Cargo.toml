@@ -13,3 +13,8 @@ uuid = { version = "1", features = ["v4"] }
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 url = "2"
 unicode-normalization = "0.1"
+ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"], optional = true }
+
+[features]
+# Génère les types TypeScript de l'interface (activé par les tests de nuvora-storage)
+ts = ["dep:ts-rs"]

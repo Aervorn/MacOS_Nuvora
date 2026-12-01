@@ -1,3 +1,3 @@
 [workspace]
 resolver = "2"
-members = ["crates/nuvora-core", "src-tauri"]
+members = ["crates/nuvora-core", "crates/nuvora-storage", "src-tauri"]

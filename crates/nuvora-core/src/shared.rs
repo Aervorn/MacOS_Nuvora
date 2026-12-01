@@ -13,6 +13,8 @@ use crate::model::{CanvasDocument, CanvasItem, Connection, ItemColor};
 
 /// Contenu d'un conteneur partagé, indépendant de sa position : les éléments sont placés par rapport au
 /// coin du conteneur.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct SharedContent {
     pub title: String,
@@ -62,6 +64,8 @@ impl SharedContent {
 }
 
 /// Fichier `Shared/<identifiant>.json` : la dernière version du contenu d'un conteneur partagé.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct SharedFile {
     pub stamp: String,

@@ -1,5 +1,5 @@
 //! Démarrage de l'app : plugins et liste des commandes Tauri.
-//! Une nouvelle commande doit être ajoutée à `generate_handler!` ci-dessous.
+//! Une nouvelle commande doit être ajoutée à `generate_handler!` ci-dessous, et à `src/lib/ipc.ts`.
 
 mod commands;
 mod paths;
@@ -7,7 +7,33 @@ mod paths;
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![commands::app_info])
+        .plugin(tauri_plugin_dialog::init())
+        .manage(commands::LibraryState::default())
+        .invoke_handler(tauri::generate_handler![
+            commands::library_load,
+            commands::library_get,
+            commands::library_set_language,
+            commands::library_search,
+            commands::library_containers,
+            commands::library_canvases_sharing,
+            commands::canvas_create,
+            commands::canvas_rename,
+            commands::canvas_move,
+            commands::canvas_duplicate,
+            commands::canvas_delete,
+            commands::canvas_set_icon,
+            commands::canvas_set_color,
+            commands::canvas_open,
+            commands::canvas_save,
+            commands::folder_create,
+            commands::folder_rename,
+            commands::folder_move,
+            commands::folder_set_expanded,
+            commands::folder_canvas_count,
+            commands::folder_delete,
+            commands::container_prepare_insert,
+            commands::swift_import,
+        ])
         .run(tauri::generate_context!())
         .expect("impossible de lancer Nuvora");
 }

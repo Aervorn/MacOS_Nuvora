@@ -10,6 +10,8 @@ use crate::ids::{Id, Timestamp};
 use crate::model::{lenient_opt, ItemColor};
 
 /// Un dossier de la bibliothèque. Les dossiers peuvent s'imbriquer.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LibraryFolder {
@@ -34,6 +36,8 @@ impl LibraryFolder {
 }
 
 /// Un canvas de la bibliothèque (son contenu est dans son propre dossier sur le disque).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CanvasEntry {
@@ -74,6 +78,8 @@ impl CanvasEntry {
 }
 
 /// Fichier `library.json` : l'arborescence des dossiers et la liste des canvas.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts", ts(optional_fields))]
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 pub struct LibraryIndex {
     #[serde(default = "one")]
@@ -172,6 +178,16 @@ impl LibraryIndex {
 /// Clé de comparaison : minuscules, sans accents (comme le Finder)
 fn fold(s: &str) -> Vec<char> {
     s.nfd().filter(|c| !('\u{0300}'..='\u{036F}').contains(c)).flat_map(char::to_lowercase).collect()
+}
+
+/// Équivalent de `localizedStandardContains` : le texte contient-il la recherche, sans tenir compte de la
+/// casse ni des accents ?
+pub fn standard_contains(text: &str, query: &str) -> bool {
+    let (haystack, needle) = (fold(text), fold(query));
+    if needle.is_empty() {
+        return true;
+    }
+    haystack.windows(needle.len()).any(|w| w == needle.as_slice())
 }
 
 /// Équivalent de `localizedStandardCompare` : sans tenir compte de la casse ni des accents, les nombres

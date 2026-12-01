@@ -1,0 +1,158 @@
+//! Ouverture et enregistrement d'un canvas (porté de la partie « enregistrement » de `CanvasStore.swift`
+//! et de `LibraryStore.openSelected`).
+
+use std::fs;
+
+use nuvora_core::{json, CanvasEntry, CanvasFile, Id};
+use serde::Serialize;
+
+use crate::fsutil::write_atomic;
+use crate::library::Library;
+use crate::{shared, Result};
+
+/// Canvas ouvert, prêt à afficher
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedCanvas {
+    pub entry: CanvasEntry,
+    pub file: CanvasFile,
+    /// Fichiers d'`assets/` supprimés parce que plus aucun élément ne les utilise
+    pub pruned_assets: Vec<String>,
+    /// Conteneurs partagés mis à jour depuis un autre canvas (déjà enregistré)
+    pub pulled_shared: usize,
+}
+
+/// Version publiée d'un conteneur partagé, à reporter dans le document de l'interface
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SharedStamp {
+    #[serde(rename = "itemID")]
+    pub item_id: Id,
+    pub stamp: String,
+}
+
+/// Résultat d'un enregistrement
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SavedCanvas {
+    /// Entrée de la bibliothèque à jour (date, nombre de cartes)
+    pub entry: CanvasEntry,
+    /// Conteneurs partagés dont la version a changé à la publication
+    pub shared_stamps: Vec<SharedStamp>,
+}
+
+impl Library {
+    /// Ouvre un canvas. Un fichier illisible n'est **pas** ouvert (erreur), pour ne jamais être écrasé par un
+    /// canvas vide.
+    ///
+    /// À l'ouverture : nettoyage des fichiers inutilisés, puis chaque conteneur partagé reçoit la dernière
+    /// version publiée ; si quelque chose a changé, le canvas est enregistré tout de suite.
+    pub fn open_canvas(&mut self, id: Id) -> Result<OpenedCanvas> {
+        let entry = self.index.canvas(id).cloned().ok_or("canvas introuvable dans la bibliothèque")?;
+        let data = fs::read(self.canvas_file(id)).map_err(|e| format!("Ce canvas ne peut pas être ouvert : {e}"))?;
+        let mut file: CanvasFile =
+            json::from_slice(&data).map_err(|e| format!("Ce canvas ne peut pas être ouvert : {e}"))?;
+
+        let assets = self.assets_dir(id);
+        let _ = fs::create_dir_all(&assets);
+        let pruned_assets = prune_orphan_assets(&assets, &file);
+
+        let shared_dir = self.shared_dir();
+        let mut pulled = 0;
+        let containers: Vec<(Id, Id, Option<String>)> = file
+            .document
+            .items
+            .iter()
+            .filter(|i| i.is_container())
+            .filter_map(|i| i.shared_id.map(|s| (i.id, s, i.shared_stamp.clone())))
+            .collect();
+        for (item_id, shared_id, stamp) in containers {
+            let Some(published) = shared::read(&shared_dir, shared_id) else { continue };
+            if Some(&published.stamp) == stamp.as_ref() {
+                continue;
+            }
+            shared::copy_assets(&published.content.referenced_assets(), &shared::assets_dir(&shared_dir), &assets);
+            file.document.apply_shared(&published.content, item_id);
+            if let Some(item) = file.document.item_mut(item_id) {
+                item.shared_stamp = Some(published.stamp.clone());
+            }
+            pulled += 1;
+        }
+
+        let card_count = file.document.card_count() as i64;
+        let entry = if pulled > 0 {
+            let data = json::to_vec(&file).map_err(|e| e.to_string())?;
+            write_atomic(&self.canvas_file(id), &data)?;
+            self.touch(id, card_count)?
+        } else if entry.card_count != Some(card_count) {
+            // Canvas d'avant le comptage des cartes
+            let updated = self.index.canvases.iter_mut().find(|c| c.id == id).map(|c| {
+                c.card_count = Some(card_count);
+                c.clone()
+            });
+            self.save_index()?;
+            updated.unwrap_or(entry)
+        } else {
+            entry
+        };
+        Ok(OpenedCanvas { entry, file, pruned_assets, pulled_shared: pulled })
+    }
+
+    /// Enregistre un canvas : publie ses conteneurs partagés, écrit `canvas.json` de façon atomique, puis
+    /// (si le contenu a changé, et pas seulement la vue) met à jour la date et le nombre de cartes.
+    ///
+    /// Refusé si le canvas n'est plus dans la bibliothèque (supprimé entre-temps) : rien n'est écrit.
+    pub fn save_canvas(&mut self, id: Id, mut file: CanvasFile, content_changed: bool) -> Result<SavedCanvas> {
+        let entry = self.index.canvas(id).cloned().ok_or("canvas supprimé : rien n'est enregistré")?;
+        let shared_dir = self.shared_dir();
+        let assets = self.assets_dir(id);
+        let mut shared_stamps = Vec::new();
+
+        let containers: Vec<(Id, Id, Option<String>)> = file
+            .document
+            .items
+            .iter()
+            .filter(|i| i.is_container())
+            .filter_map(|i| i.shared_id.map(|s| (i.id, s, i.shared_stamp.clone())))
+            .collect();
+        for (item_id, shared_id, old_stamp) in containers {
+            let Some(content) = file.document.shared_content(item_id) else { continue };
+            let stamp = shared::write(&shared_dir, shared_id, &content)?;
+            shared::copy_assets(&content.referenced_assets(), &assets, &shared::assets_dir(&shared_dir));
+            if old_stamp.as_ref() != Some(&stamp) {
+                if let Some(item) = file.document.item_mut(item_id) {
+                    item.shared_stamp = Some(stamp.clone());
+                }
+                shared_stamps.push(SharedStamp { item_id, stamp });
+            }
+        }
+
+        file.version = CanvasFile::CURRENT_VERSION;
+        let data = json::to_vec(&file).map_err(|e| e.to_string())?;
+        write_atomic(&self.canvas_file(id), &data)?;
+        let entry = if content_changed { self.touch(id, file.document.card_count() as i64)? } else { entry };
+        Ok(SavedCanvas { entry, shared_stamps })
+    }
+}
+
+/// Supprime les fichiers d'`assets/` que plus aucun élément n'utilise (ceux des éléments supprimés).
+/// Les fichiers cachés (`.DS_Store`…) sont laissés.
+fn prune_orphan_assets(assets: &std::path::Path, file: &CanvasFile) -> Vec<String> {
+    let used = file.document.referenced_assets();
+    let Ok(entries) = fs::read_dir(assets) else { return Vec::new() };
+    let mut removed = Vec::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name().to_string_lossy().to_string();
+        if name.starts_with('.') || used.contains(&name) || !entry.path().is_file() {
+            continue;
+        }
+        if fs::remove_file(entry.path()).is_ok() {
+            removed.push(name);
+        }
+    }
+    removed.sort();
+    removed
+}

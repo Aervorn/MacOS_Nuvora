@@ -12,6 +12,7 @@ use uuid::Uuid;
 /// Swift écrit les `UUID` en majuscules (`uuidString`) : on fait pareil pour que les fichiers restent
 /// identiques, et on accepte les deux casses à la lecture.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
 pub struct Id(Uuid);
 
 impl Id {
@@ -69,6 +70,7 @@ impl<'de> Deserialize<'de> for Id {
 /// `JSONDecoder.dateDecodingStrategy = .iso8601` de Swift **refuse les fractions de seconde** : on écrit
 /// donc toujours à la seconde (`2026-11-30T20:51:43Z`), sinon l'app Swift ne relirait plus le fichier.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "string"))]
 pub struct Timestamp(DateTime<Utc>);
 
 impl Timestamp {

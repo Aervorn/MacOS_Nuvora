@@ -32,6 +32,7 @@ impl Size {
 
 /// Rectangle en coordonnées du canvas. Écrit comme un `CGRect` de Swift : `[[x, y], [largeur, hauteur]]`.
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(type = "[[number, number], [number, number]]"))]
 pub struct Rect {
     pub x: f64,
     pub y: f64,
