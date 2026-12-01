@@ -10,6 +10,7 @@ il sera retiré ensuite, comme pour Octopus (tag `swift-final`).
 npm install
 npm run tauri dev                 # développement, avec rechargement de la page
 npm run build                     # vérification TypeScript + build de la page (dans dist-web/)
+npm test                          # tests de la page (vitest : géométrie du canvas)
 cargo test --workspace            # tests du cœur et du stockage ; régénère aussi src/bindings/
 cargo clippy --workspace --all-targets
 npm run tauri build -- --debug    # app empaquetée de test : target/debug/bundle/macos/Nuvora.app
@@ -31,15 +32,17 @@ NUVORA_DATA_DIR="$HOME/Library/Application Support/Nuvora" cargo test -p nuvora-
 
 | Dossier | Rôle |
 | --- | --- |
-| `crates/nuvora-core/` | Modèle et logique, portés de `Nuvora/Core` : aucun accès au disque, au réseau ni à macOS. Se teste seul, y compris sous Linux. Sera aussi compilé en WASM pour la page (étape 3). |
-| `crates/nuvora-storage/` | Tout l'accès au disque (porté de `LibraryStore`, `SharedStore` et de l'enregistrement de `CanvasStore`) : bibliothèque, canvas, conteneurs partagés, import depuis la version Swift. Pas de Tauri : se teste seul, sur des dossiers temporaires. |
+| `crates/nuvora-core/` | Modèle et logique, portés de `Nuvora/Core` : aucun accès au disque, au réseau ni à macOS. Se teste seul, y compris sous Linux. `scene.rs` : ce que la page dessine (ordre d'affichage, liens visibles, conteneurs réduits). |
+| `crates/nuvora-storage/` | Tout l'accès au disque (porté de `LibraryStore`, `SharedStore` et de l'enregistrement de `CanvasStore`) : bibliothèque, canvas, conteneurs partagés, import depuis la version Swift. `session.rs` : le canvas ouvert. `dev.rs` : canvas de test de 500 éléments. Pas de Tauri : se teste seul, sur des dossiers temporaires. |
 | `src-tauri/` | App Tauri : démarrage (`lib.rs`), commandes (`commands.rs`, simples relais vers `nuvora-storage`), emplacement des données (`paths.rs`) |
 | `src/bindings/` | Types TypeScript **générés** depuis le Rust par `cargo test` (ts-rs). Ne pas les modifier à la main. |
 | `src/app/` | Coque de la page, état global (`store.ts`, zustand) |
-| `src/features/` | Une vue par partie de l'app (`sidebar`, `library`, `migration`) |
+| `src/features/` | Une vue par partie de l'app (`sidebar`, `library`, `migration`, `canvas`) |
+| `src/features/canvas/` | Le canvas : `canvasStore.ts` (vue, gestes, enregistrement de la vue), `CanvasSurface` (calque monde, culling, grille), `ConnectionsLayer` (liens SVG), `ItemCard`, `Minimap`, `useCanvasInput` (molette, pincement, clavier), `geometry.ts` (copie de `geometry.rs`, testée par vitest) |
 | `src/ui/` | Composants partagés (`ContextMenu`, `InlineRename`) |
 | `src/lib/ipc.ts` | Tous les appels au Rust |
 | `src/styles/tokens.css` | Variables (couleurs, typo, rayons) ; les couleurs ne s'écrivent qu'ici |
+| `src/styles/canvas.css` | Styles du canvas (tailles des cartes en points du canvas) |
 | `src/locales/en.json` | Traductions anglaises : clé = texte français |
 
 Cargo est un espace de travail (`Cargo.toml` à la racine) : le dossier `target/` est à la racine.
@@ -53,6 +56,11 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   `Nuvora/` (version Swift) est seulement **lu**. À la 0.2.0 : retour à `Nuvora/`, sauvegarde horodatée
   au premier lancement. Voir `src-tauri/src/paths.rs`.
 - **npm**, comme Octopus.
+- **Document du canvas ouvert dans Rust** (1/12/2026, remplace le WASM prévu par le plan) : le canvas ouvert est
+  une session Rust (`CanvasSession`, dans l'état Tauri). La page reçoit une scène prête à dessiner
+  (`CanvasScene`) et ne garde que la vue et l'état des gestes ; un geste s'anime dans la page et n'envoie
+  l'opération à Rust qu'à la fin (étape 3b). Pas de logique du document écrite deux fois, pas de chaîne WASM.
+  Seule la géométrie utile à chaque image (zoom, culling, courbes) est copiée en TypeScript (`geometry.ts`).
 - **Réseau** : `/usr/bin/curl`, pas de client HTTP embarqué (aperçu des liens web, étape 6).
 - **Mises à jour** (étape 8) : plugin `updater` de Tauri avec la clé partagée avec Flux et Octopus ;
   `appcast.xml` gardé pour que la 0.1.0 Swift se mette à jour vers la version Tauri.
@@ -74,7 +82,11 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   `export_typescript_bindings` (`crates/nuvora-storage/src/lib.rs`), puis `cargo test` : `src/bindings/` est à jour.
 - Toute écriture passe par `fsutil::write_atomic`, toute suppression par `fsutil::move_to_trash`
   (sauf le nettoyage des fichiers inutilisés d'`assets/`, définitif comme en Swift).
-- Avant de dupliquer un canvas ou d'insérer un conteneur d'un autre canvas, la page enregistre les canvas concernés.
+- Le canvas ouvert s'enregistre depuis sa session (`canvas_save_view`, puis les opérations de l'étape 3b) ;
+  `canvas_save` (document envoyé par la page) est refusé pour lui. Dupliquer un canvas ou préparer l'insertion
+  d'un conteneur enregistre d'abord la session côté Rust (`flush_if_open`).
+- Avant d'ouvrir un autre canvas, la page enregistre la vue du canvas qu'elle quitte (`useCanvasStore.flush`).
+- Toute modification de `geometry.ts` se reporte dans `geometry.rs` (et inversement) ; les tests comparent les mêmes cas.
 
 ## Avancement
 
@@ -83,12 +95,20 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 0. Socle | Fait : Tauri 2, Vite, React, TypeScript, zustand, i18next, lucide-react ; lecture de la bibliothèque Swift |
 | 1. Cœur Rust | Fait : `nuvora-core`, 35 tests portés, 5 tests de compatibilité + 1 test sur les vraies données |
 | 2. Stockage et commandes | Fait : `nuvora-storage` (13 tests), 23 commandes Tauri, types générés, barre latérale réelle, import depuis la version Swift |
-| 3. Moteur du canvas | À faire |
+| 3a. Canvas : affichage et navigation | Fait : session Rust + scène (5 tests), calque monde, zoom ancré (⌘ + molette, pincement), défilement, Espace + glisser, mode main (H / V), ⌘0 / ⌘1 / ⌘+ / ⌘−, grille adaptative, culling (+200 pt), cartes simples des 7 types, liens Bézier en SVG avec flèches et libellés, conteneurs réduits, miniature, vue enregistrée (600 ms, changement de canvas, fermeture, ⌘Q) |
+| 3b. Canvas : édition spatiale | À faire : sélection, rectangle, déplacement avec grille, flèches, redimensionnement, appartenance aux conteneurs, création de liens, double-clic |
 | 4. Historique, sauvegarde, notes | À faire |
 | 5. Bibliothèque et interface | À faire |
 | 6. Médias et liens web | À faire |
 | 7. Notes vocales | À faire |
 | 8. Distribution | À faire |
+
+## Tester la fluidité
+
+En développement (`npm run tauri dev`), le bouton en forme de fiole dans la barre latérale crée un canvas
+« Test 500 éléments » (50 conteneurs de 9 cartes, 220 liens, un conteneur sur sept réduit). Mesure faite
+dans Chrome headless (pas WKWebView) : ~60 images/s en défilement et en zoom, 437 éléments dessinés au
+cadrage complet, 32 à 100 %. À confirmer sur le Mac.
 
 ## Tester sur tes vraies données
 
@@ -107,3 +127,13 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
   tient à jour), et non depuis la mémoire comme en Swift.
 - Un canvas dont des conteneurs partagés ont reçu une nouvelle version est enregistré dès son ouverture
   (en Swift : 600 ms après).
+- Double tape à deux doigts (« zoom intelligent ») : WKWebView ne le transmet pas à la page ; pas disponible.
+- Flèches des liens : le trait s'arrête à la base de la flèche, orientée de ce point vers la pointe
+  (`linkShape`). En Swift, le trait allait jusqu'à la pointe et la flèche suivait la tangente du bout de la
+  courbe : sur une courbe qui tourne près de l'arrivée, le trait sortait par le côté de la tête.
+- Notes : hauteur fixe (pas encore d'agrandissement automatique au texte) et aperçu Markdown simplifié
+  jusqu'à l'étape 4. Images, vidéos, documents et aperçus de liens : icône et nom jusqu'à l'étape 6.
+- La vue est enregistrée 600 ms après le dernier mouvement quel que soit le réglage d'enregistrement
+  (les modes périodique et manuel arrivent à l'étape 4). À ⌘Q, Rust enregistre la dernière vue reçue.
+- Le style du fond (points, quadrillage, uni) et l'affichage de la miniature ne sont pas encore réglables
+  (étape 5) : points et miniature visibles.

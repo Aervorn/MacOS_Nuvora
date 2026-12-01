@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import "./i18n";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/canvas.css";
 import { App } from "./app/App";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

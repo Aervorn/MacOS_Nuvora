@@ -4,6 +4,8 @@
 mod commands;
 mod paths;
 
+use tauri::Manager;
+
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
@@ -24,6 +26,9 @@ pub fn run() {
             commands::canvas_set_icon,
             commands::canvas_set_color,
             commands::canvas_open,
+            commands::canvas_scene,
+            commands::canvas_save_view,
+            commands::canvas_close,
             commands::canvas_save,
             commands::folder_create,
             commands::folder_rename,
@@ -33,7 +38,13 @@ pub fn run() {
             commands::folder_delete,
             commands::container_prepare_insert,
             commands::swift_import,
+            commands::dev_create_stress_canvas,
         ])
-        .run(tauri::generate_context!())
-        .expect("impossible de lancer Nuvora");
+        .build(tauri::generate_context!())
+        .expect("impossible de lancer Nuvora")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                commands::save_on_exit(&app.state::<commands::LibraryState>());
+            }
+        });
 }

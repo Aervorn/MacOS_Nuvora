@@ -21,15 +21,18 @@
 //! - à l'ouverture d'un canvas, les fichiers d'`assets/` que plus rien n'utilise sont supprimés.
 
 mod canvas;
+pub mod dev;
 pub mod fsutil;
 mod import;
 mod library;
+mod session;
 pub mod shared;
 mod welcome;
 
 pub use canvas::{OpenedCanvas, SavedCanvas, SharedStamp};
 pub use import::{import_from, ImportReport, SourceStatus};
 pub use library::{ContainerInsert, ContainerRef, Language, Library, LoadReport};
+pub use session::{CanvasSession, OpenedSession};
 
 /// Erreur lisible, affichée telle quelle dans l'app
 pub type Result<T> = std::result::Result<T, String>;
@@ -60,6 +63,7 @@ mod bindings {
         crate::ContainerRef::export_all(&config).unwrap();
         crate::ContainerInsert::export_all(&config).unwrap();
         crate::OpenedCanvas::export_all(&config).unwrap();
+        crate::OpenedSession::export_all(&config).unwrap();
         crate::SavedCanvas::export_all(&config).unwrap();
         crate::SourceStatus::export_all(&config).unwrap();
         crate::ImportReport::export_all(&config).unwrap();

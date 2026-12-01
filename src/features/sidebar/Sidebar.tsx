@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { Box, ChevronDown, ChevronRight, FilePlus, FileText, Folder, FolderOpen, FolderPlus, HardDrive, Link2, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, FilePlus, FileText, FlaskConical, Folder, FolderOpen, FolderPlus, HardDrive, RefreshCw, Search, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
@@ -181,6 +181,16 @@ export function Sidebar() {
         <button className="icon-button" title={t("Nouveau dossier")} onClick={() => void newFolder(null)}>
           <FolderPlus size={16} strokeWidth={1.75} />
         </button>
+        {import.meta.env.DEV && (
+          // Développement seulement : mesurer la fluidité du canvas (objectif : 500 éléments)
+          <button
+            className="icon-button"
+            title="Créer un canvas de test (500 éléments)"
+            onClick={() => void run(async () => select((await ipc.devCreateStressCanvas(500)).id))}
+          >
+            <FlaskConical size={16} strokeWidth={1.75} />
+          </button>
+        )}
       </div>
 
       <label className="search-field">
@@ -212,16 +222,22 @@ export function Sidebar() {
             {showContainers &&
               (containers.length ? (
                 containers.map((c) => (
-                  <div
-                    key={`${c.canvasID}-${c.id}`}
-                    className="sidebar-row"
-                    title={c.sharedID ? t("Synchronisé dans {{count}} canvas", { count: c.canvasCount }) : c.canvasName}
-                    onClick={() => void select(c.canvasID)}
-                  >
-                    <Box size={15} strokeWidth={1.75} />
-                    <span className="sidebar-row-name">{c.title || t("Sans titre")}</span>
-                    {c.sharedID && <Link2 size={12} className="muted" />}
-                    <span className="sidebar-row-count">{c.count}</span>
+                  // Comme `ContainerRow` en Swift : titre, puis son canvas (ou le nombre de canvas qui le partagent) ;
+                  // le nombre à droite est celui des éléments qu'il contient
+                  <div key={`${c.canvasID}-${c.id}`} className="sidebar-row two-lines" onClick={() => void select(c.canvasID)}>
+                    {c.sharedID ? <RefreshCw size={14} strokeWidth={1.75} className="muted" /> : <SquareDashed size={14} strokeWidth={1.75} className="muted" />}
+                    <span className="sidebar-row-text">
+                      <span className="sidebar-row-name">{c.title || t("Sans titre")}</span>
+                      <span className="sidebar-row-detail">
+                        {c.canvasCount > 1 ? t("Synchronisé dans {{count}} canvas", { count: c.canvasCount }) : c.canvasName}
+                      </span>
+                    </span>
+                    <span
+                      className="sidebar-row-count"
+                      title={c.count === 1 ? t("1 élément dans ce conteneur") : t("{{count}} éléments dans ce conteneur", { count: c.count })}
+                    >
+                      {c.count}
+                    </span>
                   </div>
                 ))
               ) : (

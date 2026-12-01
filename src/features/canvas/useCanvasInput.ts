@@ -1,0 +1,164 @@
+import { useEffect, useRef, type RefObject } from "react";
+import { useCanvasStore } from "./canvasStore";
+
+// Gestes et raccourcis du canvas (`CanvasInputCatcher.swift`) : défilement à deux doigts ou à la molette,
+// ⌘ + molette et pincement pour zoomer, Espace + glisser et mode main (H) pour faire défiler,
+// ⌘0 / ⌘1 / ⌘+ / ⌘−.
+//
+// Différence avec la version Swift : le double tape à deux doigts (« zoom intelligent ») n'arrive pas
+// jusqu'à la page dans WKWebView ; il n'est pas disponible pour l'instant.
+
+/** Lignes de défilement (souris à crans) → points */
+const LINE_HEIGHT = 16;
+
+/** Un champ de texte a le clavier : les touches lui reviennent */
+function isTyping(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el && (el.isContentEditable || el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT");
+}
+
+/** Événements de geste de WebKit (pincement sur le trackpad), absents des types du DOM */
+interface GestureEvent extends UIEvent {
+  scale: number;
+  clientX: number;
+  clientY: number;
+}
+
+export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
+  /** Le dernier clic a eu lieu sur le canvas : les touches sans ⌘ lui reviennent */
+  const hasFocus = useRef(true);
+
+  useEffect(() => {
+    const el = surface.current;
+    if (!el) return;
+    const store = useCanvasStore.getState;
+
+    const local = (clientX: number, clientY: number) => {
+      const r = el.getBoundingClientRect();
+      return { x: clientX - r.left, y: clientY - r.top };
+    };
+
+    // ── Défilement et zoom ────────────────────────────────────────────────
+    let pinching = false;
+    let pinchStart = 1;
+
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const unit = e.deltaMode === 1 ? LINE_HEIGHT : e.deltaMode === 2 ? el.clientHeight : 1;
+      const dx = e.deltaX * unit;
+      const dy = e.deltaY * unit;
+      const { viewport, setZoom, pan } = store();
+      if (e.ctrlKey) {
+        // Pincement transmis comme une molette avec Ctrl (Chromium) ; WebKit envoie des gestes, plus bas
+        if (!pinching) setZoom(viewport.zoom * Math.exp(-dy * 0.01), local(e.clientX, e.clientY));
+      } else if (e.metaKey) {
+        setZoom(viewport.zoom * Math.exp(-dy * 0.01), local(e.clientX, e.clientY));
+      } else {
+        // Le contenu suit les doigts (sens inverse des deltas du DOM)
+        pan(-dx, -dy);
+      }
+    };
+
+    const onGestureStart = (e: Event) => {
+      e.preventDefault();
+      pinching = true;
+      pinchStart = store().viewport.zoom;
+    };
+    const onGestureChange = (e: Event) => {
+      e.preventDefault();
+      const g = e as GestureEvent;
+      store().setZoom(pinchStart * g.scale, local(g.clientX, g.clientY));
+    };
+    const onGestureEnd = (e: Event) => {
+      e.preventDefault();
+      pinching = false;
+    };
+
+    // ── Glisser pour faire défiler (Espace enfoncée ou mode main) ─────────
+    let dragging: { id: number; x: number; y: number } | null = null;
+
+    const onPointerDown = (e: PointerEvent) => {
+      const { spacePanning, handMode } = store();
+      if (e.button !== 0 || !(spacePanning || handMode)) return;
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      dragging = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      el.classList.add("grabbing");
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== dragging.id) return;
+      store().pan(e.clientX - dragging.x, e.clientY - dragging.y);
+      dragging = { ...dragging, x: e.clientX, y: e.clientY };
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (!dragging || e.pointerId !== dragging.id) return;
+      dragging = null;
+      el.classList.remove("grabbing");
+    };
+
+    // Le canvas a le clavier tant que le dernier clic a eu lieu dessus
+    const onAnyPointerDown = (e: PointerEvent) => {
+      hasFocus.current = el.contains(e.target as Node);
+    };
+
+    // ── Clavier ───────────────────────────────────────────────────────────
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isTyping(e.target)) return;
+      const s = store();
+      if (e.metaKey && !e.ctrlKey && !e.altKey) {
+        // `e.code` pour les chiffres (en AZERTY, ⌘1 donne `e.key = "&"`)
+        if (e.code === "Digit0" || e.code === "Numpad0") s.zoomToActualSize();
+        else if (e.code === "Digit1" || e.code === "Numpad1") s.fitAll();
+        else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") s.zoomIn();
+        else if (e.key === "-" || e.code === "NumpadSubtract") s.zoomOut();
+        else return;
+        e.preventDefault();
+        return;
+      }
+      if (!hasFocus.current || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) s.setSpacePanning(true);
+        return;
+      }
+      const key = e.key.toLowerCase();
+      if (key === "h") s.setHandMode(true);
+      else if (key === "v") s.setHandMode(false);
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space" && store().spacePanning) {
+        e.preventDefault();
+        store().setSpacePanning(false);
+      }
+    };
+    // Fenêtre quittée Espace enfoncée : on ne reste pas bloqué en mode défilement
+    const onBlur = () => store().setSpacePanning(false);
+
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("gesturestart", onGestureStart);
+    el.addEventListener("gesturechange", onGestureChange);
+    el.addEventListener("gestureend", onGestureEnd);
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointermove", onPointerMove);
+    el.addEventListener("pointerup", onPointerUp);
+    el.addEventListener("pointercancel", onPointerUp);
+    window.addEventListener("pointerdown", onAnyPointerDown, true);
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("gesturestart", onGestureStart);
+      el.removeEventListener("gesturechange", onGestureChange);
+      el.removeEventListener("gestureend", onGestureEnd);
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("pointerdown", onAnyPointerDown, true);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [surface]);
+}

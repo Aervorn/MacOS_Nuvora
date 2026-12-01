@@ -317,3 +317,52 @@ fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
     out.sort();
     out
 }
+
+/// Étape 3 : le canvas ouvert reste dans Rust ; la page reçoit la scène et n'envoie plus que la vue.
+#[test]
+fn session_keeps_the_document_and_saves_the_view() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut lib = open(dir.path());
+    let doc = CanvasDocument { items: vec![note("Un", 0.0), note("Deux", 300.0)], connections: Vec::new() };
+    let entry = lib.create_canvas(None, None, doc).unwrap();
+
+    let (mut session, view) = lib.open_session(entry.id).unwrap();
+    assert_eq!(session.id(), entry.id);
+    assert_eq!(view.scene.items.len(), 2);
+    assert_eq!(view.scene.card_count, 2);
+    assert!(view.viewport.is_none(), "jamais ouvert : la page cadre le contenu");
+
+    // Valeurs incohérentes refusées, zoom ramené dans les limites
+    let bad = nuvora_core::Viewport { offset_x: f64::NAN, offset_y: 0.0, zoom: 1.0 };
+    assert!(session.set_viewport(bad).is_err());
+    assert!(session.set_viewport(nuvora_core::Viewport { offset_x: 0.0, offset_y: 0.0, zoom: 0.0 }).is_err());
+    session.set_viewport(nuvora_core::Viewport { offset_x: 12.0, offset_y: -40.0, zoom: 9.0 }).unwrap();
+
+    let saved = lib.save_session(&mut session, false).unwrap();
+    assert_eq!(saved.entry.modified_at, entry.modified_at, "seule la vue a changé");
+    let file = read_file(&lib, entry.id);
+    let viewport = file.viewport.unwrap();
+    assert_eq!((viewport.offset_x, viewport.offset_y, viewport.zoom), (12.0, -40.0, 4.0));
+    assert_eq!(file.document, session.file().document);
+
+    // Rouvert : la vue est celle enregistrée
+    let (_, view) = lib.open_session(entry.id).unwrap();
+    assert_eq!(view.viewport.unwrap().zoom, 4.0);
+
+    // Canvas supprimé : la session ne réécrit rien
+    lib.delete_canvas(entry.id).unwrap();
+    assert!(lib.save_session(&mut session, false).is_err());
+    assert!(!lib.canvas_dir(entry.id).exists());
+}
+
+#[test]
+fn stress_canvas_round_trips_through_the_library() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut lib = open(dir.path());
+    let doc = nuvora_storage::dev::stress_document(500);
+    let count = doc.items.len();
+    let entry = lib.create_canvas(Some("Test 500".into()), None, doc).unwrap();
+    let (session, view) = lib.open_session(entry.id).unwrap();
+    assert_eq!(session.file().document.items.len(), count);
+    assert!(view.scene.connections.len() > 100);
+}

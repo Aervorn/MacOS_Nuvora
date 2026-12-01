@@ -16,6 +16,7 @@ pub mod library;
 pub mod markdown;
 pub mod model;
 pub mod ops;
+pub mod scene;
 pub mod shared;
 
 pub use geometry::{CanvasTransform, ConnectionCurve, Point, Rect, Size};
@@ -26,4 +27,5 @@ pub use model::{
     CanvasDocument, CanvasFile, CanvasItem, Connection, ItemColor, ItemKind, LinkDirection, LinkPreview,
     LinkStyle, MediaInfo, Viewport, CONTAINER_HEADER_HEIGHT,
 };
+pub use scene::{CanvasScene, CollapsedSummary, VisibleConnection};
 pub use shared::{SharedContent, SharedFile};

@@ -1,0 +1,92 @@
+import { useEffect, useMemo, useRef } from "react";
+import type { CollapsedSummary } from "../../bindings/CollapsedSummary";
+import type { Id } from "../../bindings/Id";
+import { useCanvasStore } from "./canvasStore";
+import { ConnectionsLayer } from "./ConnectionsLayer";
+import { CULL_MARGIN, box, gridScreenStep, inset, intersects, visibleWorld } from "./geometry";
+import { ItemCard } from "./ItemCard";
+import { useCanvasInput } from "./useCanvasInput";
+
+// La surface infinie (`CanvasView.swift`) : fond, conteneurs, liens, puis les autres éléments.
+// Un seul calque « monde » reçoit la transformation (décalage + zoom) ; les cartes y sont posées dans les
+// coordonnées du canvas et ne bougent pas quand on fait défiler. Seuls les éléments dans la vue (plus une
+// marge de 200 points d'écran) sont dessinés.
+
+export type GridStyle = "dots" | "lines" | "plain";
+
+const NO_SUMMARIES = new Map<Id, CollapsedSummary>();
+
+export function CanvasSurface({ gridStyle = "dots" }: { gridStyle?: GridStyle }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const scene = useCanvasStore((s) => s.scene);
+  const viewport = useCanvasStore((s) => s.viewport);
+  const viewSize = useCanvasStore((s) => s.viewSize);
+  const moving = useCanvasStore((s) => s.moving);
+  const panReady = useCanvasStore((s) => s.spacePanning || s.handMode);
+  const setViewSize = useCanvasStore((s) => s.setViewSize);
+
+  useCanvasInput(ref);
+
+  // Taille de la vue (cadrage initial, miniature, zoom au centre)
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      setViewSize({ width, height });
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [setViewSize]);
+
+  const { offsetX, offsetY, zoom } = viewport;
+  const area = useMemo(() => {
+    const margin = CULL_MARGIN / zoom;
+    return inset(visibleWorld(viewport, viewSize), -margin, -margin);
+  }, [viewport, viewSize, zoom]);
+
+  const summaries = useMemo(
+    () => (scene?.collapsed.length ? new Map(scene.collapsed.map((c) => [c.containerID, c])) : NO_SUMMARIES),
+    [scene],
+  );
+  const containers = useMemo(() => scene?.containers.filter((i) => intersects(box(i.frame), area)) ?? [], [scene, area]);
+  const items = useMemo(() => scene?.items.filter((i) => intersects(box(i.frame), area)) ?? [], [scene, area]);
+
+  // Fond : points ou quadrillage dont le pas suit le zoom (`GridBackground`)
+  const step = gridScreenStep(zoom);
+  const dot = Math.max(0.8, Math.min(1.6, zoom * 1.2));
+  const background: React.CSSProperties =
+    gridStyle === "dots"
+      ? {
+          backgroundImage: `radial-gradient(circle, var(--grid-dot) ${dot}px, transparent ${dot + 0.5}px)`,
+          backgroundSize: `${step}px ${step}px`,
+          backgroundPosition: `${offsetX - step / 2}px ${offsetY - step / 2}px`,
+        }
+      : gridStyle === "lines"
+        ? {
+            backgroundImage:
+              "linear-gradient(to right, var(--grid-line) 1px, transparent 1px), linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px)",
+            backgroundSize: `${step}px ${step}px`,
+            backgroundPosition: `${offsetX - 0.5}px ${offsetY - 0.5}px`,
+          }
+        : {};
+
+  return (
+    <div ref={ref} className={`canvas-surface ${panReady ? "pan-ready" : ""}`} style={background}>
+      {scene && (
+        <div
+          className={`world ${moving ? "moving" : ""}`}
+          style={{ transform: `translate(${offsetX}px, ${offsetY}px) scale(${zoom})` }}
+        >
+          {containers.map((item) => (
+            <ItemCard key={item.id} item={item} summary={summaries.get(item.id)} />
+          ))}
+          <ConnectionsLayer connections={scene.connections} zoom={zoom} area={area} />
+          {items.map((item) => (
+            <ItemCard key={item.id} item={item} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

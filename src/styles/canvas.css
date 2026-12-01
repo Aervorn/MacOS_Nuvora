@@ -1,0 +1,398 @@
+/* Canvas : surface, calque monde, cartes, liens, miniature, barre flottante.
+   Les tailles des cartes sont en points du canvas (le calque entier suit le zoom), comme dans la version
+   Swift où chaque élément est dessiné à sa taille puis agrandi par `scaleEffect`. */
+
+.canvas-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* En-tête dans la barre de titre (la fenêtre n'en a pas) : nom du canvas et compteurs */
+.canvas-header {
+  height: var(--titlebar-height);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--separator);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.canvas-name {
+  font-size: 14px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.canvas-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.canvas-surface {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background-color: var(--canvas-bg);
+  touch-action: none;
+}
+
+.canvas-surface.pan-ready {
+  cursor: grab;
+}
+
+.canvas-surface.grabbing,
+.canvas-surface.grabbing * {
+  cursor: grabbing !important;
+}
+
+/* Calque « monde » : décalage + zoom en une seule transformation. Pendant un mouvement, il est rendu en
+   bitmap (`will-change`) pour rester fluide ; à l'arrêt, le texte redevient net à la nouvelle échelle. */
+.world {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+.world.moving {
+  will-change: transform;
+}
+
+.world.moving .canvas-item {
+  pointer-events: none;
+}
+
+/* ── Éléments ────────────────────────────────────────────────────────────── */
+
+.canvas-item {
+  position: absolute;
+  left: 0;
+  top: 0;
+  contain: layout paint style;
+}
+
+/* Carte (`CardStyle`) : fond, teinte légère, bordure fine */
+.card {
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+}
+
+.card.tinted {
+  background: color-mix(in srgb, var(--tint) 10%, var(--card));
+  border-color: color-mix(in srgb, var(--tint) 55%, transparent);
+}
+
+.kind-note {
+  padding: 14px;
+}
+
+.kind-voice,
+.kind-link {
+  padding: 12px 14px;
+}
+
+.card-placeholder {
+  margin: 0;
+  color: var(--text-secondary);
+  opacity: 0.7;
+}
+
+.card-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+}
+
+.card-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.card-lines .muted {
+  font-size: 11px;
+}
+
+.card-host {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.round-button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--tint, var(--accent)) 18%, transparent);
+  color: var(--tint, var(--accent));
+}
+
+.card-file {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px;
+  text-align: center;
+  font-size: 12px;
+}
+
+.clamp-2 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Aperçu des notes (le rendu Markdown complet arrive à l'étape 4) */
+.note-preview p {
+  margin: 0 0 3px;
+  overflow-wrap: anywhere;
+}
+
+.note-preview .note-h1 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.note-preview .note-h2 {
+  font-size: 15px;
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+
+.note-preview .note-h3 {
+  font-weight: 650;
+}
+
+.note-bullet::before {
+  content: "•";
+  display: inline-block;
+  width: 14px;
+  color: var(--text-secondary);
+}
+
+.note-quote {
+  padding-left: 9px;
+  border-left: 3px solid var(--separator);
+  color: var(--text-secondary);
+}
+
+.note-task {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.note-checkbox {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--text-secondary);
+  border-radius: 3px;
+  transform: translateY(1px);
+}
+
+.note-task.done {
+  color: var(--text-secondary);
+  text-decoration: line-through;
+}
+
+.note-task.done .note-checkbox {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+/* Conteneur : développé, il laisse voir le canvas (bordure en tirets) ; réduit, c'est une carte pleine */
+.container {
+  border-radius: 14px;
+  border: 1px dashed color-mix(in srgb, var(--tint, var(--text-secondary)) 50%, transparent);
+  background: color-mix(in srgb, var(--tint, var(--text-secondary)) 5%, transparent);
+}
+
+.container.collapsed {
+  border-style: solid;
+  background: color-mix(in srgb, var(--tint, var(--text-secondary)) 5%, var(--card));
+}
+
+.container-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 10px 0 4px;
+}
+
+.container-chevron {
+  flex-shrink: 0;
+  width: 22px;
+  color: var(--tint, var(--text-secondary));
+  transform: rotate(90deg);
+}
+
+.container.collapsed .container-chevron {
+  transform: none;
+}
+
+.container-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.container-summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+/* ── Liens ───────────────────────────────────────────────────────────────── */
+
+.links {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.link-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--canvas-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ── Miniature ───────────────────────────────────────────────────────────── */
+
+.minimap {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  width: 190px;
+  height: 128px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-minimap);
+}
+
+/* Fenêtre étroite : au-dessus de la barre flottante */
+.minimap.raised {
+  bottom: 70px;
+}
+
+.minimap svg {
+  display: block;
+}
+
+.minimap-frame {
+  fill: color-mix(in srgb, var(--accent) 12%, transparent);
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+/* ── Barre flottante ─────────────────────────────────────────────────────── */
+
+.floating-toolbar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 14px;
+  background: var(--panel);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-float);
+}
+
+.tool-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-secondary);
+}
+
+.tool-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tool-button.selected {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--separator);
+}
+
+.zoom-label {
+  width: 52px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoom-label:hover {
+  background: var(--hover);
+}

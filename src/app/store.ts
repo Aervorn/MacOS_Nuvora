@@ -6,7 +6,8 @@ import type { ContainerRef } from "../bindings/ContainerRef";
 import type { Id } from "../bindings/Id";
 import type { Language } from "../bindings/Language";
 import type { LibraryIndex } from "../bindings/LibraryIndex";
-import type { OpenedCanvas } from "../bindings/OpenedCanvas";
+import type { OpenedSession } from "../bindings/OpenedSession";
+import { useCanvasStore } from "../features/canvas/canvasStore";
 
 // État global de l'app (zustand, comme Octopus).
 // Piège noté pour Octopus : un sélecteur ne doit jamais renvoyer un nouveau tableau ou objet à chaque appel
@@ -46,7 +47,7 @@ interface AppState {
   notice: string | null;
 
   selectedId: Id | null;
-  opened: OpenedCanvas | null;
+  opened: OpenedSession | null;
   /** Le canvas sélectionné n'a pas pu être lu : il n'est pas ouvert, son fichier n'est jamais écrasé */
   openError: string | null;
 
@@ -103,16 +104,25 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   select: async (id) => {
+    const canvas = useCanvasStore.getState();
+    // La vue du canvas qu'on quitte est enregistrée avant d'en ouvrir un autre
+    await canvas.flush();
+    canvas.clear();
     set({ selectedId: id, opened: null, openError: null });
     writeLastCanvas(id);
     if (id) {
       try {
         const opened = await ipc.canvasOpen(id);
         // Une autre sélection a pu arriver pendant la lecture
-        if (get().selectedId === id) set({ opened });
+        if (get().selectedId === id) {
+          useCanvasStore.getState().open(opened);
+          set({ opened });
+        }
       } catch (e) {
         if (get().selectedId === id) set({ openError: String(e) });
       }
+    } else {
+      await ipc.canvasClose().catch(() => undefined);
     }
     await get().refresh();
   },
@@ -134,6 +144,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   importSwift: async (replace) => {
+    // Rust ferme le canvas ouvert pendant la copie : sa vue est enregistrée avant
+    const canvas = useCanvasStore.getState();
+    await canvas.flush();
+    canvas.clear();
     try {
       const { report, library } = await ipc.swiftImport(replace, language());
       const { index, ...info } = library;

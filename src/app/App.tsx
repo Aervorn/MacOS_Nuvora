@@ -4,9 +4,10 @@ import { X } from "lucide-react";
 import { useAppStore } from "./store";
 import { Sidebar } from "../features/sidebar/Sidebar";
 import { CanvasOverview } from "../features/library/CanvasOverview";
+import { CanvasScreen } from "../features/canvas/CanvasScreen";
 import { ImportBanner } from "../features/migration/ImportBanner";
 
-/** Coque de l'app : barre latérale + zone principale (le canvas à partir de l'étape 3). */
+/** Coque de l'app : barre latérale + zone principale (le canvas ouvert, ou un état vide / illisible). */
 export function App() {
   const { t } = useTranslation();
   const load = useAppStore((s) => s.load);
@@ -14,6 +15,7 @@ export function App() {
   const notice = useAppStore((s) => s.notice);
   const dismiss = useAppStore((s) => s.dismiss);
   const info = useAppStore((s) => s.info);
+  const opened = useAppStore((s) => s.opened);
 
   useEffect(() => {
     void load();
@@ -23,18 +25,21 @@ export function App() {
     <div className="shell">
       <Sidebar />
       <main className="main">
-        <div className="titlebar-space" data-tauri-drag-region />
-        <ImportBanner />
-        {(error || notice) && (
-          <div className={`banner ${error ? "error" : ""}`}>
-            <span>{error ?? notice}</span>
-            <button className="icon-button" title={t("Fermer")} onClick={dismiss}>
-              <X size={14} />
-            </button>
-          </div>
-        )}
-        <CanvasOverview />
-        {info && (
+        {/* Par-dessus le canvas, sous son en-tête */}
+        <div className="banner-stack">
+          <ImportBanner />
+          {(error || notice) && (
+            <div className={`banner ${error ? "error" : ""}`}>
+              <span>{error ?? notice}</span>
+              <button className="icon-button" title={t("Fermer")} onClick={dismiss}>
+                <X size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+        {opened ? <CanvasScreen /> : <div className="titlebar-space" data-tauri-drag-region />}
+        {!opened && <CanvasOverview />}
+        {info && !opened && (
           <footer className="version-footer muted">
             Nuvora {info.version} · nuvora-core {info.coreVersion} · <span className="mono">{info.dataDir}</span>
           </footer>

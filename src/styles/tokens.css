@@ -26,16 +26,28 @@
   --hover: rgba(0, 0, 0, 0.05);
   --danger: #d70015;
 
-  /* Teintes des éléments (ItemColor), reprises de la version Swift à l'étape 3 */
-  --item-yellow: #f5c518;
-  --item-orange: #ff9500;
-  --item-red: #ff3b30;
-  --item-pink: #ff2d55;
-  --item-purple: #af52de;
-  --item-blue: #007aff;
-  --item-teal: #30b0c7;
-  --item-green: #34c759;
-  --item-gray: #8e8e93;
+  /* Teintes des éléments et des liens (ItemColor.tint de la version Swift : volontairement sourdes) */
+  --item-yellow: #d9b85c;
+  --item-orange: #db945e;
+  --item-red: #d66e69;
+  --item-pink: #d47aa1;
+  --item-purple: #a18ade;
+  --item-blue: #6e9ce0;
+  --item-teal: #5eb2b8;
+  --item-green: #75b887;
+  --item-gray: #9499a1;
+
+  /* Canvas (Surface de la version Swift) */
+  --canvas-bg: #f6f5f4;
+  --panel: #f0efed;
+  --card: #ffffff;
+  --card-border: rgba(0, 0, 0, 0.11);
+  /* Points et lignes de la grille, liens sans couleur */
+  --grid-dot: rgba(0, 0, 0, 0.11);
+  --grid-line: rgba(0, 0, 0, 0.05);
+  --link-plain: rgba(0, 0, 0, 0.5);
+  --shadow-float: 0 5px 14px rgba(0, 0, 0, 0.22);
+  --shadow-minimap: 0 4px 10px rgba(0, 0, 0, 0.18);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -48,5 +60,13 @@
     --separator: rgba(255, 255, 255, 0.1);
     --hover: rgba(255, 255, 255, 0.06);
     --danger: #ff453a;
+
+    --canvas-bg: #161719;
+    --panel: #1d1e20;
+    --card: #26282b;
+    --card-border: rgba(255, 255, 255, 0.1);
+    --grid-dot: rgba(255, 255, 255, 0.11);
+    --grid-line: rgba(255, 255, 255, 0.05);
+    --link-plain: rgba(255, 255, 255, 0.5);
   }
 }

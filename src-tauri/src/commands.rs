@@ -5,27 +5,62 @@
 
 use std::sync::Mutex;
 
-use nuvora_core::{CanvasEntry, CanvasFile, Id, ItemColor, LibraryFolder, LibraryIndex};
+use nuvora_core::{CanvasEntry, CanvasFile, CanvasScene, Id, ItemColor, LibraryFolder, LibraryIndex, Viewport};
 use nuvora_storage::{
-    import_from, ContainerInsert, ContainerRef, ImportReport, Language, Library, LoadReport, OpenedCanvas, SavedCanvas,
-    SourceStatus,
+    import_from, CanvasSession, ContainerInsert, ContainerRef, ImportReport, Language, Library, LoadReport, OpenedSession,
+    SavedCanvas, SourceStatus,
 };
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use crate::paths;
 
-/// La bibliothèque ouverte (une seule, partagée par toutes les commandes)
+/// La bibliothèque ouverte et le canvas ouvert (un seul de chaque, partagés par toutes les commandes)
 #[derive(Default)]
-pub struct LibraryState(Mutex<Option<Library>>);
+pub struct LibraryState(Mutex<Workspace>);
+
+#[derive(Default)]
+pub struct Workspace {
+    library: Option<Library>,
+    /// Canvas ouvert : son document reste ici pendant qu'on l'utilise (étape 3)
+    canvas: Option<CanvasSession>,
+}
 
 type CommandResult<T> = Result<T, String>;
 
+fn lock<'a>(state: &'a State<LibraryState>) -> CommandResult<std::sync::MutexGuard<'a, Workspace>> {
+    state.0.lock().map_err(|_| "bibliothèque indisponible".to_string())
+}
+
 /// Exécute `f` sur la bibliothèque ouverte
 fn with_library<T>(state: &State<LibraryState>, f: impl FnOnce(&mut Library) -> CommandResult<T>) -> CommandResult<T> {
-    let mut guard = state.0.lock().map_err(|_| "bibliothèque indisponible".to_string())?;
-    let library = guard.as_mut().ok_or("bibliothèque pas encore chargée")?;
+    let mut guard = lock(state)?;
+    let library = guard.library.as_mut().ok_or("bibliothèque pas encore chargée")?;
     f(library)
+}
+
+/// Exécute `f` sur le canvas ouvert, qui doit être `id` (la page a pu changer de canvas entre-temps)
+fn with_canvas<T>(
+    state: &State<LibraryState>,
+    id: Id,
+    f: impl FnOnce(&mut Library, &mut CanvasSession) -> CommandResult<T>,
+) -> CommandResult<T> {
+    let mut guard = lock(state)?;
+    let Workspace { library, canvas } = &mut *guard;
+    let library = library.as_mut().ok_or("bibliothèque pas encore chargée")?;
+    let session = canvas.as_mut().filter(|s| s.id() == id).ok_or("ce canvas n'est plus ouvert")?;
+    f(library, session)
+}
+
+/// Avant de lire un canvas sur le disque (dupliquer, copier un conteneur), y écrire le canvas ouvert
+fn flush_if_open(workspace: &mut Workspace, ids: &[Id]) -> CommandResult<()> {
+    let Workspace { library, canvas } = workspace;
+    if let (Some(library), Some(session)) = (library.as_mut(), canvas.as_mut()) {
+        if ids.contains(&session.id()) {
+            library.save_session(session, false)?;
+        }
+    }
+    Ok(())
 }
 
 /// Tout ce dont la page a besoin au lancement
@@ -52,7 +87,7 @@ fn load(app: &AppHandle, state: &State<LibraryState>, language: Language) -> Com
         report,
         swift: SourceStatus::of(&paths::swift_dir(app)?),
     };
-    *state.0.lock().map_err(|_| "bibliothèque indisponible")? = Some(library);
+    *lock(state)? = Workspace { library: Some(library), canvas: None };
     Ok(loaded)
 }
 
@@ -92,15 +127,23 @@ pub fn canvas_move(state: State<LibraryState>, id: Id, folder_id: Option<Id>) ->
     with_library(&state, |lib| lib.move_canvas(id, folder_id))
 }
 
-/// La page doit avoir enregistré le canvas avant, s'il est ouvert.
+/// Le canvas ouvert est d'abord enregistré, pour que la copie ait son dernier état.
 #[tauri::command]
 pub fn canvas_duplicate(state: State<LibraryState>, id: Id) -> CommandResult<CanvasEntry> {
+    flush_if_open(&mut *lock(&state)?, &[id])?;
     with_library(&state, |lib| lib.duplicate_canvas(id))
 }
 
 #[tauri::command]
 pub fn canvas_delete(state: State<LibraryState>, id: Id) -> CommandResult<()> {
-    with_library(&state, |lib| lib.delete_canvas(id))
+    let mut guard = lock(&state)?;
+    let library = guard.library.as_mut().ok_or("bibliothèque pas encore chargée")?;
+    library.delete_canvas(id)?;
+    // Plus rien à enregistrer pour ce canvas
+    if guard.canvas.as_ref().is_some_and(|s| s.id() == id) {
+        guard.canvas = None;
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -113,14 +156,74 @@ pub fn canvas_set_color(state: State<LibraryState>, id: Id, color: Option<ItemCo
     with_library(&state, |lib| lib.set_canvas_color(id, color))
 }
 
-#[tauri::command]
-pub fn canvas_open(state: State<LibraryState>, id: Id) -> CommandResult<OpenedCanvas> {
-    with_library(&state, |lib| lib.open_canvas(id))
+/// À la sortie de l'app (⌘Q) : le canvas ouvert est enregistré une dernière fois. La page enregistre déjà
+/// la vue 600 ms après chaque mouvement et à la fermeture de la fenêtre ; ceci couvre le reste.
+pub fn save_on_exit(state: &LibraryState) {
+    let Ok(mut guard) = state.0.lock() else { return };
+    let Workspace { library, canvas } = &mut *guard;
+    if let (Some(library), Some(session)) = (library.as_mut(), canvas.as_mut()) {
+        if let Err(e) = library.save_session(session, false) {
+            eprintln!("Nuvora : canvas non enregistré à la sortie : {e}");
+        }
+    }
 }
 
+/// Ouvre un canvas : il devient le canvas ouvert (le précédent doit avoir été enregistré par la page).
+/// Un canvas illisible n'est pas ouvert, et le canvas ouvert est alors fermé.
+#[tauri::command]
+pub fn canvas_open(state: State<LibraryState>, id: Id) -> CommandResult<OpenedSession> {
+    let mut guard = lock(&state)?;
+    guard.canvas = None;
+    let library = guard.library.as_mut().ok_or("bibliothèque pas encore chargée")?;
+    let (session, opened) = library.open_session(id)?;
+    guard.canvas = Some(session);
+    Ok(opened)
+}
+
+/// Scène à dessiner du canvas ouvert
+#[tauri::command]
+pub fn canvas_scene(state: State<LibraryState>, id: Id) -> CommandResult<CanvasScene> {
+    with_canvas(&state, id, |_, session| Ok(session.scene()))
+}
+
+/// Enregistre la position de la vue du canvas ouvert (la page l'envoie peu après le dernier mouvement,
+/// et avant de changer de canvas)
+#[tauri::command]
+pub fn canvas_save_view(state: State<LibraryState>, id: Id, viewport: Viewport) -> CommandResult<SavedCanvas> {
+    with_canvas(&state, id, |lib, session| {
+        session.set_viewport(viewport)?;
+        lib.save_session(session, false)
+    })
+}
+
+/// Ferme le canvas ouvert (aucun canvas sélectionné)
+#[tauri::command]
+pub fn canvas_close(state: State<LibraryState>) -> CommandResult<()> {
+    lock(&state)?.canvas = None;
+    Ok(())
+}
+
+/// Ancienne commande d'enregistrement (document envoyé par la page). Gardée pour un canvas qui n'est pas
+/// le canvas ouvert ; le canvas ouvert s'enregistre depuis sa session.
 #[tauri::command]
 pub fn canvas_save(state: State<LibraryState>, id: Id, file: CanvasFile, content_changed: bool) -> CommandResult<SavedCanvas> {
+    if lock(&state)?.canvas.as_ref().is_some_and(|s| s.id() == id) {
+        return Err("ce canvas est ouvert : il s'enregistre depuis sa session".into());
+    }
     with_library(&state, |lib| lib.save_canvas(id, file, content_changed))
+}
+
+/// Développement seulement (refusée dans l'app empaquetée) : crée un canvas d'environ `count` éléments
+/// pour tester la fluidité
+#[tauri::command]
+pub fn dev_create_stress_canvas(state: State<LibraryState>, count: usize) -> CommandResult<CanvasEntry> {
+    if !cfg!(debug_assertions) {
+        return Err("réservé au développement".into());
+    }
+    with_library(&state, |lib| {
+        let name = format!("Test {count} éléments");
+        lib.create_canvas(Some(name), None, nuvora_storage::dev::stress_document(count))
+    })
 }
 
 // ── Dossiers ─────────────────────────────────────────────────────────────────
@@ -172,7 +275,7 @@ pub fn library_canvases_sharing(state: State<LibraryState>, shared_id: Id) -> Co
     with_library(&state, |lib| Ok(lib.canvases_sharing(shared_id)))
 }
 
-/// La page doit avoir enregistré les deux canvas avant.
+/// Le canvas ouvert est d'abord enregistré s'il est l'un des deux.
 #[tauri::command]
 pub fn container_prepare_insert(
     state: State<LibraryState>,
@@ -181,6 +284,7 @@ pub fn container_prepare_insert(
     target: Id,
     linked: bool,
 ) -> CommandResult<ContainerInsert> {
+    flush_if_open(&mut *lock(&state)?, &[source_canvas, target])?;
     with_library(&state, |lib| lib.prepare_container_insert(source_canvas, container, target, linked))
 }
 
@@ -195,8 +299,8 @@ pub fn swift_import(
     replace: bool,
     language: Language,
 ) -> CommandResult<SwiftImported> {
-    // Fermer la bibliothèque pendant la copie
-    *state.0.lock().map_err(|_| "bibliothèque indisponible")? = None;
+    // Fermer la bibliothèque (et le canvas ouvert) pendant la copie
+    *lock(&state)? = Workspace::default();
     let result = import_from(&paths::swift_dir(&app)?, &paths::data_dir(&app)?, replace);
     // Rouvrir dans tous les cas, même si l'import a échoué
     let loaded = load(&app, &state, language)?;
