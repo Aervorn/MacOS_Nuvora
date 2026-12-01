@@ -2,7 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import type { CanvasEntry } from "../bindings/CanvasEntry";
 import type { CanvasEdit } from "../bindings/CanvasEdit";
 import type { CanvasScene } from "../bindings/CanvasScene";
-import type { ContainerInsert } from "../bindings/ContainerInsert";
 import type { ContainerRef } from "../bindings/ContainerRef";
 import type { Edit as MarkdownEdit } from "../bindings/Edit";
 import type { EditOutcome } from "../bindings/EditOutcome";
@@ -68,6 +67,10 @@ export const ipc = {
   canvasDelete: (id: Id) => invoke<void>("canvas_delete", { id }),
   canvasSetIcon: (id: Id, icon: string | null) => invoke<void>("canvas_set_icon", { id, icon }),
   canvasSetColor: (id: Id, color: ItemColor | null) => invoke<void>("canvas_set_color", { id, color }),
+  /** Image choisie comme icône : copiée dans le dossier des icônes et donnée au canvas ; renvoie son nom */
+  canvasImportIcon: (id: Id, path: string) => invoke<string>("canvas_import_icon", { id, path }),
+  /** Contenu d'une image d'icône (`file:<nom>`) */
+  libraryIcon: (name: string) => invoke<ArrayBuffer>("library_icon", { name }),
   /** Le canvas devient le canvas ouvert : son document reste dans Rust (enregistrer la vue du précédent avant) */
   canvasOpen: (id: Id) => invoke<OpenedSession>("canvas_open", { id }),
   canvasScene: (id: Id) => invoke<CanvasScene>("canvas_scene", { id }),
@@ -95,9 +98,10 @@ export const ipc = {
   folderCanvasCount: (id: Id) => invoke<number>("folder_canvas_count", { id }),
   folderDelete: (id: Id) => invoke<void>("folder_delete", { id }),
 
-  /** Le canvas ouvert est enregistré d'abord, côté Rust, s'il est l'un des deux */
-  containerPrepareInsert: (sourceCanvas: Id, container: Id, target: Id, linked: boolean) =>
-    invoke<ContainerInsert>("container_prepare_insert", { sourceCanvas, container, target, linked }),
+  /** Ajoute au canvas ouvert (`target`) un conteneur d'un autre canvas, centré sur ce point : synchronisé ou copie
+      indépendante. Les deux canvas sont enregistrés d'abord, côté Rust ; renvoie la nouvelle scène */
+  containerInsert: (sourceCanvas: Id, container: Id, target: Id, linked: boolean, center: { x: number; y: number }) =>
+    invoke<Edited>("container_insert", { sourceCanvas, container, target, linked, centerX: center.x, centerY: center.y }),
 
   swiftImport: (replace: boolean, language: Language) => invoke<SwiftImported>("swift_import", { replace, language }),
 

@@ -2,56 +2,43 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { ChevronDown, ChevronRight, FilePlus, FileText, FlaskConical, Folder, FolderOpen, FolderPlus, HardDrive, RefreshCw, Search, SquareDashed } from "lucide-react";
+import { ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, HardDrive, Plus, RefreshCw, Search, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { InlineRename } from "../../ui/InlineRename";
 import type { CanvasEntry } from "../../bindings/CanvasEntry";
+import type { ContainerRef } from "../../bindings/ContainerRef";
 import type { Id } from "../../bindings/Id";
 import type { LibraryFolder } from "../../bindings/LibraryFolder";
 import type { LibraryIndex } from "../../bindings/LibraryIndex";
+import { useCanvasStore } from "../canvas/canvasStore";
+import { CanvasIcon } from "../library/canvasIcons";
+import { consumeDragClick, pressToDrag, useDragStore } from "../library/libraryDrag";
+import { byName, canvasCountInTree, moveDestinations, parentOf, type LibraryTarget } from "../library/libraryTree";
 
-// Tri comme `localizedStandardCompare` (Finder) : sans casse ni accents, nombres par valeur
-const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-const byName = <T extends { name: string }>(a: T, b: T) => collator.compare(a.name, b.name);
-
-type Renaming = { kind: "canvas" | "folder"; id: Id } | null;
 type Menu = { x: number; y: number; items: MenuEntry[] } | null;
 
-/** Barre latérale : recherche, dossiers et canvas, liste des conteneurs. */
+/** Barre latérale (`LibrarySidebar.swift`) : recherche (palette ⌘K), dossiers imbriqués et canvas, conteneurs.
+ *  Glisser un canvas ou un dossier sur un dossier l'y range ; glisser un conteneur sur le canvas l'y ajoute. */
 export function Sidebar() {
   const { t } = useTranslation();
   const index = useAppStore((s) => s.index);
   const info = useAppStore((s) => s.info);
-  const query = useAppStore((s) => s.query);
-  const results = useAppStore((s) => s.results);
   const containers = useAppStore((s) => s.containers);
   const selectedId = useAppStore((s) => s.selectedId);
-  const select = useAppStore((s) => s.select);
-  const setQuery = useAppStore((s) => s.setQuery);
-  const run = useAppStore((s) => s.run);
-  const [renaming, setRenaming] = useState<Renaming>(null);
+  const renaming = useAppStore((s) => s.renaming);
+  const app = useAppStore.getState;
+  const hasCanvas = useCanvasStore((s) => s.id !== null);
+  const dropTarget = useDragStore((s) => (s.target?.type === "folder" ? (s.target.id ?? "root") : null));
   const [menu, setMenu] = useState<Menu>(null);
   const [showContainers, setShowContainers] = useState(true);
 
   if (!index) return <aside className="sidebar" />;
 
-  /** Dossier où créer un nouveau canvas : celui du canvas affiché (comme la version Swift) */
-  const currentFolder = index.canvases.find((c) => c.id === selectedId)?.folderID ?? null;
-
-  const newCanvas = (folder: Id | null) =>
-    run(async () => {
-      const entry = await ipc.canvasCreate(null, folder);
-      await select(entry.id);
-      setRenaming({ kind: "canvas", id: entry.id });
-    });
-
-  const newFolder = (parent: Id | null) =>
-    run(async () => {
-      const folder = await ipc.folderCreate(null, parent);
-      setRenaming({ kind: "folder", id: folder.id });
-    });
+  const run = app().run;
+  const select = app().select;
+  const setRenaming = app().setRenaming;
 
   const deleteCanvas = async (entry: CanvasEntry) => {
     const ok = await ask(t("Le canvas « {{name}} » et ses fichiers iront à la corbeille. Tu pourras le récupérer depuis le Finder.", { name: entry.name }), {
@@ -62,7 +49,7 @@ export function Sidebar() {
     });
     if (!ok) return;
     await run(() => ipc.canvasDelete(entry.id));
-    if (selectedId === entry.id) await select(useAppStore.getState().index?.canvases[0]?.id ?? null);
+    if (selectedId === entry.id) await select(app().index?.canvases[0]?.id ?? null);
   };
 
   const deleteFolder = async (folder: LibraryFolder) => {
@@ -75,51 +62,80 @@ export function Sidebar() {
     );
     if (!ok) return;
     await run(() => ipc.folderDelete(folder.id));
-    const state = useAppStore.getState();
+    const state = app();
     if (state.selectedId && !state.index?.canvases.some((c) => c.id === state.selectedId))
       await select(state.index?.canvases[0]?.id ?? null);
   };
 
-  const canvasMenu = (e: React.MouseEvent, entry: CanvasEntry) => {
-    e.preventDefault();
-    setMenu({
-      x: e.clientX,
-      y: e.clientY,
-      items: [
-        { label: t("Renommer"), action: () => setRenaming({ kind: "canvas", id: entry.id }) },
-        { label: t("Dupliquer"), action: () => run(async () => select((await ipc.canvasDuplicate(entry.id)).id)) },
-        ...(entry.folderID ? [{ label: t("Sortir du dossier"), action: () => run(() => ipc.canvasMove(entry.id, null)) }] : []),
-        "separator",
-        { label: t("Mettre à la corbeille"), danger: true, action: () => void deleteCanvas(entry) },
+  /** Sous-menu « Déplacer vers » : la racine et tous les dossiers possibles */
+  const moveMenu = (target: LibraryTarget): MenuEntry => {
+    const current = parentOf(index, target);
+    const move = (folder: Id | null) => () =>
+      void run(() => (target.kind === "canvas" ? ipc.canvasMove(target.id, folder) : ipc.folderMove(target.id, folder)));
+    const destinations = moveDestinations(index, target);
+    return {
+      label: t("Déplacer vers"),
+      disabled: !destinations.length && current === null,
+      submenu: [
+        { label: t("Bibliothèque (racine)"), disabled: current === null, action: move(null) },
+        ...(destinations.length ? (["separator"] as MenuEntry[]) : []),
+        ...destinations.map((d) => ({ label: d.title, disabled: d.id === current, action: move(d.id) })),
       ],
-    });
+    };
   };
 
-  const folderMenu = (e: React.MouseEvent, folder: LibraryFolder) => {
+  const openMenu = (e: React.MouseEvent, items: MenuEntry[]) => {
     e.preventDefault();
-    setMenu({
-      x: e.clientX,
-      y: e.clientY,
-      items: [
-        { label: t("Nouveau canvas ici"), action: () => void newCanvas(folder.id) },
-        { label: t("Nouveau dossier ici"), action: () => void newFolder(folder.id) },
-        { label: t("Renommer"), action: () => setRenaming({ kind: "folder", id: folder.id }) },
-        "separator",
-        { label: t("Supprimer le dossier"), danger: true, action: () => void deleteFolder(folder) },
-      ],
-    });
+    e.stopPropagation();
+    setMenu({ x: e.clientX, y: e.clientY, items });
   };
+
+  const canvasMenu = (e: React.MouseEvent, entry: CanvasEntry) =>
+    openMenu(e, [
+      { label: t("Renommer"), action: () => setRenaming({ kind: "canvas", id: entry.id }) },
+      { label: t("Dupliquer"), action: () => void run(async () => select((await ipc.canvasDuplicate(entry.id)).id)) },
+      { label: t("Choisir une icône…"), action: () => app().pickIcon(entry.id) },
+      moveMenu({ kind: "canvas", id: entry.id }),
+      "separator",
+      { label: t("Mettre à la corbeille"), danger: true, action: () => void deleteCanvas(entry) },
+    ]);
+
+  const folderMenu = (e: React.MouseEvent, folder: LibraryFolder) =>
+    openMenu(e, [
+      { label: t("Nouveau canvas ici"), action: () => void app().newCanvas(folder.id) },
+      { label: t("Nouveau sous-dossier"), action: () => void app().newFolder(folder.id) },
+      "separator",
+      { label: t("Renommer"), action: () => setRenaming({ kind: "folder", id: folder.id }) },
+      moveMenu({ kind: "folder", id: folder.id }),
+      "separator",
+      { label: t("Supprimer le dossier"), danger: true, action: () => void deleteFolder(folder) },
+    ]);
+
+  const containerMenu = (e: React.MouseEvent, c: ContainerRef) =>
+    openMenu(e, [
+      { label: t("Afficher"), action: () => void app().showContainer(c) },
+      "separator",
+      { label: t("Ajouter à ce canvas (synchronisé)"), disabled: !hasCanvas, action: () => void app().insertContainer(c, true) },
+      { label: t("Ajouter une copie indépendante"), disabled: !hasCanvas, action: () => void app().insertContainer(c, false) },
+    ]);
+
+  const rootMenu = (e: React.MouseEvent) =>
+    openMenu(e, [
+      { label: t("Nouveau canvas"), action: () => void app().newCanvas(null) },
+      { label: t("Nouveau dossier"), action: () => void app().newFolder(null) },
+    ]);
 
   const canvasRow = (entry: CanvasEntry, depth: number) => (
     <div
       key={entry.id}
       className={`sidebar-row${entry.id === selectedId ? " selected" : ""}`}
       style={{ paddingLeft: 8 + depth * 14 }}
-      onClick={() => void select(entry.id)}
+      onPointerDown={(e) => pressToDrag(e, { kind: "canvas", id: entry.id, label: entry.name })}
+      onClick={() => !consumeDragClick() && void select(entry.id)}
       onContextMenu={(e) => canvasMenu(e, entry)}
       onDoubleClick={() => setRenaming({ kind: "canvas", id: entry.id })}
     >
-      <CanvasIcon entry={entry} />
+      <CanvasIcon icon={entry.icon} color={entry.color} />
       {renaming?.kind === "canvas" && renaming.id === entry.id ? (
         <InlineRename
           value={entry.name}
@@ -138,9 +154,11 @@ export function Sidebar() {
   const folderBranch = (folder: LibraryFolder, depth: number): React.ReactNode => (
     <div key={folder.id}>
       <div
-        className="sidebar-row folder"
+        className={`sidebar-row folder${dropTarget === folder.id ? " drop-target" : ""}`}
         style={{ paddingLeft: 8 + depth * 14 }}
-        onClick={() => void run(() => ipc.folderSetExpanded(folder.id, !folder.isExpanded))}
+        data-drop-folder={folder.id}
+        onPointerDown={(e) => pressToDrag(e, { kind: "folder", id: folder.id, label: folder.name })}
+        onClick={() => !consumeDragClick() && void run(() => ipc.folderSetExpanded(folder.id, !folder.isExpanded))}
         onContextMenu={(e) => folderMenu(e, folder)}
         onDoubleClick={(e) => {
           e.stopPropagation();
@@ -160,6 +178,17 @@ export function Sidebar() {
         ) : (
           <span className="sidebar-row-name">{folder.name}</span>
         )}
+        <span className="sidebar-row-count">{canvasCountInTree(index, folder.id)}</span>
+        <button
+          className="icon-button sidebar-row-add"
+          title={t("Nouveau canvas dans ce dossier")}
+          onClick={(e) => {
+            e.stopPropagation();
+            void app().newCanvas(folder.id);
+          }}
+        >
+          <Plus size={12} />
+        </button>
       </div>
       {folder.isExpanded && tree(index, folder.id, depth + 1)}
     </div>
@@ -172,13 +201,40 @@ export function Sidebar() {
     </>
   );
 
+  const containerRow = (c: ContainerRef) => (
+    // Comme `ContainerRow` en Swift : titre, puis son canvas (ou le nombre de canvas qui le partagent) ;
+    // le nombre à droite est celui des éléments qu'il contient. Un clic l'affiche ; glissé sur le canvas, il s'y ajoute.
+    <div
+      key={`${c.canvasID}-${c.id}`}
+      className="sidebar-row two-lines"
+      title={t("Clic : afficher. Glisser sur le canvas : l'y ajouter, synchronisé (⌥ : copie indépendante).")}
+      onPointerDown={(e) => pressToDrag(e, { kind: "container", container: c, label: c.title || t("Sans titre") })}
+      onClick={() => !consumeDragClick() && void app().showContainer(c)}
+      onContextMenu={(e) => containerMenu(e, c)}
+    >
+      {c.sharedID ? <RefreshCw size={14} strokeWidth={1.75} className="muted" /> : <SquareDashed size={14} strokeWidth={1.75} className="muted" />}
+      <span className="sidebar-row-text">
+        <span className="sidebar-row-name">{c.title || t("Sans titre")}</span>
+        <span className="sidebar-row-detail">
+          {c.canvasCount > 1 ? t("Synchronisé dans {{count}} canvas", { count: c.canvasCount }) : c.canvasName}
+        </span>
+      </span>
+      <span
+        className="sidebar-row-count"
+        title={c.count === 1 ? t("1 élément dans ce conteneur") : t("{{count}} éléments dans ce conteneur", { count: c.count })}
+      >
+        {c.count}
+      </span>
+    </div>
+  );
+
   return (
     <aside className="sidebar">
       <div className="titlebar-space sidebar-toolbar" data-tauri-drag-region>
-        <button className="icon-button" title={t("Nouveau canvas")} onClick={() => void newCanvas(currentFolder)}>
+        <button className="icon-button" title={t("Nouveau canvas") + " (⌘N)"} onClick={() => void app().newCanvas()}>
           <FilePlus size={16} strokeWidth={1.75} />
         </button>
-        <button className="icon-button" title={t("Nouveau dossier")} onClick={() => void newFolder(null)}>
+        <button className="icon-button" title={t("Nouveau dossier") + " (⇧⌘N)"} onClick={() => void app().newFolder(null)}>
           <FolderPlus size={16} strokeWidth={1.75} />
         </button>
         {import.meta.env.DEV && (
@@ -193,58 +249,25 @@ export function Sidebar() {
         )}
       </div>
 
-      <label className="search-field">
+      {/* Ressemble à un champ de recherche ; un clic ouvre la palette (⌘K) */}
+      <button className="search-field" title={t("Rechercher un canvas, un contenu ou une commande (⌘K)")} onClick={() => app().setPalette(true)}>
         <Search size={13} />
-        <input
-          type="search"
-          placeholder={t("Rechercher")}
-          value={query}
-          onChange={(e) => void setQuery(e.target.value)}
-          onKeyDown={(e) => e.code === "Escape" && void setQuery("")}
-        />
-      </label>
+        <span className="search-field-placeholder">{t("Rechercher…")}</span>
+        <kbd className="keycap">⌘K</kbd>
+      </button>
 
-      <nav className="sidebar-list">
-        {results ? (
-          results.length ? (
-            results.map((c) => canvasRow(c, 0))
-          ) : (
-            <div className="sidebar-empty">{t("Aucun résultat")}</div>
-          )
-        ) : (
-          <>
-            <div className="sidebar-title">{t("Bibliothèque")}</div>
-            {tree(index, null, 0)}
+      <nav className={`sidebar-list${dropTarget === "root" ? " drop-target" : ""}`} data-drop-folder="" onContextMenu={rootMenu}>
+        <div className="sidebar-title">{t("Bibliothèque")}</div>
+        {tree(index, null, 0)}
 
-            <div className="sidebar-title clickable" onClick={() => setShowContainers(!showContainers)}>
-              {showContainers ? <ChevronDown size={11} /> : <ChevronRight size={11} />} {t("Conteneurs")}
-            </div>
-            {showContainers &&
-              (containers.length ? (
-                containers.map((c) => (
-                  // Comme `ContainerRow` en Swift : titre, puis son canvas (ou le nombre de canvas qui le partagent) ;
-                  // le nombre à droite est celui des éléments qu'il contient
-                  <div key={`${c.canvasID}-${c.id}`} className="sidebar-row two-lines" onClick={() => void select(c.canvasID)}>
-                    {c.sharedID ? <RefreshCw size={14} strokeWidth={1.75} className="muted" /> : <SquareDashed size={14} strokeWidth={1.75} className="muted" />}
-                    <span className="sidebar-row-text">
-                      <span className="sidebar-row-name">{c.title || t("Sans titre")}</span>
-                      <span className="sidebar-row-detail">
-                        {c.canvasCount > 1 ? t("Synchronisé dans {{count}} canvas", { count: c.canvasCount }) : c.canvasName}
-                      </span>
-                    </span>
-                    <span
-                      className="sidebar-row-count"
-                      title={c.count === 1 ? t("1 élément dans ce conteneur") : t("{{count}} éléments dans ce conteneur", { count: c.count })}
-                    >
-                      {c.count}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div className="sidebar-empty">{t("Aucun conteneur")}</div>
-              ))}
-          </>
-        )}
+        {/* Les conteneurs ne reçoivent rien : un dépôt ici ne range pas à la racine */}
+        <div data-drop-none>
+          <div className="sidebar-title clickable" onClick={() => setShowContainers(!showContainers)}>
+            {showContainers ? <ChevronDown size={11} /> : <ChevronRight size={11} />} {t("Conteneurs")}
+          </div>
+          {showContainers &&
+            (containers.length ? containers.map(containerRow) : <div className="sidebar-empty">{t("Aucun conteneur")}</div>)}
+        </div>
       </nav>
 
       {info && (
@@ -253,15 +276,33 @@ export function Sidebar() {
         </button>
       )}
 
+      <DragGhost />
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </aside>
   );
 }
 
-/** Icône d'un canvas : emoji choisi, sinon icône de document teintée de sa couleur. Les symboles SF et images
- *  personnelles de la version Swift seront repris à l'étape 5. */
-function CanvasIcon({ entry }: { entry: CanvasEntry }) {
-  if (entry.icon?.startsWith("emoji:")) return <span className="canvas-emoji">{entry.icon.slice(6)}</span>;
-  const color = entry.color && entry.color !== "plain" ? `var(--item-${entry.color})` : undefined;
-  return <FileText size={15} strokeWidth={1.75} style={{ color }} />;
+/** Ce qu'on glisse, sous le pointeur */
+function DragGhost() {
+  const { t } = useTranslation();
+  const payload = useDragStore((s) => s.payload);
+  const x = useDragStore((s) => s.x);
+  const y = useDragStore((s) => s.y);
+  const target = useDragStore((s) => s.target);
+  const copy = useDragStore((s) => s.copy);
+  if (!payload) return null;
+  const hint =
+    payload.kind === "container"
+      ? target
+        ? copy
+          ? t("Ajouter une copie indépendante")
+          : t("Ajouter ici (synchronisé) — ⌥ : copie")
+        : null
+      : null;
+  return (
+    <div className={`drag-ghost${target ? "" : " refused"}`} style={{ left: x + 12, top: y + 10 }}>
+      <span className="drag-ghost-label">{payload.label}</span>
+      {hint && <span className="drag-ghost-hint">{hint}</span>}
+    </div>
+  );
 }

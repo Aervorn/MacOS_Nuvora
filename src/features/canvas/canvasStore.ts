@@ -239,6 +239,12 @@ interface CanvasState {
   toggleInspector: () => void;
   /** Sélectionne un élément et centre la vue dessus, sans changer le zoom (`reveal`) */
   reveal: (id: Id, frame: Box) => void;
+  /** Sélectionne un élément et cadre la vue dessus (`focus`) ; plus tard si la vue n'est pas encore là */
+  focus: (id: Id) => void;
+  /** Ajoute un conteneur d'un canvas de la bibliothèque (`insertContainer`) : au point donné (canvas), sinon
+      au centre de la vue, décalé à chaque fois. Le même canvas : synchronisé, le conteneur est montré ;
+      copie, il est dupliqué */
+  insertContainer: (source: { canvasID: Id; id: Id }, linked: boolean, at?: Point) => Promise<void>;
 
   /** Enregistre tout de suite si la vue ou le contenu ont changé (⌘S, changement de canvas, fermeture) */
   flush: () => Promise<void>;
@@ -758,6 +764,39 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       }
       set({ showInspector });
     },
+    focus: (id) => {
+      void get().endEditing();
+      set({ selection: new Set([id]), selectedLink: null });
+      get().fitAll();
+    },
+
+    insertContainer: async (source, linked, at) => {
+      await get().endEditing();
+      const id = get().id;
+      if (!id) return;
+      if (source.canvasID === id) {
+        if (linked) get().focus(source.id);
+        else {
+          set({ selection: new Set([source.id]), selectedLink: null });
+          get().duplicate([source.id]);
+        }
+        return;
+      }
+      let point = at;
+      if (!point) {
+        cascade = (cascade + 1) % 8;
+        const { viewport, viewSize } = get();
+        const c = toWorld(viewport, { x: viewSize.width / 2, y: viewSize.height / 2 });
+        point = { x: c.x + cascade * 24, y: c.y + cascade * 24 };
+      }
+      // Une erreur (canvas source illisible…) remonte à l'appelant, qui l'affiche en bandeau
+      const result = await ipc.containerInsert(source.canvasID, source.id, id, linked, point);
+      receive(id, result);
+      // Comme en Swift : la vue cadre le conteneur ; déposé à un endroit précis, on reste où on est
+      const shown = result.outcome.createdItem ?? result.outcome.select?.[0];
+      if (shown && !at) get().focus(shown);
+    },
+
     reveal: (id, frame) => {
       void get().endEditing();
       set({ selection: new Set([id]), selectedLink: null });

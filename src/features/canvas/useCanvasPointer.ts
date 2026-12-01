@@ -318,7 +318,8 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
     /** Élément survolé : ses poignées « + » apparaissent (les poignées elles-mêmes gardent le survol) */
     const updateHover = (e: PointerEvent) => {
       const s = store();
-      if (s.spacePanning || s.handMode) return s.setHovered(null);
+      // Pendant un glisser depuis la barre latérale (conteneur), pas de poignées sous le pointeur
+      if (s.spacePanning || s.handMode || document.body.classList.contains("library-dragging")) return s.setHovered(null);
       const target = e.target as Element | null;
       const holder = target?.closest?.("[data-hover-id], [data-item-id]");
       s.setHovered(holder?.getAttribute("data-hover-id") ?? holder?.getAttribute("data-item-id") ?? null);

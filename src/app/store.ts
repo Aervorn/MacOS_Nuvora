@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import i18n from "../i18n";
 import { ipc, type LibraryLoaded } from "../lib/ipc";
-import type { CanvasEntry } from "../bindings/CanvasEntry";
 import type { ContainerRef } from "../bindings/ContainerRef";
 import type { Id } from "../bindings/Id";
 import type { Language } from "../bindings/Language";
@@ -15,6 +14,8 @@ import { setOnContentSaved, useCanvasStore } from "../features/canvas/canvasStor
 // `NO_…` ci-dessous.
 
 export const NO_CONTAINERS: ContainerRef[] = [];
+
+export type Renaming = { kind: "canvas" | "folder"; id: Id } | null;
 
 /** Dernier canvas ouvert (`library.lastCanvas` dans la version Swift). Les réglages arrivent à l'étape 5. */
 const LAST_CANVAS_KEY = "library.lastCanvas";
@@ -51,15 +52,28 @@ interface AppState {
   /** Le canvas sélectionné n'a pas pu être lu : il n'est pas ouvert, son fichier n'est jamais écrasé */
   openError: string | null;
 
-  query: string;
-  results: CanvasEntry[] | null;
   containers: ContainerRef[];
+  /** Palette ⌘K ouverte */
+  paletteOpen: boolean;
+  /** Canvas dont on choisit l'icône */
+  iconPicker: Id | null;
+  /** Ligne de la barre latérale en cours de renommage (nouveau canvas, nouveau dossier…) */
+  renaming: Renaming;
 
   load: () => Promise<void>;
   refresh: () => Promise<void>;
   select: (id: Id | null) => Promise<void>;
-  setQuery: (query: string) => Promise<void>;
   run: (action: () => Promise<unknown>) => Promise<void>;
+  setPalette: (open: boolean) => void;
+  pickIcon: (id: Id | null) => void;
+  setRenaming: (renaming: Renaming) => void;
+  /** Nouveau canvas (ouvert, prêt à renommer) ; sans dossier donné, dans celui du canvas affiché */
+  newCanvas: (folder?: Id | null) => Promise<void>;
+  newFolder: (parent: Id | null) => Promise<void>;
+  /** Ouvre le canvas d'un conteneur et cadre la vue dessus (`show`) */
+  showContainer: (container: ContainerRef) => Promise<void>;
+  /** Ajoute un conteneur au canvas ouvert : synchronisé ou copie indépendante, au point donné (canvas) */
+  insertContainer: (container: ContainerRef, linked: boolean, at?: { x: number; y: number }) => Promise<void>;
   importSwift: (replace: boolean) => Promise<void>;
   dismiss: () => void;
 }
@@ -72,9 +86,10 @@ export const useAppStore = create<AppState>((set, get) => ({
   selectedId: null,
   opened: null,
   openError: null,
-  query: "",
-  results: null,
   containers: NO_CONTAINERS,
+  paletteOpen: false,
+  iconPicker: null,
+  renaming: null,
 
   load: async () => {
     try {
@@ -99,8 +114,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const index = await ipc.libraryGet();
     const containers = await ipc.libraryContainers(get().selectedId);
     set({ index, containers });
-    const { query } = get();
-    if (query.trim()) set({ results: await ipc.librarySearch(query) });
   },
 
   select: async (id) => {
@@ -128,11 +141,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     await get().refresh();
   },
 
-  setQuery: async (query) => {
-    set({ query });
-    set({ results: query.trim() ? await ipc.librarySearch(query) : null });
-  },
-
   /** Lance une action sur la bibliothèque, puis relit la bibliothèque ; une erreur s'affiche en bandeau */
   run: async (action) => {
     try {
@@ -143,6 +151,35 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     await get().refresh();
   },
+
+  setPalette: (paletteOpen) => set({ paletteOpen }),
+  pickIcon: (iconPicker) => set({ iconPicker }),
+  setRenaming: (renaming) => set({ renaming }),
+
+  newCanvas: async (folder) => {
+    const { index, selectedId } = get();
+    const target = folder !== undefined ? folder : (index?.canvases.find((c) => c.id === selectedId)?.folderID ?? null);
+    await get().run(async () => {
+      const entry = await ipc.canvasCreate(null, target);
+      await get().select(entry.id);
+      set({ renaming: { kind: "canvas", id: entry.id } });
+    });
+  },
+
+  newFolder: async (parent) =>
+    get().run(async () => {
+      const folder = await ipc.folderCreate(null, parent);
+      set({ renaming: { kind: "folder", id: folder.id } });
+    }),
+
+  showContainer: async (container) => {
+    if (get().selectedId !== container.canvasID) await get().select(container.canvasID);
+    const canvas = useCanvasStore.getState();
+    if (canvas.id === container.canvasID) canvas.focus(container.id);
+  },
+
+  insertContainer: (container, linked, at) =>
+    get().run(() => useCanvasStore.getState().insertContainer(container, linked, at)),
 
   importSwift: async (replace) => {
     // Rust ferme le canvas ouvert pendant la copie : sa vue est enregistrée avant

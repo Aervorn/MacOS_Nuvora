@@ -62,6 +62,9 @@ pub struct ContainerRef {
     pub canvas_count: usize,
 }
 
+/// Images acceptées comme icône de canvas (celles que WebKit affiche)
+pub const ICON_EXTENSIONS: [&str; 7] = ["png", "jpg", "jpeg", "gif", "webp", "heic", "svg"];
+
 /// Contenu prêt à être inséré dans le canvas ouvert (voir `Library::prepare_container_insert`)
 #[derive(Clone, Debug, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -265,6 +268,33 @@ impl Library {
     pub fn set_canvas_color(&mut self, id: Id, color: Option<ItemColor>) -> Result<()> {
         self.canvas_mut(id)?.color = color;
         self.save_index()
+    }
+
+    /// Image choisie comme icône d'un canvas (`IconStore.importImage` en Swift) : copiée dans `Icons/` sous un
+    /// nouveau nom, puis donnée au canvas (`file:<nom>`). Renvoie le nom.
+    pub fn import_canvas_icon(&mut self, id: Id, source: &Path) -> Result<String> {
+        self.canvas_mut(id)?;
+        let ext = source
+            .extension()
+            .and_then(|e| e.to_str())
+            .map(str::to_lowercase)
+            .filter(|e| !e.is_empty())
+            .unwrap_or_else(|| "png".into());
+        if !ICON_EXTENSIONS.contains(&ext.as_str()) {
+            return Err(format!("« {ext} » : choisis une image PNG, JPEG, GIF, WebP, HEIC ou SVG."));
+        }
+        let data = fs::read(source).map_err(|e| format!("{} : {e}", source.display()))?;
+        let name = format!("{}.{ext}", Id::new());
+        write_atomic(&self.icons_dir().join(&name), &data)?;
+        self.set_canvas_icon(id, Some(format!("file:{name}")))?;
+        Ok(name)
+    }
+
+    /// Chemin d'une image d'icône (`None` : nom qui sortirait du dossier `Icons/`, ou fichier absent)
+    pub fn icon_path(&self, name: &str) -> Option<PathBuf> {
+        let plain = !name.is_empty() && !name.starts_with('.') && !name.contains(['/', '\\']);
+        let path = self.icons_dir().join(name);
+        (plain && path.is_file()).then_some(path)
     }
 
     // ── Dossiers ─────────────────────────────────────────────────────────────

@@ -377,3 +377,46 @@ fn a_new_container_lands_inside_and_grows_its_parent() {
     assert_eq!(doc.item(id).unwrap().parent_id, Some(bx));
     assert!(doc.item(bx).unwrap().frame.contains_rect(&doc.item(id).unwrap().frame));
 }
+
+#[test]
+fn a_container_from_another_canvas_is_inserted_centered_on_top() {
+    let (source, bx, inside, _) = sample();
+    let content = source.shared_content(bx).unwrap();
+    let shared = Id::new();
+    let (mut doc, _, _, _) = sample();
+    let edit = CanvasEdit::InsertContainer {
+        center_x: 1000.0,
+        center_y: 500.0,
+        content: content.clone(),
+        shared_id: Some(shared),
+        stamp: Some("stamp".into()),
+    };
+    let outcome = doc.apply(&edit);
+    assert!(outcome.changed);
+    let created = outcome.created_item.unwrap();
+    let item = doc.item(created).unwrap();
+    assert_eq!(item.frame, Rect::new(850.0, 400.0, 300.0, 200.0));
+    assert_eq!((item.shared_id, item.shared_stamp.as_deref()), (Some(shared), Some("stamp")));
+    assert_eq!(item.z_index, doc.items.iter().map(|i| i.z_index).fold(f64::MIN, f64::max));
+    // Le contenu suit, placé par rapport au nouveau coin
+    let child = doc.items.iter().find(|i| i.parent_id == Some(created)).unwrap();
+    assert_eq!(child.id, inside);
+    assert_eq!(child.frame.origin(), Point::new(870.0, 460.0));
+
+    // Une deuxième fois : le conteneur synchronisé est déjà là, il est seulement sélectionné
+    let again = doc.apply(&edit);
+    assert!(!again.changed);
+    assert_eq!(again.select, Some(vec![created]));
+}
+
+#[test]
+fn an_independent_copy_can_be_inserted_twice() {
+    let (source, bx, _, _) = sample();
+    let content = source.shared_content(bx).unwrap().detached_copy();
+    let mut doc = CanvasDocument::default();
+    let edit = |c: &SharedContent| CanvasEdit::InsertContainer { center_x: 0.0, center_y: 0.0, content: c.clone(), shared_id: None, stamp: None };
+    doc.apply(&edit(&content));
+    doc.apply(&edit(&content.detached_copy()));
+    assert_eq!(doc.items.iter().filter(|i| i.is_container()).count(), 2);
+    assert!(doc.items.iter().all(|i| i.shared_id.is_none()));
+}

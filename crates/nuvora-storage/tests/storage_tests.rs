@@ -443,3 +443,26 @@ fn a_group_brought_back_to_its_start_leaves_no_entry() {
     session.undo();
     assert_eq!(session.file().document.items[0].frame.x, 5.0);
 }
+
+#[test]
+fn an_image_chosen_as_icon_is_copied_into_icons() {
+    let dir = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let mut lib = open(dir.path());
+    let canvas = lib.create_canvas(Some("Maison".into()), None, CanvasDocument::default()).unwrap();
+    let picture = elsewhere.path().join("Logo.PNG");
+    fs::write(&picture, b"png").unwrap();
+
+    let name = lib.import_canvas_icon(canvas.id, &picture).unwrap();
+    assert!(name.ends_with(".png"));
+    assert_eq!(lib.index().canvases.iter().find(|c| c.id == canvas.id).unwrap().icon, Some(format!("file:{name}")));
+    assert_eq!(fs::read(lib.icon_path(&name).unwrap()).unwrap(), b"png");
+    assert!(picture.exists()); // l'original reste où il est
+
+    // Pas d'autre fichier que ceux d'`Icons/`, pas d'autre format que des images
+    assert!(lib.icon_path("../library.json").is_none());
+    assert!(lib.icon_path("absente.png").is_none());
+    let text = elsewhere.path().join("notes.txt");
+    fs::write(&text, b"texte").unwrap();
+    assert!(lib.import_canvas_icon(canvas.id, &text).is_err());
+}

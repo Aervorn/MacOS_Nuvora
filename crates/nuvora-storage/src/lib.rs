@@ -31,7 +31,7 @@ mod welcome;
 
 pub use canvas::{OpenedCanvas, SavedCanvas, SharedStamp};
 pub use import::{import_from, ImportReport, SourceStatus};
-pub use library::{ContainerInsert, ContainerRef, Language, Library, LoadReport};
+pub use library::{ContainerInsert, ContainerRef, Language, Library, LoadReport, ICON_EXTENSIONS};
 pub use session::{CanvasSession, OpenedSession};
 
 /// Erreur lisible, affichée telle quelle dans l'app

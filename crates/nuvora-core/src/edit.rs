@@ -11,6 +11,7 @@ use crate::ids::Id;
 use crate::markdown::NoteMarkdown;
 use crate::geometry::Size;
 use crate::model::{CanvasDocument, CanvasItem, ItemColor, ItemKind, LinkDirection, LinkSide, LinkStyle, CONTAINER_HEADER_HEIGHT};
+use crate::shared::SharedContent;
 
 /// Marge laissée autour d'un élément quand un conteneur s'agrandit pour l'accueillir (Swift : 16)
 pub const GROW_PADDING: f64 = 16.0;
@@ -103,6 +104,20 @@ pub enum CanvasEdit {
     ReverseConnection { id: Id },
     /// Ce conteneur ne suit plus les autres canvas (son contenu reste)
     DetachShared { id: Id },
+    /// Conteneur venu d'un autre canvas (`insertContainer` en Swift), centré sur (`center_x`, `center_y`),
+    /// au premier plan. Le contenu est préparé par `Library::prepare_container_insert` (la page ne l'envoie
+    /// pas : voir la commande `container_insert`). Conteneur synchronisé déjà présent dans ce canvas : rien
+    /// ne change, il est sélectionné.
+    InsertContainer {
+        center_x: f64,
+        center_y: f64,
+        content: SharedContent,
+        /// `None` : copie indépendante
+        #[serde(default, rename = "sharedID")]
+        shared_id: Option<Id>,
+        #[serde(default)]
+        stamp: Option<String>,
+    },
 }
 
 /// Ce que la page doit savoir après une modification, en plus de la nouvelle scène
@@ -145,6 +160,7 @@ impl CanvasEdit {
             CanvasEdit::UpdateConnection { .. } => "updateConnection",
             CanvasEdit::ReverseConnection { .. } => "reverseConnection",
             CanvasEdit::DetachShared { .. } => "detachShared",
+            CanvasEdit::InsertContainer { .. } => "insertContainer",
         }
     }
 
@@ -261,6 +277,14 @@ impl CanvasDocument {
                     item.shared_stamp = None;
                 }
             }
+            CanvasEdit::InsertContainer { center_x, center_y, content, shared_id, stamp } => {
+                let existing = shared_id.and_then(|s| self.items.iter().find(|i| i.shared_id == Some(s)).map(|i| i.id));
+                if let Some(existing) = existing {
+                    outcome.select = Some(vec![existing]);
+                } else {
+                    outcome.created_item = self.insert_container(*center_x, *center_y, content, *shared_id, stamp.clone());
+                }
+            }
         }
         outcome.changed = *self != before;
         outcome
@@ -320,6 +344,24 @@ impl CanvasDocument {
         self.items.push(item);
         self.recompute_parents(&HashSet::from([id]));
         self.grow_containers(id, GROW_PADDING);
+        Some(id)
+    }
+
+    /// Conteneur venu d'un autre canvas (`insertContainer` en Swift : posé tel quel, pas rangé dans un autre)
+    fn insert_container(&mut self, x: f64, y: f64, content: &SharedContent, shared_id: Option<Id>, stamp: Option<String>) -> Option<Id> {
+        if ![x, y, content.width, content.height].iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let frame = Rect::new(x - content.width / 2.0, y - content.height / 2.0, content.width, content.height);
+        let mut item = CanvasItem::new(ItemKind::Container, frame);
+        item.z_index = self.max_z() + 1.0;
+        item.color = content.color;
+        item.text = content.title.clone();
+        item.shared_id = shared_id;
+        item.shared_stamp = stamp;
+        let id = item.id;
+        self.items.push(item);
+        self.apply_shared(content, id);
         Some(id)
     }
 

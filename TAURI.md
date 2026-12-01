@@ -37,7 +37,9 @@ NUVORA_DATA_DIR="$HOME/Library/Application Support/Nuvora" cargo test -p nuvora-
 | `src-tauri/` | App Tauri : démarrage (`lib.rs`), commandes (`commands.rs`, simples relais vers `nuvora-storage`), emplacement des données (`paths.rs`) |
 | `src/bindings/` | Types TypeScript **générés** depuis le Rust par `cargo test` (ts-rs). Ne pas les modifier à la main. |
 | `src/app/` | Coque de la page, état global (`store.ts`, zustand) |
-| `src/features/` | Une vue par partie de l'app (`sidebar`, `library`, `migration`, `canvas`) |
+| `src/features/` | Une vue par partie de l'app (`sidebar`, `library`, `palette`, `migration`, `canvas`) |
+| `src/features/library/` | Bibliothèque : icônes des canvas (`canvasIcons.tsx`, table symboles SF → lucide), choix de l'icône (`IconPicker`), calculs sur l'arbre des dossiers (`libraryTree.ts`, testé par vitest), glisser-déposer de la barre latérale (`libraryDrag.ts`) |
+| `src/features/palette/` | Palette ⌘K (`CommandPalette`) et recherche sans casse ni accents (`search.ts`, copie de `standard_contains`) |
 | `src/features/canvas/` | Le canvas : `canvasStore.ts` (vue, sélection, geste en cours, modifications, enregistrement), `CanvasSurface` (calque monde, culling, grille), `ConnectionsLayer` (liens SVG), `ItemCard`, `SelectionLayer` (cadres, poignées, lien en cours), `Minimap`, `useCanvasInput` (molette, pincement, clavier), `useCanvasPointer` (clics et glisser), `geometry.ts` (copie de `geometry.rs`) et `sceneIndex.ts` (parents, conteneur visé, contraintes de taille, copiés de `ops.rs`), testés par vitest |
 | `src/ui/` | Composants partagés (`ContextMenu`, `InlineRename`) |
 | `src/lib/ipc.ts` | Tous les appels au Rust |
@@ -106,6 +108,16 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   réenregistre le canvas (le lien redevient automatique, rien d'autre ne change).
 - Avant d'ouvrir un autre canvas, la page enregistre la vue du canvas qu'elle quitte (`useCanvasStore.flush`).
 - Toute modification de `geometry.ts` se reporte dans `geometry.rs` (et inversement) ; les tests comparent les mêmes cas.
+- Glisser-déposer de la barre latérale : événements du pointeur (`pressToDrag`), pas le glisser-déposer HTML
+  (Tauri le prend pour les fichiers déposés dans la fenêtre). Une zone de dépôt se déclare dans le DOM :
+  `data-drop-folder="<id>"` (vide : la racine), `data-drop-none` pour couper une zone englobante, et la surface
+  du canvas pour les conteneurs. Un clic qui suit un glisser est ignoré (`consumeDragClick`).
+- Icône d'un canvas : le format de la version Swift ne change pas (symbole SF, `emoji:`, `file:`). Un nouveau
+  symbole proposé s'ajoute à `SYMBOLS` (`canvasIcons.tsx`) avec son équivalent lucide ; un symbole inconnu
+  s'affiche avec l'icône par défaut sans être réécrit. Les images d'`Icons/` arrivent par `library_icon`
+  (octets bruts, adresse `blob:`), pas par le protocole `asset:`.
+- Raccourcis de l'app (⌘K, ⌘N, ⇧⌘N) : dans `App.tsx`, valables même pendant une saisie ; ceux du canvas restent
+  dans `useCanvasInput`.
 
 ## Avancement
 
@@ -121,7 +133,7 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 4b. Notes | Fait : rendu Markdown (blocs par Rust dans la scène, mise en forme dans la ligne par `markdown/inline.ts`, 3 tests), cases à cocher, compteur de tâches, saisie dans la carte (une entrée d'historique par saisie), barre Markdown (`markdown_apply`), éditeur complet flottant (code / aperçu, copier, supprimer), double-clic (fond : nouvelle note ; note, conteneur : saisie), note neuve laissée vide supprimée sans trace, titre des conteneurs, hauteur des notes à la mesure du texte (`FitNotes`, hors historique, 1 400 au plus). 3 tests Rust |
 | 5a. Menus et outils du canvas | Fait : menus contextuels des éléments (couleur, relier, grouper, dupliquer, premier / arrière-plan, supprimer ; note : modifier, éditeur complet, copier ; conteneur : réduire, renommer, dégrouper, ne plus synchroniser) et des liens (sens, inverser, trait, couleur, libellé, ancrage automatique, supprimer), sous-menus ; barre flottante : nouvelle note, nouveau conteneur, type des liens ; ⌘D, ⌘G, ⇧⌘G, ⌘L, ⇧⌘] / ⇧⌘[, ⌥⌘1, ⌥⌘5 ; double-clic sur un lien (libellé) et dans le corps d'un conteneur (note) ; 10 nouvelles modifications Rust, 5 tests |
 | 5b. Inspecteur | Fait : panneau « Détails » à droite (bouton dans l'en-tête, état gardé : `canvas.showInspector`) ; rien / plusieurs / un élément / un lien ; titre, date, modifier / renommer / ouvrir, dupliquer, copier le Markdown, couleur, tâches à cocher, contenu d'un conteneur (réduire, ne plus synchroniser), fichier, transcription, canvas où l'élément apparaît (clic : ouvrir), fils / parents / frères (clic : centrer et sélectionner), copier l'identifiant, supprimer ; lien : sens, trait, couleur, libellé, ancrage automatique. Bouton « Nouvelle note » (éditeur complet) dans l'en-tête. `canvas_inspect` (`nuvora_core::inspect`, 1 test) |
-| 5c. Bibliothèque | À faire : glisser-déposer, icônes et couleurs des canvas, palette ⌘K et recherche, insertion des conteneurs |
+| 5c. Bibliothèque | Fait : glisser-déposer d'un canvas ou d'un dossier sur un dossier ou la racine (dossier fermé ouvert au survol, dépôt impossible refusé, Échap annule), menu « Déplacer vers », nombre de canvas et « + » sur les dossiers, nouveau sous-dossier ; icônes des canvas (symboles teintés, emoji, image personnelle copiée dans `Icons/`) et choix de l'icône et de la couleur ; palette ⌘K (commandes, canvas récents, recherche dans le nom et le contenu, conteneurs) ouverte aussi par le champ de recherche ; ⌘N, ⇧⌘N ; conteneurs : afficher (ouvre le canvas et cadre le conteneur), ajouter au canvas ouvert synchronisé ou en copie (menu, ou glisser sur le canvas, ⌥ : copie). `CanvasEdit::InsertContainer` et `container_insert` (2 tests), `canvas_import_icon` / `library_icon` (1 test), 6 vitest |
 | 5d. Réglages et apparence | À faire : fenêtre de réglages, thèmes, polices, langue |
 | 6. Médias et liens web | À faire |
 | 7. Notes vocales | À faire |
@@ -148,6 +160,16 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
 - Tri des noms (`localizedStandardCompare`) : imitation (sans casse ni accents, nombres par valeur),
   `library::standard_compare` ; dans la page, `Intl.Collator` avec `numeric`.
 - Le dernier canvas ouvert est gardé dans le stockage local de la page (les réglages arrivent à l'étape 5).
+- Icônes des canvas (5c) : les symboles SF sont dessinés avec l'icône lucide la plus proche (même nom enregistré,
+  donc rien ne change pour la version Swift). « Tous les emoji… » n'ouvre pas la palette de caractères de macOS :
+  ⌃⌘Espace dans le champ « Un autre emoji ». Formats d'image acceptés : PNG, JPEG, GIF, WebP, HEIC, SVG (en Swift,
+  toute image).
+- Palette ⌘K : pas encore « Réglages… » (étape 5d) ni « Rechercher les mises à jour… » (étape 8) ; en plus :
+  « Nouveau conteneur », « Choisir l'icône de ce canvas… », « Afficher le dossier des données ».
+- Glisser un conteneur de la barre latérale sur le canvas pour l'y ajouter : nouveauté de la version Tauri (en
+  Swift, menu contextuel seulement). Posé là où on le lâche, sans être rangé dans un conteneur, comme en Swift.
+- Barre latérale : pas encore réductible en barre d'icônes (étape 5d), et le numéro de version et les réglages en
+  bas arrivent avec les réglages et les mises à jour.
 - Recherche et liste des conteneurs : le canvas ouvert est relu depuis le disque (l'enregistrement continu le
   tient à jour), et non depuis la mémoire comme en Swift.
 - Un canvas dont des conteneurs partagés ont reçu une nouvelle version est enregistré dès son ouverture

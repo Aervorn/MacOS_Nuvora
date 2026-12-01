@@ -12,10 +12,11 @@ use nuvora_core::{
     LibraryIndex, Viewport,
 };
 use nuvora_storage::{
-    import_from, CanvasSession, ContainerInsert, ContainerRef, ImportReport, Language, Library, LoadReport, OpenedSession,
+    import_from, CanvasSession, ContainerRef, ImportReport, Language, Library, LoadReport, OpenedSession,
     SavedCanvas, SourceStatus,
 };
 use serde::Serialize;
+use tauri::ipc::Response;
 use tauri::{AppHandle, State};
 
 use crate::paths;
@@ -359,16 +360,47 @@ pub fn library_canvases_sharing(state: State<LibraryState>, shared_id: Id) -> Co
 }
 
 /// Le canvas ouvert est d'abord enregistré s'il est l'un des deux.
+/// Ajoute au canvas ouvert (`target`) un conteneur d'un autre canvas, centré sur (`center_x`, `center_y`) :
+/// synchronisé avec l'original (`linked`) ou copie indépendante. Les deux canvas sont enregistrés d'abord
+/// s'ils sont ouverts ; le contenu ne passe pas par la page.
 #[tauri::command]
-pub fn container_prepare_insert(
+pub fn container_insert(
     state: State<LibraryState>,
     source_canvas: Id,
     container: Id,
     target: Id,
     linked: bool,
-) -> CommandResult<ContainerInsert> {
-    flush_if_open(&mut *lock(&state)?, &[source_canvas, target])?;
-    with_library(&state, |lib| lib.prepare_container_insert(source_canvas, container, target, linked))
+    center_x: f64,
+    center_y: f64,
+) -> CommandResult<Edited> {
+    let mut guard = lock(&state)?;
+    flush_if_open(&mut *guard, &[source_canvas, target])?;
+    let Workspace { library, canvas } = &mut *guard;
+    let library = library.as_mut().ok_or("bibliothèque pas encore chargée")?;
+    let session = canvas.as_mut().filter(|s| s.id() == target).ok_or("ce canvas n'est plus ouvert")?;
+    let insert = library.prepare_container_insert(source_canvas, container, target, linked)?;
+    let edit = CanvasEdit::InsertContainer {
+        center_x,
+        center_y,
+        content: insert.content,
+        shared_id: insert.shared_id,
+        stamp: insert.stamp,
+    };
+    let outcome = session.apply(&edit, None);
+    Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
+}
+
+/// Image choisie comme icône d'un canvas : copiée dans le dossier des icônes. Renvoie son nom.
+#[tauri::command]
+pub fn canvas_import_icon(state: State<LibraryState>, id: Id, path: String) -> CommandResult<String> {
+    with_library(&state, |lib| lib.import_canvas_icon(id, std::path::Path::new(&path)))
+}
+
+/// Contenu d'une image d'icône (`file:<nom>`), en octets bruts
+#[tauri::command]
+pub fn library_icon(state: State<LibraryState>, name: String) -> CommandResult<Response> {
+    let path = with_library(&state, |lib| lib.icon_path(&name).ok_or_else(|| format!("icône introuvable : {name}")))?;
+    std::fs::read(&path).map(Response::new).map_err(|e| format!("{} : {e}", path.display()))
 }
 
 // ── Migration ────────────────────────────────────────────────────────────────

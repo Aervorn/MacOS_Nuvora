@@ -6,6 +6,8 @@ import { Sidebar } from "../features/sidebar/Sidebar";
 import { CanvasOverview } from "../features/library/CanvasOverview";
 import { CanvasScreen } from "../features/canvas/CanvasScreen";
 import { ImportBanner } from "../features/migration/ImportBanner";
+import { CommandPalette } from "../features/palette/CommandPalette";
+import { IconPicker } from "../features/library/IconPicker";
 
 /** Coque de l'app : barre latérale + zone principale (le canvas ouvert, ou un état vide / illisible). */
 export function App() {
@@ -20,6 +22,25 @@ export function App() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Raccourcis de l'app (menus « Fichier » et « Présentation » de la version Swift), valables partout, même
+  // pendant une saisie : ⌘K palette, ⌘N nouveau canvas, ⇧⌘N nouveau dossier
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const letter = e.key.length === 1 ? e.key.toLowerCase() : "";
+      const app = useAppStore.getState();
+      if (letter === "k" && !e.shiftKey) app.setPalette(!app.paletteOpen);
+      else if (letter === "n" && !app.paletteOpen) {
+        if (e.shiftKey) void app.newFolder(null);
+        else void app.newCanvas();
+      } else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, []);
 
   return (
     <div className="shell">
@@ -45,6 +66,8 @@ export function App() {
           </footer>
         )}
       </main>
+      <CommandPalette />
+      <IconPicker />
     </div>
   );
 }

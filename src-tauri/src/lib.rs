@@ -42,7 +42,9 @@ pub fn run() {
             commands::folder_set_expanded,
             commands::folder_canvas_count,
             commands::folder_delete,
-            commands::container_prepare_insert,
+            commands::container_insert,
+            commands::canvas_import_icon,
+            commands::library_icon,
             commands::swift_import,
             commands::dev_create_stress_canvas,
         ])
