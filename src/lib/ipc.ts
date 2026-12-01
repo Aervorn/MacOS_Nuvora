@@ -61,6 +61,11 @@ export interface Edited {
   undone: string | null;
 }
 
+/** Import de fichiers : la nouvelle scène, et les fichiers qui n'ont pas pu être copiés */
+export interface Imported extends Edited {
+  failed: string[];
+}
+
 export const ipc = {
   libraryLoad: (language: Language) => invoke<LibraryLoaded>("library_load", { language }),
   libraryGet: () => invoke<LibraryIndex>("library_get"),
@@ -112,6 +117,17 @@ export const ipc = {
       indépendante. Les deux canvas sont enregistrés d'abord, côté Rust ; renvoie la nouvelle scène */
   containerInsert: (sourceCanvas: Id, container: Id, target: Id, linked: boolean, center: { x: number; y: number }) =>
     invoke<Edited>("container_insert", { sourceCanvas, container, target, linked, centerX: center.x, centerY: center.y }),
+
+  /** Copie des fichiers dans le canvas ouvert et les y pose, à partir de ce point (canvas) */
+  canvasImportFiles: (id: Id, paths: string[], center: { x: number; y: number }) =>
+    invoke<Imported>("canvas_import_files", { id, paths, centerX: center.x, centerY: center.y }),
+  // (`canvas_import_data` reçoit des octets bruts : voir `importBlobs` dans `media/mediaActions.ts`)
+  openPath: (path: string) => invoke<void>("open_path", { path }),
+  /** Aperçu rapide de macOS, pour les documents que la page ne sait pas montrer */
+  quickLook: (path: string) => invoke<void>("quick_look", { path }),
+  exportFile: (from: string, to: string) => invoke<void>("export_file", { from, to }),
+  /** Miniature Quick Look d'un document (chemin d'une image PNG), `null` s'il n'y en a pas */
+  mediaThumbnail: (path: string, size: number) => invoke<string | null>("media_thumbnail", { path, size }),
 
   /** Réglages (`settings.json`) ; au premier lancement, ceux de la version Swift */
   settingsLoad: () => invoke<LoadedSettings>("settings_load"),

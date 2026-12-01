@@ -126,6 +126,10 @@ interface CanvasState {
   showInspector: boolean;
   /** Lien dont on modifie le libellé (fenêtre « Libellé du lien ») */
   labelEditing: Id | null;
+  /** Image, vidéo ou PDF montré en grand par-dessus le canvas (aperçu rapide) */
+  viewing: Id | null;
+  /** Fichier qu'on renomme (fenêtre « Renommer ») */
+  renamingFile: Id | null;
 
   selection: ReadonlySet<Id>;
   selectedLink: Id | null;
@@ -178,7 +182,13 @@ interface CanvasState {
   syncText: () => Promise<void>;
   /** Nouvelle note, prête à écrire : au point donné (canvas), sinon au centre de la vue, décalée à chaque fois ;
       `full` : ouverte dans l'éditeur complet */
-  addNote: (at?: Point, mode?: "card" | "full") => Promise<void>;
+  addNote: (at?: Point, mode?: "card" | "full", text?: string) => Promise<void>;
+  /** Point où poser ce qui arrive sans position (centre de la vue, décalé de 24 points à chaque fois) */
+  nextCenter: () => Point;
+  /** Affiche la scène renvoyée par Rust après une modification faite par une commande (import de fichiers…) */
+  receiveEdited: (result: Edited) => void;
+  setViewing: (id: Id | null) => void;
+  setRenamingFile: (id: Id | null) => void;
   /** Double-clic sur un élément (`activate`) */
   activate: (id: Id) => void;
   toggleTask: (id: Id, line: number) => void;
@@ -226,6 +236,11 @@ interface CanvasState {
 }
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+/** Aperçu d'un fichier au double-clic (fourni par `media/mediaActions.ts`, qui dépend de ce store) */
+let onActivateFile: (id: Id) => void = () => undefined;
+export const setOnActivateFile = (f: (id: Id) => void) => {
+  onActivateFile = f;
+};
 let textTimer: ReturnType<typeof setTimeout> | undefined;
 /** Dernier texte envoyé à Rust pour la note en cours */
 let sentText = "";
@@ -355,6 +370,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     draft: "",
     menu: null,
     labelEditing: null,
+    viewing: null,
+    renamingFile: null,
   };
 
   return {
@@ -375,6 +392,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     draft: "",
     menu: null,
     labelEditing: null,
+    viewing: null,
+    renamingFile: null,
     showInspector: false,
     selection: NO_SELECTION,
     selectedLink: null,
@@ -571,7 +590,20 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       await textChain;
     },
 
-    addNote: async (at, mode = "card") => {
+    nextCenter: () => {
+      cascade = (cascade + 1) % 8;
+      const { viewport, viewSize } = get();
+      const c = toWorld(viewport, { x: viewSize.width / 2, y: viewSize.height / 2 });
+      return { x: c.x + cascade * 24, y: c.y + cascade * 24 };
+    },
+    receiveEdited: (result) => {
+      const id = get().id;
+      if (id) receive(id, result);
+    },
+    setViewing: (viewing) => set({ viewing }),
+    setRenamingFile: (renamingFile) => set({ renamingFile }),
+
+    addNote: async (at, mode = "card", text = "") => {
       await get().endEditing();
       const { viewport, viewSize, snapToGrid } = get();
       const { width, height } = NEW_NOTE_SIZE;
@@ -588,10 +620,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       groupCounter += 1;
       const group = `new-note-${groupCounter}`;
       try {
-        const result = await ipc.canvasEdit(id, { type: "addNote", frame: [[origin.x, origin.y], [width, height]], text: "" }, group);
+        const result = await ipc.canvasEdit(id, { type: "addNote", frame: [[origin.x, origin.y], [width, height]], text }, group);
         receive(id, result);
         const created = result.outcome.createdItem;
-        if (created) get().beginEditing(created, mode, { isNew: true, group });
+        // Note collée (texte déjà là) : rien à saisir ; sinon, prête à écrire
+        if (created && !text) get().beginEditing(created, mode, { isNew: true, group });
       } catch (e) {
         set({ saveError: String(e) });
       }
@@ -599,8 +632,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
     activate: (id) => {
       const item = get().scene ? indexScene(get().scene!).byId.get(id) : undefined;
-      // Notes et conteneurs ; ouvrir les médias et les liens arrive à l'étape 6
+      // Notes et conteneurs : saisie ; images, vidéos, documents : aperçu (`media/mediaActions.ts`). Les liens
+      // web et les notes vocales arrivent aux étapes 6b et 7.
       if (item?.kind === "note" || item?.kind === "container") get().beginEditing(id);
+      else if (item && ["image", "video", "document"].includes(item.kind)) onActivateFile(id);
     },
 
     toggleTask: (id, line) => {

@@ -48,3 +48,8 @@ pub fn global_prefs(app: &AppHandle) -> Result<PathBuf, String> {
 pub fn home_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().home_dir().map_err(|e| e.to_string())
 }
+
+/// Miniatures des documents (Quick Look), recréées au besoin : `~/Library/Caches/io.github.aervorn.nuvora/thumbnails`
+pub fn thumbnails_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_cache_dir().map_err(|e| e.to_string())?.join("thumbnails"))
+}

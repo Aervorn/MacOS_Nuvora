@@ -12,6 +12,7 @@ use nuvora_core::{
     LibraryIndex, Viewport,
 };
 use nuvora_storage::files::{self, FileViewer};
+use nuvora_storage::media;
 use nuvora_storage::{
     fonts, import_from, CanvasSession, ContainerRef, LoadedSettings, Settings, ImportReport, Language, Library, LoadReport, OpenedSession,
     SavedCanvas, SourceStatus,
@@ -402,6 +403,131 @@ pub fn canvas_import_icon(state: State<LibraryState>, id: Id, path: String) -> C
 pub fn library_icon(state: State<LibraryState>, name: String) -> CommandResult<Response> {
     let path = with_library(&state, |lib| lib.icon_path(&name).ok_or_else(|| format!("icône introuvable : {name}")))?;
     std::fs::read(&path).map(Response::new).map_err(|e| format!("{} : {e}", path.display()))
+}
+
+// ── Fichiers (étape 6a) ──────────────────────────────────────────────────────
+
+/// Résultat d'un import : la nouvelle scène, et les fichiers qui n'ont pas pu être copiés
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Imported {
+    #[serde(flatten)]
+    edited: Edited,
+    failed: Vec<String>,
+}
+
+/// Pose les fichiers copiés dans le canvas ouvert, à partir de ce point (28 points de décalage entre deux), en
+/// une seule entrée d'historique
+fn place_files(session: &mut CanvasSession, files: &[media::ImportedFile], center_x: f64, center_y: f64) -> EditOutcome {
+    let group = format!("import-{}", Id::new());
+    let mut created = Vec::new();
+    let mut outcome = EditOutcome::default();
+    for (file, (x, y)) in files.iter().zip(media::import_positions(center_x, center_y, files.len())) {
+        let result = session.apply(&file.edit(x, y), Some(&group));
+        outcome.changed |= result.changed;
+        created.extend(result.created_item);
+    }
+    session.close_group();
+    // Le dernier importé est sélectionné comme un élément créé ; les autres avec lui
+    outcome.created_item = created.last().copied();
+    outcome.select = (created.len() > 1).then_some(created);
+    outcome
+}
+
+/// Importe des fichiers (dialogue, dépôt depuis le Finder) : copiés dans le canvas, qui reste complet même si
+/// l'original bouge (`importFiles` en Swift)
+#[tauri::command]
+pub fn canvas_import_files(
+    state: State<LibraryState>,
+    id: Id,
+    paths: Vec<String>,
+    center_x: f64,
+    center_y: f64,
+) -> CommandResult<Imported> {
+    with_canvas(&state, id, |lib, session| {
+        let sources: Vec<std::path::PathBuf> = paths.iter().map(std::path::PathBuf::from).collect();
+        let (files, failed) = media::import_files(&lib.assets_dir(id), &sources);
+        let outcome = place_files(session, &files, center_x, center_y);
+        Ok(Imported { edited: Edited { scene: session.scene(), outcome, history: session.history(), undone: None }, failed })
+    })
+}
+
+/// Fichier collé ou déposé depuis une autre app, sans chemin (une image copiée, une capture d'écran) : ses
+/// octets arrivent tels quels ; le canvas, le nom et le point dans les en-têtes `x-canvas`, `x-name` (encodé
+/// comme une adresse), `x-center-x` et `x-center-y`.
+#[tauri::command]
+pub fn canvas_import_data(state: State<LibraryState>, request: tauri::ipc::Request<'_>) -> CommandResult<Edited> {
+    let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
+        return Err("le contenu du fichier doit arriver en octets".into());
+    };
+    let header = |name: &str| request.headers().get(name).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let id: Id = header("x-canvas").parse().map_err(|_| "canvas inconnu")?;
+    let name = media::percent_decode(&header("x-name"));
+    let center_x: f64 = header("x-center-x").parse().map_err(|_| "position manquante")?;
+    let center_y: f64 = header("x-center-y").parse().map_err(|_| "position manquante")?;
+    with_canvas(&state, id, |lib, session| {
+        let file = media::import_data(&lib.assets_dir(id), &name, data)?;
+        let outcome = place_files(session, std::slice::from_ref(&file), center_x, center_y);
+        Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
+    })
+}
+
+/// Ouvre un fichier avec l'app par défaut
+#[tauri::command]
+pub fn open_path(path: String) -> CommandResult<()> {
+    let ok = std::process::Command::new("/usr/bin/open").arg(&path).status().is_ok_and(|s| s.success());
+    ok.then_some(()).ok_or_else(|| format!("impossible d'ouvrir {path}"))
+}
+
+/// Aperçu rapide de macOS (`qlmanage -p`), pour les documents que la page ne sait pas montrer
+#[tauri::command]
+pub fn quick_look(path: String) -> CommandResult<()> {
+    std::process::Command::new("/usr/bin/qlmanage")
+        .args(["-p", &path])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+/// Enregistre une copie d'un fichier ailleurs (`exportFile`) ; le fichier visé est remplacé
+#[tauri::command]
+pub fn export_file(from: String, to: String) -> CommandResult<()> {
+    let target = std::path::Path::new(&to);
+    if target.is_dir() {
+        return Err(format!("{to} est un dossier"));
+    }
+    nuvora_storage::fsutil::copy_atomic(std::path::Path::new(&from), target)
+}
+
+/// Miniature d'un document (première page d'un PDF, d'un fichier Word, Keynote…) par Quick Look, au plus
+/// `size` pixels de côté ; gardée dans le cache tant que le fichier ne change pas. `None` : pas de miniature.
+#[tauri::command]
+pub async fn media_thumbnail(app: AppHandle, path: String, size: u32) -> CommandResult<Option<String>> {
+    let size = size.clamp(64, 2048);
+    let out = paths::thumbnails_dir(&app)?.join(size.to_string());
+    tauri::async_runtime::spawn_blocking(move || -> CommandResult<Option<String>> {
+        let source = std::path::PathBuf::from(&path);
+        let name = source.file_name().and_then(|n| n.to_str()).ok_or("chemin sans nom")?.to_string();
+        let thumbnail = out.join(format!("{name}.png"));
+        let modified = |p: &std::path::Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        if thumbnail.exists() && modified(&thumbnail) >= modified(&source) {
+            return Ok(Some(thumbnail.display().to_string()));
+        }
+        std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+        let made = std::process::Command::new("/usr/bin/qlmanage")
+            .args(["-t", "-s", &size.to_string(), "-o"])
+            .arg(&out)
+            .arg(&source)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        Ok((made && thumbnail.exists()).then(|| thumbnail.display().to_string()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 
 // ── Réglages (étape 5d) ──────────────────────────────────────────────────────

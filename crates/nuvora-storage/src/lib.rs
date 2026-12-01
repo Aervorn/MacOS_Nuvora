@@ -28,6 +28,7 @@ pub mod fonts;
 pub mod fsutil;
 mod import;
 mod library;
+pub mod media;
 mod session;
 pub mod settings;
 pub mod shared;

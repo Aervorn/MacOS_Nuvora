@@ -31,6 +31,21 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
 ///
 /// Sur macOS : `NSFileManager.trashItem`, comme la version Swift (la méthode « Finder » de la crate `trash`
 /// passerait par AppleScript et demanderait l'autorisation d'Automatisation).
+/// Copie un fichier sans jamais laisser de copie à moitié écrite : copie sous un nom temporaire, puis
+/// renommage (comme `write_atomic`, sans lire le fichier en mémoire : une vidéo peut peser plusieurs Go)
+pub fn copy_atomic(from: &Path, to: &Path) -> Result<()> {
+    let dir = to.parent().ok_or_else(|| format!("chemin sans dossier : {}", to.display()))?;
+    fs::create_dir_all(dir).map_err(|e| format!("{} : {e}", dir.display()))?;
+    let name = to.file_name().and_then(|n| n.to_str()).unwrap_or("fichier");
+    let temp = dir.join(format!(".{name}.{}.tmp", uuid::Uuid::new_v4().simple()));
+    let result = fs::copy(from, &temp).and_then(|_| fs::rename(&temp, to));
+    if let Err(e) = result {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("{} : {e}", from.display()));
+    }
+    Ok(())
+}
+
 pub fn move_to_trash(path: &Path) -> Result<()> {
     if !path.exists() {
         return Ok(());

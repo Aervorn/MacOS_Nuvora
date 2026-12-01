@@ -257,5 +257,15 @@
   "Une autre app": "Another app",
   "Uni": "Plain",
   "Version {{version}}": "Version {{version}}",
-  "⌘S enregistre à tout moment. Dans tous les cas, le canvas est enregistré quand tu en changes et quand tu quittes Nuvora.": "⌘S saves at any time. In every case, the canvas is saved when you switch canvases and when you quit Nuvora."
+  "⌘S enregistre à tout moment. Dans tous les cas, le canvas est enregistré quand tu en changes et quand tu quittes Nuvora.": "⌘S saves at any time. In every case, the canvas is saved when you switch canvases and when you quit Nuvora.",
+  "Aperçu rapide": "Quick Look",
+  "Ces fichiers n'ont pas pu être copiés : {{names}}": "These files could not be copied: {{names}}",
+  "Enregistrer une copie": "Save a Copy",
+  "Enregistrer une copie…": "Save a Copy…",
+  "Image illisible": "Unreadable image",
+  "Importer des fichiers": "Import Files",
+  "Importer des fichiers (⌥⌘3, ou glisser depuis le Finder)": "Import files (⌥⌘3, or drag from Finder)",
+  "Lire": "Play",
+  "Nom": "Name",
+  "Ouvrir avec l'app par défaut": "Open with Default App"
 }

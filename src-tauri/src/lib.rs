@@ -12,6 +12,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(commands::LibraryState::default())
         .manage(commands::SettingsState::default())
+        .setup(|app| {
+            // Fichiers des canvas (images, vidéos, documents) et miniatures : lus par la page avec
+            // `convertFileSrc` (protocole `asset:`), seulement dans ces deux dossiers
+            let scope = app.asset_protocol_scope();
+            for dir in [paths::data_dir(app.handle()), paths::thumbnails_dir(app.handle())].into_iter().flatten() {
+                let _ = scope.allow_directory(&dir, true);
+            }
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             commands::library_load,
             commands::library_get,
@@ -51,6 +60,12 @@ pub fn run() {
             commands::font_families,
             commands::file_manager_info,
             commands::reveal_path,
+            commands::canvas_import_files,
+            commands::canvas_import_data,
+            commands::open_path,
+            commands::quick_look,
+            commands::export_file,
+            commands::media_thumbnail,
             commands::swift_import,
             commands::dev_create_stress_canvas,
         ])

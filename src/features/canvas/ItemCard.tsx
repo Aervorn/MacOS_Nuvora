@@ -11,9 +11,12 @@ import { useCanvasStore } from "./canvasStore";
 import { box, type Box } from "./geometry";
 import { MarkdownView, taskProgress } from "./markdown/MarkdownView";
 import { registerTextField } from "./markdown/textField";
+import { formatDuration } from "./labels";
+import { DocumentCard, ImageCard, VideoCard } from "./media/MediaCards";
 
 // Cartes du canvas. Les notes sont complètes (rendu Markdown, cases à cocher, saisie dans la carte,
-// hauteur à la mesure du texte) ; les médias et les liens web restent en version simple jusqu'à l'étape 6.
+// hauteur à la mesure du texte) ; images, vidéos et documents : `media/MediaCards.tsx` (étape 6a). Les liens
+// web et les notes vocales restent en version simple jusqu'aux étapes 6b et 7.
 // Les cartes sont dessinées à leur taille dans le canvas ; c'est le calque entier qui suit le zoom.
 // Ce qui est cliquable dans une carte porte `data-interactive` : un clic dessus ne la déplace pas.
 
@@ -77,7 +80,15 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, b
 
   return (
     <div className={`canvas-item card kind-${item.kind} ${color ? "tinted" : ""}`} style={style} data-item-id={item.id}>
-      <CardContent item={item} />
+      {item.kind === "image" ? (
+        <ImageCard item={item} />
+      ) : item.kind === "video" ? (
+        <VideoCard item={item} />
+      ) : item.kind === "document" ? (
+        <DocumentCard item={item} width={frame.width} />
+      ) : (
+        <CardContent item={item} />
+      )}
     </div>
   );
 });
@@ -260,13 +271,4 @@ function host(url: string | undefined): string {
   } catch {
     return url;
   }
-}
-
-/** « 1:05 », « 1:02:03 » (comme `helpers::format_duration`) */
-export function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-  const total = Math.round(seconds);
-  const [h, m, s] = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
-  const two = (n: number) => String(n).padStart(2, "0");
-  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
 }

@@ -96,3 +96,25 @@ export function autosaveLabel(t: TFunction, minutes: number): string {
   if (minutes === -1) return t("Désactivé");
   return minutes === 1 ? t("Toutes les minutes") : t("Toutes les {{count}} minutes", { count: minutes });
 }
+
+/** « 1:05 », « 1:02:03 » (comme `helpers::format_duration`) */
+export function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+  const total = Math.round(seconds);
+  const [h, m, s] = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60];
+  const two = (n: number) => String(n).padStart(2, "0");
+  return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${m}:${two(s)}`;
+}
+
+/** Taille d'un fichier, comme le Finder (unités de 1 000) */
+export function fileSize(t: TFunction, bytes: number): string {
+  const units = [t("octets"), t("Ko"), t("Mo"), t("Go")];
+  let value = bytes;
+  let unit = 0;
+  while (value >= 1000 && unit < units.length - 1) {
+    value /= 1000;
+    unit += 1;
+  }
+  const digits = unit === 0 || value >= 100 ? 0 : 1;
+  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value)} ${units[unit]}`;
+}

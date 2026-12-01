@@ -136,3 +136,16 @@ pub fn format_duration(seconds: f64) -> String {
         format!("{m}:{s:02}")
     }
 }
+
+/// Taille d'affichage d'un média sur le canvas (`MediaProbe.displaySize`) : le côté le plus long ramené à
+/// `longest` (jamais agrandi), au moins 80 × 60 ; sans taille connue, 16/9 sur `longest`.
+pub fn media_display_size(pixels: Option<crate::geometry::Size>, longest: f64) -> crate::geometry::Size {
+    use crate::geometry::Size;
+    match pixels {
+        Some(p) if p.width > 0.0 && p.height > 0.0 => {
+            let scale = (longest / p.width.max(p.height)).min(1.0);
+            Size { width: (p.width * scale).max(80.0).round(), height: (p.height * scale).max(60.0).round() }
+        }
+        _ => Size { width: longest, height: longest * 0.5625 },
+    }
+}

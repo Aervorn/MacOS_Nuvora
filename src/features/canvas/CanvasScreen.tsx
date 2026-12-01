@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Hand, MousePointer2, PanelRight, Plus, Scan, SquareDashed, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
+import { Hand, MousePointer2, PanelRight, Paperclip, Plus, Scan, SquareDashed, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { AUTOSAVE_CHOICES, useCanvasStore, zoomLabel } from "./canvasStore";
@@ -16,6 +16,9 @@ import { Inspector } from "./Inspector";
 import { MarkdownToolbar } from "./markdown/MarkdownToolbar";
 import { box, toScreen } from "./geometry";
 import { indexScene } from "./sceneIndex";
+import { chooseFiles } from "./media/mediaActions";
+import { MediaViewer, RenameFileDialog } from "./media/MediaViewer";
+import { allowTextDrop, dropText, useFileDrop } from "./media/useFileDrop";
 
 // Un canvas ouvert (`CanvasScreen.swift`) : en-tête, surface, miniature et barre flottante.
 // L'en-tête porte aussi « Nouvelle note » et le bouton du panneau de détails (inspecteur, à droite).
@@ -28,6 +31,8 @@ export function CanvasScreen() {
   const showInspector = useCanvasStore((s) => s.showInspector);
   const showMinimap = useSettings((s) => s.showMinimap);
   const name = useAppStore((s) => s.index?.canvases.find((c) => c.id === id)?.name ?? "");
+  // Fichiers glissés depuis le Finder au-dessus du canvas
+  const dropping = useFileDrop();
 
   // Fermeture de la fenêtre : enregistré tout de suite ; passage en arrière-plan : seulement si
   // l'enregistrement automatique est activé (`saveIfAutosaving`)
@@ -83,7 +88,7 @@ export function CanvasScreen() {
         </button>
       </header>
       <div className="canvas-body">
-        <div className="canvas-area">
+        <div className={`canvas-area ${dropping ? "dropping" : ""}`} onDragOver={allowTextDrop} onDrop={dropText}>
           <CanvasSurface />
           {/* Dans le coin, au niveau de la barre flottante ; remontée quand la place manque */}
           <NoteToolbar />
@@ -91,6 +96,8 @@ export function CanvasScreen() {
           {showMinimap && <Minimap raised={viewWidth <= 1180} />}
           <FloatingToolbar />
           <CanvasMenus />
+          <RenameFileDialog />
+          <MediaViewer />
         </div>
         {showInspector && <Inspector />}
       </div>
@@ -178,9 +185,12 @@ function FloatingToolbar() {
         <Hand size={16} />
       </ToolButton>
       <span className="toolbar-divider" />
-      {/* Notes vocales (étape 7), fichiers et liens web (étape 6) viendront ici */}
+      {/* Notes vocales (étape 7) et liens web (étape 6b) viendront ici */}
       <ToolButton title={t("Nouvelle note (⌥⌘1, ou double-clic sur le fond)")} onClick={() => void s().addNote()}>
         <StickyNote size={16} />
+      </ToolButton>
+      <ToolButton title={t("Importer des fichiers (⌥⌘3, ou glisser depuis le Finder)")} onClick={() => void chooseFiles()}>
+        <Paperclip size={16} />
       </ToolButton>
       <ToolButton title={t("Nouveau conteneur, ou grouper la sélection (⌥⌘5)")} onClick={() => void s().addContainer()}>
         <SquareDashed size={16} />

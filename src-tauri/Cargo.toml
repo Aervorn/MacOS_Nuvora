@@ -18,7 +18,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 nuvora-core = { path = "../crates/nuvora-core" }
 nuvora-storage = { path = "../crates/nuvora-storage" }
-tauri = { version = "2", features = [] }
+# `protocol-asset` : la page lit les fichiers des canvas (`convertFileSrc`), dans les dossiers permis au démarrage
+tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }

@@ -6,6 +6,7 @@ import { useCanvasStore } from "./canvasStore";
 import { tint } from "./ItemCard";
 import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, displayTitle, styleLabel } from "./labels";
 import { indexScene } from "./sceneIndex";
+import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
 import type { ItemColor } from "../../bindings/ItemColor";
 
 // Menus contextuels du canvas (`ItemMenu` et `ConnectionMenu` en Swift) et fenêtre « Libellé du lien ».
@@ -51,6 +52,18 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
       { label: t("Modifier dans la carte"), action: () => s.beginEditing(id, "card") },
       { label: t("Ouvrir l'éditeur complet"), action: () => s.beginEditing(id, "full") },
       { label: t("Copier le Markdown"), action: () => void navigator.clipboard.writeText(item.text) },
+    );
+  if (item.kind === "image" || item.kind === "video" || item.kind === "document")
+    specific.push(
+      { label: t("Aperçu rapide"), action: () => preview(id) },
+      { label: t("Ouvrir avec l'app par défaut"), action: () => openWithDefaultApp(id) },
+    );
+  // Actions sur le fichier (`fileActions` en Swift) ; une note vocale les a aussi
+  if (item.asset && item.kind !== "link")
+    specific.push(
+      { label: t("Renommer…"), action: () => s.setRenamingFile(id) },
+      { label: revealLabel(t), action: () => revealFile(id) },
+      { label: t("Enregistrer une copie…"), action: () => void exportFile(id) },
     );
   if (isContainer) {
     specific.push(

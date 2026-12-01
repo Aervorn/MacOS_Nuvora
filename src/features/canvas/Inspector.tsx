@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Check, Copy, CopyPlus, Crosshair, ExternalLink, Globe, Pencil, SquareDashed, Trash2 } from "lucide-react";
+import { Check, Copy, CopyPlus, Crosshair, Download, ExternalLink, Eye, FolderOpen, Globe, Pencil, SquareDashed, Trash2 } from "lucide-react";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { Inspection } from "../../bindings/Inspection";
 import type { ItemInspection } from "../../bindings/ItemInspection";
@@ -13,10 +13,11 @@ import { ipc } from "../../lib/ipc";
 import { useAppStore } from "../../app/store";
 import { useCanvasStore } from "./canvasStore";
 import { box } from "./geometry";
-import { formatDuration, tint } from "./ItemCard";
+import { tint } from "./ItemCard";
 import { LinkSample } from "./LinkOptions";
-import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, kindLabel, styleLabel } from "./labels";
+import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, fileSize, formatDuration, kindLabel, styleLabel } from "./labels";
 import { parseInline, plainText } from "./markdown/inline";
+import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
 
 // Panneau de détails, à droite du canvas (`InspectorView.swift`) : l'élément ou le lien sélectionné, ses
 // actions, ses tâches, les canvas où il apparaît, ses fils, parents et frères, et la zone de danger.
@@ -137,9 +138,12 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
   });
   const done = details.tasks.filter((task) => task.done).length;
 
-  // Action principale : modifier une note, renommer un conteneur, ouvrir un lien (lire et aperçu : étapes 6 et 7)
+  // Action principale : modifier une note, renommer un conteneur, aperçu d'un fichier, ouvrir un lien
+  // (lire une note vocale : étape 7)
   const primary =
-    item.kind === "note"
+    item.kind === "image" || item.kind === "video" || item.kind === "document"
+      ? { label: t("Aperçu rapide"), icon: <Eye size={13} />, run: () => preview(item.id) }
+      : item.kind === "note"
       ? {
           label: t("Modifier"),
           icon: <Pencil size={13} />,
@@ -226,9 +230,25 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
         </Section>
       )}
 
-      {["image", "video", "document", "voice"].includes(item.kind) && fileFacts(t, item) && (
+      {["image", "video", "document", "voice"].includes(item.kind) && item.asset && (
         <Section title={t("Fichier")}>
-          <p className="muted inspector-text">{fileFacts(t, item)}</p>
+          {fileFacts(t, item) && <p className="muted inspector-text">{fileFacts(t, item)}</p>}
+          <div className="inspector-buttons">
+            <button className="quiet" onClick={() => revealFile(item.id)}>
+              <FolderOpen size={13} /> {revealLabel(t)}
+            </button>
+            {item.kind !== "voice" && (
+              <button className="quiet" onClick={() => openWithDefaultApp(item.id)}>
+                <ExternalLink size={13} /> {t("Ouvrir")}
+              </button>
+            )}
+            <button className="quiet" onClick={() => s().setRenamingFile(item.id)}>
+              <Pencil size={13} /> {t("Renommer")}
+            </button>
+            <button className="quiet" onClick={() => void exportFile(item.id)}>
+              <Download size={13} /> {t("Enregistrer une copie…")}
+            </button>
+          </div>
         </Section>
       )}
 
@@ -368,17 +388,4 @@ function fileFacts(t: TFunction, item: CanvasItem): string {
   if (m?.pageCount) parts.push(m.pageCount === 1 ? t("1 page") : t("{{count}} pages", { count: m.pageCount }));
   if (m?.fileSize != null) parts.push(fileSize(t, m.fileSize));
   return parts.join(" · ");
-}
-
-/** Taille d'un fichier, comme le Finder (unités de 1 000) */
-export function fileSize(t: TFunction, bytes: number): string {
-  const units = [t("octets"), t("Ko"), t("Mo"), t("Go")];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1000 && unit < units.length - 1) {
-    value /= 1000;
-    unit += 1;
-  }
-  const digits = unit === 0 || value >= 100 ? 0 : 1;
-  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value)} ${units[unit]}`;
 }

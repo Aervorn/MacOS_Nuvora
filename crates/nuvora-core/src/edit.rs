@@ -10,7 +10,9 @@ use crate::geometry::Rect;
 use crate::ids::Id;
 use crate::markdown::NoteMarkdown;
 use crate::geometry::Size;
-use crate::model::{CanvasDocument, CanvasItem, ItemColor, ItemKind, LinkDirection, LinkSide, LinkStyle, CONTAINER_HEADER_HEIGHT};
+use crate::model::{
+    CanvasDocument, CanvasItem, ItemColor, ItemKind, LinkDirection, LinkSide, LinkStyle, MediaInfo, CONTAINER_HEADER_HEIGHT,
+};
 use crate::shared::SharedContent;
 
 /// Marge laissée autour d'un élément quand un conteneur s'agrandit pour l'accueillir (Swift : 16)
@@ -104,6 +106,31 @@ pub enum CanvasEdit {
     ReverseConnection { id: Id },
     /// Ce conteneur ne suit plus les autres canvas (son contenu reste)
     DetachShared { id: Id },
+    /// Fichier importé (image, vidéo, son, document), déjà copié dans `assets/` (`addFileItem` en Swift) : rangé
+    /// dans le conteneur où il tombe, tout en haut de la pile. Préparé par Rust (`Library::import_files`).
+    AddFile {
+        frame: Rect,
+        kind: ItemKind,
+        asset: String,
+        #[serde(default)]
+        original_name: Option<String>,
+        #[serde(default)]
+        media: Option<MediaInfo>,
+    },
+    /// Informations lues après coup sur un média (durée, taille d'une vidéo, lues par la page). Hors historique,
+    /// comme `updateSilently` en Swift. Une vidéo prend les proportions de son image, à largeur égale.
+    SetMedia {
+        id: Id,
+        #[serde(default)]
+        duration: Option<f64>,
+        #[serde(default)]
+        pixel_width: Option<f64>,
+        #[serde(default)]
+        pixel_height: Option<f64>,
+    },
+    /// Renomme un élément (`renameContainer` en Swift) : le texte d'un conteneur, d'une note ou d'un lien, le nom
+    /// d'origine d'un fichier
+    Rename { id: Id, name: String },
     /// Conteneur venu d'un autre canvas (`insertContainer` en Swift), centré sur (`center_x`, `center_y`),
     /// au premier plan. Le contenu est préparé par `Library::prepare_container_insert` (la page ne l'envoie
     /// pas : voir la commande `container_insert`). Conteneur synchronisé déjà présent dans ce canvas : rien
@@ -161,12 +188,20 @@ impl CanvasEdit {
             CanvasEdit::ReverseConnection { .. } => "reverseConnection",
             CanvasEdit::DetachShared { .. } => "detachShared",
             CanvasEdit::InsertContainer { .. } => "insertContainer",
+            CanvasEdit::AddFile { kind, .. } => match kind {
+                ItemKind::Image => "addImage",
+                ItemKind::Video => "addVideo",
+                ItemKind::Voice => "addVoice",
+                _ => "addDocument",
+            },
+            CanvasEdit::SetMedia { .. } => "setMedia",
+            CanvasEdit::Rename { .. } => "rename",
         }
     }
 
     /// Modification qui ne passe pas par l'historique (`updateSilently` en Swift)
     pub fn is_silent(&self) -> bool {
-        matches!(self, CanvasEdit::FitNotes { .. })
+        matches!(self, CanvasEdit::FitNotes { .. } | CanvasEdit::SetMedia { .. })
     }
 }
 
@@ -271,6 +306,20 @@ impl CanvasDocument {
                     std::mem::swap(&mut link.from_side, &mut link.to_side);
                 }
             }
+            CanvasEdit::AddFile { frame, kind, asset, original_name, media } => {
+                outcome.created_item = self.add_file(*frame, *kind, asset, original_name.clone(), media.clone())
+            }
+            CanvasEdit::SetMedia { id, duration, pixel_width, pixel_height } => {
+                self.set_media(*id, *duration, *pixel_width, *pixel_height)
+            }
+            CanvasEdit::Rename { id, name } => {
+                if let Some(item) = self.item_mut(*id) {
+                    match item.kind {
+                        ItemKind::Container | ItemKind::Note | ItemKind::Link => item.text = name.clone(),
+                        _ => item.original_name = (!name.is_empty()).then(|| name.clone()),
+                    }
+                }
+            }
             CanvasEdit::DetachShared { id } => {
                 if let Some(item) = self.item_mut(*id) {
                     item.shared_id = None;
@@ -345,6 +394,45 @@ impl CanvasDocument {
         self.recompute_parents(&HashSet::from([id]));
         self.grow_containers(id, GROW_PADDING);
         Some(id)
+    }
+
+    /// Fichier importé, rangé dans le conteneur où il tombe (`insert` en Swift)
+    fn add_file(&mut self, frame: Rect, kind: ItemKind, asset: &str, original_name: Option<String>, media: Option<MediaInfo>) -> Option<Id> {
+        if ![frame.x, frame.y, frame.width, frame.height].iter().all(|v| v.is_finite()) || asset.is_empty() {
+            return None;
+        }
+        let mut item = CanvasItem::new(kind, frame);
+        let minimum = item.minimum_size();
+        item.frame.width = item.frame.width.max(minimum.width);
+        item.frame.height = item.frame.height.max(minimum.height);
+        item.z_index = self.max_z() + 1.0;
+        item.asset = Some(asset.to_string());
+        item.original_name = original_name.filter(|n| !n.is_empty());
+        item.media = media;
+        let id = item.id;
+        self.items.push(item);
+        self.recompute_parents(&HashSet::from([id]));
+        self.grow_containers(id, GROW_PADDING);
+        Some(id)
+    }
+
+    /// Durée et taille lues après coup (`enrich` en Swift)
+    fn set_media(&mut self, id: Id, duration: Option<f64>, pixel_width: Option<f64>, pixel_height: Option<f64>) {
+        let Some(item) = self.item_mut(id) else { return };
+        let media = item.media.get_or_insert_with(MediaInfo::default);
+        if let Some(d) = duration.filter(|d| d.is_finite() && *d >= 0.0) {
+            media.duration = Some(d);
+        }
+        if let (Some(w), Some(h)) = (pixel_width, pixel_height) {
+            if w > 0.0 && h > 0.0 && w.is_finite() && h.is_finite() {
+                media.pixel_width = Some(w);
+                media.pixel_height = Some(h);
+                if item.kind == ItemKind::Video {
+                    let display = crate::helpers::media_display_size(Some(Size { width: w, height: h }), 360.0);
+                    item.frame.height = (item.frame.width * display.height / display.width).round();
+                }
+            }
+        }
     }
 
     /// Conteneur venu d'un autre canvas (`insertContainer` en Swift : posé tel quel, pas rangé dans un autre)

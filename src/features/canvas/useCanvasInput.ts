@@ -1,9 +1,24 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { useCanvasStore } from "./canvasStore";
+import { chooseFiles, paste } from "./media/mediaActions";
+
+/** Champ invisible qui reçoit ⌘V quand le canvas a le clavier : WebKit n'envoie l'événement `paste` (avec les
+ *  fichiers copiés dans le Finder) qu'à un élément modifiable */
+let pasteCatcher: HTMLTextAreaElement | null = null;
+function catcher(): HTMLTextAreaElement {
+  if (!pasteCatcher) {
+    pasteCatcher = document.createElement("textarea");
+    pasteCatcher.className = "paste-catcher";
+    pasteCatcher.setAttribute("aria-hidden", "true");
+    pasteCatcher.tabIndex = -1;
+    document.body.appendChild(pasteCatcher);
+  }
+  return pasteCatcher;
+}
 
 // Gestes et raccourcis du canvas (`CanvasInputCatcher.swift`) : défilement à deux doigts ou à la molette,
 // ⌘ + molette et pincement pour zoomer, Espace + glisser et mode main (H) pour faire défiler,
-// ⌘0 / ⌘1 / ⌘+ / ⌘−, ⌘A, ⌘Z / ⇧⌘Z, ⌘S, ⌘D, ⌘G / ⇧⌘G, ⌘L, ⇧⌘] / ⇧⌘[, ⌥⌘1 / ⌥⌘5, Suppr, Échap et
+// ⌘0 / ⌘1 / ⌘+ / ⌘−, ⌘A, ⌘Z / ⇧⌘Z, ⌘S, ⌘V, ⌘D, ⌘G / ⇧⌘G, ⌘L, ⇧⌘] / ⇧⌘[, ⌥⌘1 / ⌥⌘3 / ⌥⌘5, Suppr, Échap et
 // flèches (1 point, 10 avec Maj). Les clics et glisser sur les
 // éléments sont dans `useCanvasPointer`.
 //
@@ -119,9 +134,17 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
         return;
       }
       if (isTyping(e.target)) return;
-      // Menu « Insertion » : ⌥⌘1 note, ⌥⌘5 conteneur (⌥ change les caractères : `e.code`)
+      // ⌘V : le champ invisible prend le clavier juste avant que macOS colle (`onPaste` ci-dessous)
+      if (e.metaKey && !e.ctrlKey && !e.altKey && letter === "v" && hasFocus.current) {
+        catcher().focus({ preventScroll: true });
+        // Rien à coller (presse-papiers vide) : le canvas reprend le clavier
+        setTimeout(() => pasteCatcher?.blur(), 300);
+        return;
+      }
+      // Menu « Insertion » : ⌥⌘1 note, ⌥⌘3 fichier, ⌥⌘5 conteneur (⌥ change les caractères : `e.code`)
       if (e.metaKey && e.altKey && !e.ctrlKey) {
         if (e.code === "Digit1" || e.code === "Numpad1") void s.addNote();
+        else if (e.code === "Digit3" || e.code === "Numpad3") void chooseFiles();
         else if (e.code === "Digit5" || e.code === "Numpad5") void s.addContainer();
         else return;
         e.preventDefault();
@@ -201,7 +224,17 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
     el.addEventListener("pointerup", onPointerUp);
     el.addEventListener("pointercancel", onPointerUp);
     window.addEventListener("pointerdown", onAnyPointerDown, true);
+    // ⌘V sur le canvas : fichiers, image, sinon texte (`paste` en Swift)
+    const onPaste = (e: ClipboardEvent) => {
+      const fromCatcher = e.target === pasteCatcher;
+      if (!e.clipboardData || (!fromCatcher && (!hasFocus.current || isTyping(e.target)))) return;
+      e.preventDefault();
+      pasteCatcher?.blur();
+      void paste(e.clipboardData);
+    };
+
     window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("paste", onPaste);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
     return () => {
@@ -215,6 +248,7 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
       el.removeEventListener("pointercancel", onPointerUp);
       window.removeEventListener("pointerdown", onAnyPointerDown, true);
       window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("paste", onPaste);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onBlur);
     };
