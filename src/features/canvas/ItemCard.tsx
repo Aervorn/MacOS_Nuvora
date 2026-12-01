@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, File, Film, Globe, Image, Link, ListChecks, Maximize2, Mic, Pencil, Play, RefreshCw, SquareDashed, StickyNote } from "lucide-react";
+import { ChevronRight, File, Film, Image, Link, ListChecks, Maximize2, Mic, Pencil, Play, RefreshCw, SquareDashed, StickyNote } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { CollapsedSummary } from "../../bindings/CollapsedSummary";
@@ -13,10 +13,11 @@ import { MarkdownView, taskProgress } from "./markdown/MarkdownView";
 import { registerTextField } from "./markdown/textField";
 import { formatDuration } from "./labels";
 import { DocumentCard, ImageCard, VideoCard } from "./media/MediaCards";
+import { LinkCard } from "./links/LinkCard";
 
 // Cartes du canvas. Les notes sont complètes (rendu Markdown, cases à cocher, saisie dans la carte,
-// hauteur à la mesure du texte) ; images, vidéos et documents : `media/MediaCards.tsx` (étape 6a). Les liens
-// web et les notes vocales restent en version simple jusqu'aux étapes 6b et 7.
+// hauteur à la mesure du texte) ; images, vidéos et documents : `media/MediaCards.tsx` (étape 6a) ; liens web :
+// `links/LinkCard.tsx` (étape 6b). Les notes vocales restent en version simple jusqu'à l'étape 7.
 // Les cartes sont dessinées à leur taille dans le canvas ; c'est le calque entier qui suit le zoom.
 // Ce qui est cliquable dans une carte porte `data-interactive` : un clic dessus ne la déplace pas.
 
@@ -86,6 +87,8 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, b
         <VideoCard item={item} />
       ) : item.kind === "document" ? (
         <DocumentCard item={item} width={frame.width} />
+      ) : item.kind === "link" ? (
+        <LinkCard item={item} height={frame.height} />
       ) : (
         <CardContent item={item} />
       )}
@@ -241,17 +244,6 @@ function CardContent({ item }: { item: CanvasItem }) {
           </div>
         </div>
       );
-    case "link": {
-      const title = item.text || item.preview?.title || host(item.url) || t("Lien web");
-      return (
-        <div className="card-lines">
-          <strong className="clamp-2">{title}</strong>
-          <span className="muted card-host">
-            <Globe size={11} /> {host(item.url)}
-          </span>
-        </div>
-      );
-    }
     default: {
       const Icon = KIND_ICONS[item.kind];
       return (
@@ -261,14 +253,5 @@ function CardContent({ item }: { item: CanvasItem }) {
         </div>
       );
     }
-  }
-}
-
-function host(url: string | undefined): string {
-  if (!url) return "";
-  try {
-    return new URL(url).host.replace(/^www\./, "");
-  } catch {
-    return url;
   }
 }

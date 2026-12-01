@@ -10,6 +10,7 @@ import type { Id } from "../../../bindings/Id";
 import { setOnActivateFile, useCanvasStore } from "../canvasStore";
 import type { Point } from "../geometry";
 import { indexScene } from "../sceneIndex";
+import { addLinkFromText } from "../links/linkActions";
 
 // Fichiers du canvas (étape 6a, partie « Fichiers » de `CanvasStore.swift`) : import par le dialogue, le
 // dépôt et le collage, aperçu, ouverture, affichage dans le Finder, copie. Les fichiers sont copiés dans le
@@ -99,12 +100,12 @@ export async function chooseFiles() {
   await importPaths(paths);
 }
 
-/** ⌘V sur le canvas : fichiers, image, sinon texte (une note) */
+/** ⌘V sur le canvas : fichiers, image, adresse web (un lien), sinon texte (une note) */
 export async function paste(data: DataTransfer) {
   const files = [...data.files];
   if (files.length) return importBlobs(files);
   const text = data.getData("text/plain");
-  // Les liens web (une adresse seule) arrivent à l'étape 6b ; d'ici là, une note
+  if (addLinkFromText(text)) return;
   if (text.trim()) await useCanvasStore.getState().addNote(undefined, "card", text);
 }
 

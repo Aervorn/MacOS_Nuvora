@@ -73,13 +73,14 @@ function Viewer({ item, close, t }: { item: CanvasItem; close: () => void; t: TF
   );
 }
 
-/** Fenêtre « Renommer » d'un fichier (image, vidéo, document, note vocale) : le nom affiché sur la carte */
+/** Fenêtre « Renommer » d'un fichier (image, vidéo, document, note vocale) ou d'un lien web : le nom affiché sur la
+ *  carte. Un lien sans nom reprend le titre de la page. */
 export function RenameFileDialog() {
   const { t } = useTranslation();
   const id = useCanvasStore((s) => s.renamingFile);
-  const current = useCanvasStore((s) =>
-    s.renamingFile && s.scene ? (indexScene(s.scene).byId.get(s.renamingFile)?.originalName ?? "") : "",
-  );
+  const target = useCanvasStore((s) => (s.renamingFile && s.scene ? indexScene(s.scene).byId.get(s.renamingFile) : undefined));
+  const isLink = target?.kind === "link";
+  const current = (isLink ? target?.text : target?.originalName) ?? "";
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -88,8 +89,8 @@ export function RenameFileDialog() {
     setText(current);
     const timer = setTimeout(() => {
       input.current?.focus();
-      // Le nom sans l'extension est sélectionné, comme dans le Finder
-      const dot = current.lastIndexOf(".");
+      // Le nom sans l'extension est sélectionné, comme dans le Finder (un lien : tout)
+      const dot = isLink ? -1 : current.lastIndexOf(".");
       input.current?.setSelectionRange(0, dot > 0 ? dot : current.length);
     }, 60);
     return () => clearTimeout(timer);
@@ -122,7 +123,12 @@ export function RenameFileDialog() {
         }}
       >
         <h3>{t("Renommer")}</h3>
-        <input ref={input} value={text} placeholder={t("Nom")} onChange={(e) => setText(e.target.value)} />
+        <input
+          ref={input}
+          value={text}
+          placeholder={isLink ? (target?.preview?.title ?? t("Titre de la page")) : t("Nom")}
+          onChange={(e) => setText(e.target.value)}
+        />
         <div className="dialog-buttons">
           <button type="button" onClick={close}>
             {t("Annuler")}

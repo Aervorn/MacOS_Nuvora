@@ -420,3 +420,62 @@ fn an_independent_copy_can_be_inserted_twice() {
     assert_eq!(doc.items.iter().filter(|i| i.is_container()).count(), 2);
     assert!(doc.items.iter().all(|i| i.shared_id.is_none()));
 }
+
+// ── Liens web (étape 6b) ─────────────────────────────────────────────────────
+
+fn add_link(doc: &mut CanvasDocument, url: &str, height: f64) -> Option<Id> {
+    doc.apply(&CanvasEdit::AddLink { frame: Rect::new(700.0, 400.0, 300.0, height), url: url.into() }).created_item
+}
+
+#[test]
+fn a_web_link_is_added_only_for_a_web_address() {
+    let (mut doc, bx, ..) = sample();
+    assert_eq!(add_link(&mut doc, "pas une adresse", 250.0), None);
+    assert_eq!(add_link(&mut doc, "ftp://exemple.fr", 250.0), None);
+    let id = add_link(&mut doc, "exemple.fr/page", 250.0).unwrap();
+    let item = doc.item(id).unwrap();
+    assert_eq!(item.kind, ItemKind::Link);
+    assert_eq!(item.url.as_deref(), Some("https://exemple.fr/page"));
+    // Au-dessus des autres, et rangé dans le conteneur où il tombe
+    assert!(item.z_index > doc.item(bx).unwrap().z_index);
+    let inside = doc.apply(&CanvasEdit::AddLink { frame: Rect::new(10.0, 50.0, 300.0, 96.0), url: "https://a.fr".into() });
+    assert_eq!(doc.item(inside.created_item.unwrap()).unwrap().parent_id, Some(bx));
+}
+
+#[test]
+fn a_new_address_drops_the_preview_and_a_late_preview_is_ignored() {
+    let mut doc = CanvasDocument::default();
+    let id = add_link(&mut doc, "https://un.fr", 250.0).unwrap();
+    let preview = LinkPreview { title: Some("Un".into()), ..LinkPreview::default() };
+
+    // Aperçu sans image : la carte s'abaisse (300 × 250 → 300 × 96)
+    let outcome = doc.apply(&CanvasEdit::SetLinkPreview { id, url: "https://un.fr".into(), preview: preview.clone() });
+    assert!(outcome.changed);
+    assert!(CanvasEdit::SetLinkPreview { id, url: String::new(), preview: preview.clone() }.is_silent());
+    assert_eq!(doc.item(id).unwrap().frame.height, 96.0);
+    assert_eq!(doc.item(id).unwrap().preview.as_ref().unwrap().title.as_deref(), Some("Un"));
+
+    // Avec une image : elle remonte à 250
+    let with_image = LinkPreview { image_asset: Some("A.png".into()), ..preview.clone() };
+    doc.apply(&CanvasEdit::SetLinkPreview { id, url: "https://un.fr".into(), preview: with_image });
+    assert_eq!(doc.item(id).unwrap().frame.height, 250.0);
+
+    // Nouvelle adresse : plus d'aperçu ; celui de l'ancienne adresse, arrivé trop tard, est ignoré
+    doc.apply(&CanvasEdit::SetAddress { id, url: "deux.fr".into() });
+    assert_eq!(doc.item(id).unwrap().url.as_deref(), Some("https://deux.fr"));
+    assert_eq!(doc.item(id).unwrap().preview, None);
+    let late = doc.apply(&CanvasEdit::SetLinkPreview { id, url: "https://un.fr".into(), preview });
+    assert!(!late.changed);
+
+    // Adresse invalide : rien ne change
+    assert!(!doc.apply(&CanvasEdit::SetAddress { id, url: "pas une adresse".into() }).changed);
+}
+
+#[test]
+fn a_resized_link_card_keeps_its_size_when_the_preview_arrives() {
+    let mut doc = CanvasDocument::default();
+    let id = add_link(&mut doc, "https://un.fr", 250.0).unwrap();
+    doc.apply(&CanvasEdit::Resize { id, frame: Rect::new(700.0, 400.0, 320.0, 250.0) });
+    doc.apply(&CanvasEdit::SetLinkPreview { id, url: "https://un.fr".into(), preview: LinkPreview::default() });
+    assert_eq!(doc.item(id).unwrap().frame.height, 250.0);
+}

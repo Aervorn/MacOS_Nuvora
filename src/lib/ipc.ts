@@ -122,6 +122,10 @@ export const ipc = {
   canvasImportFiles: (id: Id, paths: string[], center: { x: number; y: number }) =>
     invoke<Imported>("canvas_import_files", { id, paths, centerX: center.x, centerY: center.y }),
   // (`canvas_import_data` reçoit des octets bruts : voir `importBlobs` dans `media/mediaActions.ts`)
+  /** Aperçu d'un lien web lu par Rust ; `null` si le canvas a été fermé entre-temps */
+  canvasLinkPreview: (id: Id, item: Id, url: string) => invoke<Edited | null>("canvas_link_preview", { id, item, url }),
+  /** Texte du presse-papiers, lu par Rust (sans la bulle « Coller » de WebKit) */
+  clipboardText: () => invoke<string>("clipboard_text"),
   openPath: (path: string) => invoke<void>("open_path", { path }),
   /** Aperçu rapide de macOS, pour les documents que la page ne sait pas montrer */
   quickLook: (path: string) => invoke<void>("quick_look", { path }),

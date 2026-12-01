@@ -62,6 +62,8 @@ pub fn run() {
             commands::reveal_path,
             commands::canvas_import_files,
             commands::canvas_import_data,
+            commands::canvas_link_preview,
+            commands::clipboard_text,
             commands::open_path,
             commands::quick_look,
             commands::export_file,

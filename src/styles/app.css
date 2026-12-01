@@ -580,6 +580,16 @@ body.library-dragging * {
   border-color: var(--accent);
 }
 
+.dialog.link-dialog {
+  width: 420px;
+}
+
+.dialog-error {
+  margin: 6px 0 0;
+  color: var(--danger);
+  font-size: 11px;
+}
+
 .dialog-buttons {
   display: flex;
   justify-content: flex-end;
@@ -600,6 +610,10 @@ body.library-dragging * {
   border-color: var(--accent);
   background: var(--accent);
   color: white;
+}
+
+.dialog-buttons button:disabled {
+  opacity: 0.45;
 }
 
 /* ── Choix de l'icône d'un canvas ────────────────────────────────────────── */

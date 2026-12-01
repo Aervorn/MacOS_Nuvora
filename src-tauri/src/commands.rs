@@ -13,6 +13,7 @@ use nuvora_core::{
 };
 use nuvora_storage::files::{self, FileViewer};
 use nuvora_storage::media;
+use nuvora_storage::web;
 use nuvora_storage::{
     fonts, import_from, CanvasSession, ContainerRef, LoadedSettings, Settings, ImportReport, Language, Library, LoadReport, OpenedSession,
     SavedCanvas, SourceStatus,
@@ -376,7 +377,7 @@ pub fn container_insert(
     center_y: f64,
 ) -> CommandResult<Edited> {
     let mut guard = lock(&state)?;
-    flush_if_open(&mut *guard, &[source_canvas, target])?;
+    flush_if_open(&mut guard, &[source_canvas, target])?;
     let Workspace { library, canvas } = &mut *guard;
     let library = library.as_mut().ok_or("bibliothèque pas encore chargée")?;
     let session = canvas.as_mut().filter(|s| s.id() == target).ok_or("ce canvas n'est plus ouvert")?;
@@ -470,6 +471,32 @@ pub fn canvas_import_data(state: State<LibraryState>, request: tauri::ipc::Reque
         let outcome = place_files(session, std::slice::from_ref(&file), center_x, center_y);
         Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
     })
+}
+
+/// Aperçu d'un lien web (`refreshPreview` en Swift) : la page est lue par `curl` sans bloquer le canvas, puis
+/// l'aperçu est posé sur le lien s'il a encore cette adresse (hors historique). `None` : le canvas a été fermé
+/// entre-temps ; ses images d'aperçu seront supprimées à sa prochaine ouverture, comme les autres fichiers
+/// inutilisés.
+#[tauri::command]
+pub async fn canvas_link_preview(state: State<'_, LibraryState>, id: Id, item: Id, url: String) -> CommandResult<Option<Edited>> {
+    let assets = with_canvas(&state, id, |lib, _| Ok(lib.assets_dir(id)))?;
+    let address = url.clone();
+    let preview = tauri::async_runtime::spawn_blocking(move || web::fetch_preview(&address, &assets))
+        .await
+        .map_err(|e| e.to_string())?;
+    let applied = with_canvas(&state, id, |_, session| {
+        let outcome = session.apply(&CanvasEdit::SetLinkPreview { id: item, url, preview }, None);
+        Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
+    });
+    Ok(applied.ok())
+}
+
+/// Texte du presse-papiers (fenêtre « Ajouter un lien » : proposé s'il contient une adresse). Lu par `pbpaste`
+/// pour éviter la bulle « Coller » que WebKit montre quand la page lit le presse-papiers elle-même.
+#[tauri::command]
+pub fn clipboard_text() -> CommandResult<String> {
+    let output = std::process::Command::new("/usr/bin/pbpaste").output().map_err(|e| e.to_string())?;
+    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 /// Ouvre un fichier avec l'app par défaut

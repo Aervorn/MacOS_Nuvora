@@ -7,6 +7,7 @@ import { tint } from "./ItemCard";
 import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, displayTitle, styleLabel } from "./labels";
 import { indexScene } from "./sceneIndex";
 import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
+import { copyAddress, openLink, refreshPreview, showEditAddress } from "./links/linkActions";
 import type { ItemColor } from "../../bindings/ItemColor";
 
 // Menus contextuels du canvas (`ItemMenu` et `ConnectionMenu` en Swift) et fenêtre « Libellé du lien ».
@@ -64,6 +65,14 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
       { label: t("Renommer…"), action: () => s.setRenamingFile(id) },
       { label: revealLabel(t), action: () => revealFile(id) },
       { label: t("Enregistrer une copie…"), action: () => void exportFile(id) },
+    );
+  if (item.kind === "link")
+    specific.push(
+      { label: t("Ouvrir dans le navigateur"), action: () => openLink(id) },
+      { label: t("Copier l'adresse"), action: () => copyAddress(id) },
+      { label: t("Renommer…"), action: () => s.setRenamingFile(id) },
+      { label: t("Modifier l'adresse…"), action: () => showEditAddress(id) },
+      { label: t("Actualiser l'aperçu"), action: () => refreshPreview(id) },
     );
   if (isContainer) {
     specific.push(

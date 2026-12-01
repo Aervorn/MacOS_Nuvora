@@ -11,8 +11,10 @@ use crate::ids::Id;
 use crate::markdown::NoteMarkdown;
 use crate::geometry::Size;
 use crate::model::{
-    CanvasDocument, CanvasItem, ItemColor, ItemKind, LinkDirection, LinkSide, LinkStyle, MediaInfo, CONTAINER_HEADER_HEIGHT,
+    CanvasDocument, CanvasItem, ItemColor, ItemKind, LinkDirection, LinkPreview, LinkSide, LinkStyle, MediaInfo,
+    CONTAINER_HEADER_HEIGHT,
 };
+use crate::helpers::WebAddress;
 use crate::shared::SharedContent;
 
 /// Marge laissée autour d'un élément quand un conteneur s'agrandit pour l'accueillir (Swift : 16)
@@ -23,6 +25,10 @@ pub const GROUP_PADDING: f64 = 24.0;
 pub const DUPLICATE_OFFSET: f64 = 24.0;
 /// Hauteur au-delà de laquelle une note ne s'agrandit plus toute seule pour montrer son texte
 pub const MAX_NOTE_HEIGHT: f64 = 1400.0;
+/// Carte d'un nouveau lien web (`addLink` en Swift) : 300 de large, 250 de haut avec l'image de la page, 96 sans
+pub const LINK_CARD_WIDTH: f64 = 300.0;
+pub const LINK_CARD_HEIGHT_WITH_IMAGE: f64 = 250.0;
+pub const LINK_CARD_HEIGHT: f64 = 96.0;
 
 /// Hauteur dont une note a besoin pour montrer tout son texte, mesurée par la page
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -131,6 +137,14 @@ pub enum CanvasEdit {
     /// Renomme un élément (`renameContainer` en Swift) : le texte d'un conteneur, d'une note ou d'un lien, le nom
     /// d'origine d'un fichier
     Rename { id: Id, name: String },
+    /// Nouveau lien web (`addLink` en Swift), rangé dans le conteneur où il tombe, tout en haut de la pile.
+    /// Rien n'est créé si `url` n'est pas une adresse web (`WebAddress::parse`).
+    AddLink { frame: Rect, url: String },
+    /// Nouvelle adresse d'un lien web (`setAddress`) : l'aperçu est effacé, il sera récupéré de nouveau
+    SetAddress { id: Id, url: String },
+    /// Aperçu d'un lien web, lu par Rust (`refreshPreview`). Hors historique, et ignoré si l'adresse du lien a
+    /// changé entre-temps. Une carte restée à sa taille d'origine s'abaisse s'il n'y a pas d'image, et inversement.
+    SetLinkPreview { id: Id, url: String, preview: LinkPreview },
     /// Conteneur venu d'un autre canvas (`insertContainer` en Swift), centré sur (`center_x`, `center_y`),
     /// au premier plan. Le contenu est préparé par `Library::prepare_container_insert` (la page ne l'envoie
     /// pas : voir la commande `container_insert`). Conteneur synchronisé déjà présent dans ce canvas : rien
@@ -196,12 +210,15 @@ impl CanvasEdit {
             },
             CanvasEdit::SetMedia { .. } => "setMedia",
             CanvasEdit::Rename { .. } => "rename",
+            CanvasEdit::AddLink { .. } => "addLink",
+            CanvasEdit::SetAddress { .. } => "setAddress",
+            CanvasEdit::SetLinkPreview { .. } => "setLinkPreview",
         }
     }
 
     /// Modification qui ne passe pas par l'historique (`updateSilently` en Swift)
     pub fn is_silent(&self) -> bool {
-        matches!(self, CanvasEdit::FitNotes { .. } | CanvasEdit::SetMedia { .. })
+        matches!(self, CanvasEdit::FitNotes { .. } | CanvasEdit::SetMedia { .. } | CanvasEdit::SetLinkPreview { .. })
     }
 }
 
@@ -320,6 +337,9 @@ impl CanvasDocument {
                     }
                 }
             }
+            CanvasEdit::AddLink { frame, url } => outcome.created_item = self.add_link(*frame, url),
+            CanvasEdit::SetAddress { id, url } => self.set_address(*id, url),
+            CanvasEdit::SetLinkPreview { id, url, preview } => self.set_link_preview(*id, url, preview),
             CanvasEdit::DetachShared { id } => {
                 if let Some(item) = self.item_mut(*id) {
                     item.shared_id = None;
@@ -414,6 +434,52 @@ impl CanvasDocument {
         self.recompute_parents(&HashSet::from([id]));
         self.grow_containers(id, GROW_PADDING);
         Some(id)
+    }
+
+    /// Nouveau lien web (`addLink` en Swift)
+    fn add_link(&mut self, frame: Rect, url: &str) -> Option<Id> {
+        if ![frame.x, frame.y, frame.width, frame.height].iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let address = WebAddress::parse(url)?;
+        let mut item = CanvasItem::new(ItemKind::Link, frame);
+        let minimum = item.minimum_size();
+        item.frame.width = item.frame.width.max(minimum.width);
+        item.frame.height = item.frame.height.max(minimum.height);
+        item.z_index = self.max_z() + 1.0;
+        item.url = Some(address.href);
+        let id = item.id;
+        self.items.push(item);
+        self.recompute_parents(&HashSet::from([id]));
+        self.grow_containers(id, GROW_PADDING);
+        Some(id)
+    }
+
+    /// Nouvelle adresse d'un lien (`setAddress`) ; une adresse invalide ne change rien
+    fn set_address(&mut self, id: Id, url: &str) {
+        let Some(address) = WebAddress::parse(url) else { return };
+        let Some(item) = self.item_mut(id).filter(|i| i.kind == ItemKind::Link) else { return };
+        item.url = Some(address.href);
+        item.preview = None;
+    }
+
+    /// Aperçu récupéré (`refreshPreview`), pour l'adresse que le lien a encore
+    fn set_link_preview(&mut self, id: Id, url: &str, preview: &LinkPreview) {
+        let Some(item) = self.item_mut(id).filter(|i| i.kind == ItemKind::Link) else { return };
+        if item.url.as_deref() != Some(url) {
+            return;
+        }
+        item.preview = Some(preview.clone());
+        // Carte plus basse sans image, tant qu'on ne l'a pas redimensionnée
+        let has_image = preview.image_asset.is_some();
+        let frame = &mut item.frame;
+        if frame.width == LINK_CARD_WIDTH {
+            if !has_image && frame.height == LINK_CARD_HEIGHT_WITH_IMAGE {
+                frame.height = LINK_CARD_HEIGHT;
+            } else if has_image && frame.height == LINK_CARD_HEIGHT {
+                frame.height = LINK_CARD_HEIGHT_WITH_IMAGE;
+            }
+        }
     }
 
     /// Durée et taille lues après coup (`enrich` en Swift)

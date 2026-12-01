@@ -167,8 +167,7 @@
   font-family: var(--font-canvas);
 }
 
-.kind-voice,
-.kind-link {
+.kind-voice {
   padding: 12px 14px;
 }
 
@@ -194,15 +193,6 @@
 
 .card-lines .muted {
   font-size: 11px;
-}
-
-.card-host {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .round-button {
@@ -1444,4 +1434,91 @@
   border: none;
   border-radius: 6px;
   background: #fff;
+}
+
+/* ── Liens web (étape 6b) ─────────────────────────────────────────────────── */
+
+.link-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.link-image {
+  display: block;
+  flex-shrink: 0;
+  width: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+.link-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--text-secondary) 8%, transparent);
+  color: var(--text-secondary);
+}
+
+.link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  padding: 12px;
+  font-family: var(--font-canvas);
+}
+
+.link-host {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+}
+
+.link-icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.link-host-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.link-open {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.link-open:hover {
+  color: var(--text);
+}
+
+.link-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.spinning {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

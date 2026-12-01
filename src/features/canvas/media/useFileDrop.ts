@@ -3,6 +3,8 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { useCanvasStore } from "../canvasStore";
 import { toWorld } from "../geometry";
 import { importPaths } from "./mediaActions";
+import { addLink } from "../links/linkActions";
+import { droppedAddress } from "../links/webAddress";
 
 // Dépôt de fichiers depuis le Finder sur le canvas (`drop` en Swift). Tauri reçoit le dépôt à la place de la
 // page et donne les chemins et la position (en points de la fenêtre, voir plus bas) ; les fichiers sont copiés là
@@ -57,15 +59,18 @@ export function allowTextDrop(e: React.DragEvent<HTMLElement>) {
   if (!e.dataTransfer.types.includes("Files")) e.preventDefault();
 }
 
-/** Texte glissé depuis une autre app (pas des fichiers) : une note là où on le lâche */
+/** Texte glissé depuis une autre app (pas des fichiers) : un lien si c'est une adresse, sinon une note, là où on
+ *  le lâche */
 export function dropText(e: React.DragEvent<HTMLElement>) {
   const types = [...e.dataTransfer.types];
   if (types.includes("Files")) return;
-  const text = e.dataTransfer.getData("text/plain") || e.dataTransfer.getData("text/uri-list");
+  const uris = e.dataTransfer.getData("text/uri-list");
+  const text = e.dataTransfer.getData("text/plain") || uris;
   if (!text.trim()) return;
   const at = pointOnSurface(e.clientX, e.clientY);
   if (!at) return;
   e.preventDefault();
-  // Les liens web (une adresse) arrivent à l'étape 6b ; d'ici là, une note
-  void useCanvasStore.getState().addNote(at, "card", text);
+  const address = droppedAddress(uris, text);
+  if (address) void addLink(address.href, at);
+  else void useCanvasStore.getState().addNote(at, "card", text);
 }

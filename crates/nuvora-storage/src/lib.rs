@@ -32,6 +32,7 @@ pub mod media;
 mod session;
 pub mod settings;
 pub mod shared;
+pub mod web;
 mod welcome;
 
 pub use canvas::{OpenedCanvas, SavedCanvas, SharedStamp};

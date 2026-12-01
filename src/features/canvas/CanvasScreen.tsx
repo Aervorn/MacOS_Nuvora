@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Hand, MousePointer2, PanelRight, Paperclip, Plus, Scan, SquareDashed, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
+import { Hand, Link2, MousePointer2, PanelRight, Paperclip, Plus, Scan, SquareDashed, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { AUTOSAVE_CHOICES, useCanvasStore, zoomLabel } from "./canvasStore";
@@ -18,6 +18,8 @@ import { box, toScreen } from "./geometry";
 import { indexScene } from "./sceneIndex";
 import { chooseFiles } from "./media/mediaActions";
 import { MediaViewer, RenameFileDialog } from "./media/MediaViewer";
+import { LinkAddressDialog } from "./links/LinkAddressDialog";
+import { showAddLink } from "./links/linkActions";
 import { allowTextDrop, dropText, useFileDrop } from "./media/useFileDrop";
 
 // Un canvas ouvert (`CanvasScreen.swift`) : en-tête, surface, miniature et barre flottante.
@@ -97,6 +99,7 @@ export function CanvasScreen() {
           <FloatingToolbar />
           <CanvasMenus />
           <RenameFileDialog />
+          <LinkAddressDialog />
           <MediaViewer />
         </div>
         {showInspector && <Inspector />}
@@ -185,12 +188,15 @@ function FloatingToolbar() {
         <Hand size={16} />
       </ToolButton>
       <span className="toolbar-divider" />
-      {/* Notes vocales (étape 7) et liens web (étape 6b) viendront ici */}
+      {/* Les notes vocales (étape 7) viendront ici */}
       <ToolButton title={t("Nouvelle note (⌥⌘1, ou double-clic sur le fond)")} onClick={() => void s().addNote()}>
         <StickyNote size={16} />
       </ToolButton>
       <ToolButton title={t("Importer des fichiers (⌥⌘3, ou glisser depuis le Finder)")} onClick={() => void chooseFiles()}>
         <Paperclip size={16} />
+      </ToolButton>
+      <ToolButton title={t("Ajouter un lien web (⌥⌘4)")} onClick={() => showAddLink()}>
+        <Link2 size={16} />
       </ToolButton>
       <ToolButton title={t("Nouveau conteneur, ou grouper la sélection (⌥⌘5)")} onClick={() => void s().addContainer()}>
         <SquareDashed size={16} />

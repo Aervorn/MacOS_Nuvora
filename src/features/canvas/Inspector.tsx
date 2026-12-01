@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { Check, Copy, CopyPlus, Crosshair, Download, ExternalLink, Eye, FolderOpen, Globe, Pencil, SquareDashed, Trash2 } from "lucide-react";
+import { Check, Copy, CopyPlus, Crosshair, Download, ExternalLink, Eye, FolderOpen, Globe, Pencil, RefreshCw, SquareDashed, Trash2 } from "lucide-react";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { Inspection } from "../../bindings/Inspection";
 import type { ItemInspection } from "../../bindings/ItemInspection";
@@ -18,6 +17,7 @@ import { LinkSample } from "./LinkOptions";
 import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, fileSize, formatDuration, kindLabel, styleLabel } from "./labels";
 import { parseInline, plainText } from "./markdown/inline";
 import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
+import { openLink, refreshPreview, showEditAddress } from "./links/linkActions";
 
 // Panneau de détails, à droite du canvas (`InspectorView.swift`) : l'élément ou le lien sélectionné, ses
 // actions, ses tâches, les canvas où il apparaît, ses fils, parents et frères, et la zone de danger.
@@ -159,7 +159,7 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
           ? {
               label: t("Ouvrir"),
               icon: <Globe size={13} />,
-              run: () => void openUrl(item.url!).catch(() => undefined),
+              run: () => openLink(item.id),
             }
           : null;
 
@@ -227,6 +227,14 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
       {item.kind === "link" && (
         <Section title={t("Adresse")}>
           <p className="inspector-text selectable">{item.url}</p>
+          <div className="inspector-buttons">
+            <button className="quiet" onClick={() => showEditAddress(item.id)}>
+              <Pencil size={13} /> {t("Modifier l'adresse…")}
+            </button>
+            <button className="quiet" onClick={() => refreshPreview(item.id)}>
+              <RefreshCw size={13} /> {t("Actualiser l'aperçu")}
+            </button>
+          </div>
         </Section>
       )}
 

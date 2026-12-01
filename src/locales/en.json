@@ -267,5 +267,17 @@
   "Importer des fichiers (⌥⌘3, ou glisser depuis le Finder)": "Import files (⌥⌘3, or drag from Finder)",
   "Lire": "Play",
   "Nom": "Name",
-  "Ouvrir avec l'app par défaut": "Open with Default App"
+  "Ouvrir avec l'app par défaut": "Open with Default App",
+  "Ajouter un lien web (⌥⌘4)": "Add a Web Link (⌥⌘4)",
+  "Ajouter un lien web": "Add a Web Link",
+  "Modifier l'adresse": "Edit Address",
+  "Modifier l'adresse…": "Edit Address…",
+  "Ce n'est pas une adresse web valide.": "This isn't a valid web address.",
+  "Ajouter": "Add",
+  "Valider": "OK",
+  "Ouvrir dans le navigateur": "Open in Browser",
+  "Copier l'adresse": "Copy Address",
+  "Actualiser l'aperçu": "Refresh Preview",
+  "Chargement de l'aperçu…": "Loading preview…",
+  "Titre de la page": "Page title"
 }
