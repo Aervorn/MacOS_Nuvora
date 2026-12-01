@@ -1,7 +1,8 @@
 import { useEffect, type RefObject } from "react";
 import type { Id } from "../../bindings/Id";
+import type { LinkSide } from "../../bindings/LinkSide";
 import { useCanvasStore } from "./canvasStore";
-import { box, toWorld, type Box, type Point } from "./geometry";
+import { box, nearestSide, toWorld, type Box, type Point } from "./geometry";
 import {
   ancestors,
   center,
@@ -23,14 +24,18 @@ import { GRID_STEP } from "./geometry";
 //   data-link-id      trait d'un lien          → sélectionne le lien
 //   data-collapse     chevron d'un conteneur   → réduit / développe
 //   data-resize       poignée de taille        → redimensionne (data-id, data-dx, data-dy)
-//   data-connect      poignée « + »            → tire un lien (data-id)
+//   data-connect      poignée « + »            → tire un lien (data-side : côté de départ)
 //   data-item-id      carte ou conteneur       → sélectionne, puis déplace
 //   (rien)            fond                     → rectangle de sélection, ou désélection au clic
 // Le geste est dessiné par la page (`gesture`), puis envoyé à Rust au relâchement.
+// Un lien lâché sur la carte d'arrivée est automatique ; lâché sur un de ses 4 points d'accroche, il garde
+// le côté de départ et ce point (côtés choisis à la main).
 // Espace enfoncée ou mode main : `useCanvasInput` fait défiler, ce crochet ne fait rien.
 
 /** Distance (points d'écran) au-delà de laquelle un clic devient un glisser */
 const DRAG_THRESHOLD = 3;
+/** Rayon (points d'écran) autour d'un point d'accroche où le lien s'y accroche */
+const ANCHOR_RADIUS = 16;
 
 type Drag =
   | { kind: "background"; start: Point; base: Set<Id>; moved: boolean }
@@ -46,7 +51,7 @@ type Drag =
       delta: Point;
     }
   | { kind: "resize"; id: Id; edge: ResizeEdge; start: Point; frame: Box; result: Box | null }
-  | { kind: "connect"; from: Id; start: Point; moved: boolean };
+  | { kind: "connect"; from: Id; fromSide: LinkSide; start: Point; moved: boolean };
 
 export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
   useEffect(() => {
@@ -95,7 +100,8 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
         } as ResizeEdge;
         drag = { kind: "resize", id, edge, start: p, frame: box(current.frame), result: null };
       } else if (connect) {
-        drag = { kind: "connect", from: connect.getAttribute("data-connect")!, start: p, moved: false };
+        const fromSide = (connect.getAttribute("data-side") ?? "right") as LinkSide;
+        drag = { kind: "connect", from: connect.getAttribute("data-connect")!, fromSide, start: p, moved: false };
       } else if (item) {
         const id = item.getAttribute("data-item-id")!;
         let selectOnly = false;
@@ -189,7 +195,19 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
           const point = world(p);
           // Ni l'élément de départ ni les conteneurs qui l'englobent
           const excluded = new Set([drag.from, ...ancestors(index, drag.from)]);
-          s.setGesture({ pending: { from: drag.from, point }, target: hitItem(index, point, excluded) });
+          // Les points d'accroche dépassent un peu du bord : la carte reste visée autour d'eux
+          let target = hitItem(index, point, excluded);
+          let targetSide: LinkSide | null = null;
+          const near = s.gesture.target ? index.byId.get(s.gesture.target) : undefined;
+          if (near) {
+            const side = nearestSide(box(near.frame), point, ANCHOR_RADIUS / zoom);
+            if (side) [target, targetSide] = [near.id, side];
+          }
+          if (target && !targetSide) {
+            const item = index.byId.get(target);
+            if (item) targetSide = nearestSide(box(item.frame), point, ANCHOR_RADIUS / zoom);
+          }
+          s.setGesture({ pending: { from: drag.from, fromSide: drag.fromSide, point }, target, targetSide });
           return;
         }
       }
@@ -230,10 +248,12 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
           return;
         }
         case "connect": {
-          const { target } = s.gesture;
+          const { target, targetSide } = s.gesture;
           if (finished.moved && target) {
             const { direction, style, color } = s.linkDefaults;
-            void s.edit({ type: "connect", from: finished.from, to: target, direction, style, color });
+            // Sur un point d'accroche : côtés choisis à la main ; sur la carte : Nuvora les calcule
+            const fromSide = targetSide ? finished.fromSide : null;
+            void s.edit({ type: "connect", from: finished.from, to: target, direction, style, color, fromSide, toSide: targetSide });
           }
           s.endGesture();
           return;

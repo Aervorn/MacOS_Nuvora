@@ -2,10 +2,11 @@
 import type { Id } from "./Id";
 import type { ItemColor } from "./ItemColor";
 import type { LinkDirection } from "./LinkDirection";
+import type { LinkSide } from "./LinkSide";
 import type { LinkStyle } from "./LinkStyle";
 import type { Rect } from "./Rect";
 
 /**
  * Une modification du canvas, envoyée par la page.
  */
-export type CanvasEdit = { "type": "move", ids: Array<Id>, dx: number, dy: number, } | { "type": "resize", id: Id, frame: Rect, } | { "type": "connect", from: Id, to: Id, direction: LinkDirection, style: LinkStyle, color: ItemColor, } | { "type": "delete", ids: Array<Id>, } | { "type": "deleteConnection", id: Id, } | { "type": "toggleCollapse", id: Id, };
+export type CanvasEdit = { "type": "move", ids: Array<Id>, dx: number, dy: number, } | { "type": "resize", id: Id, frame: Rect, } | { "type": "connect", from: Id, to: Id, direction: LinkDirection, style: LinkStyle, color: ItemColor, fromSide: LinkSide | null, toSide: LinkSide | null, } | { "type": "setConnectionSides", id: Id, fromSide: LinkSide | null, toSide: LinkSide | null, } | { "type": "delete", ids: Array<Id>, } | { "type": "deleteConnection", id: Id, } | { "type": "toggleCollapse", id: Id, };

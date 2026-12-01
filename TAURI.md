@@ -91,6 +91,9 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   `canvasStore.ts`) et n'envoie que le résultat, au relâchement (`canvas_edit`) ; elle garde l'aperçu jusqu'à
   l'arrivée de la nouvelle scène.
 - Toute modification de `sceneIndex.ts` se reporte dans `ops.rs` / `model.rs` (et inversement).
+- Format : les liens peuvent porter `fromSide` / `toSide` (côtés choisis à la main, étape 3c). Ce sont les
+  seuls champs que la version Swift ne connaît pas : elle les ignore à la lecture et les perd si elle
+  réenregistre le canvas (le lien redevient automatique, rien d'autre ne change).
 - Avant d'ouvrir un autre canvas, la page enregistre la vue du canvas qu'elle quitte (`useCanvasStore.flush`).
 - Toute modification de `geometry.ts` se reporte dans `geometry.rs` (et inversement) ; les tests comparent les mêmes cas.
 
@@ -103,6 +106,7 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 2. Stockage et commandes | Fait : `nuvora-storage` (13 tests), 23 commandes Tauri, types générés, barre latérale réelle, import depuis la version Swift |
 | 3a. Canvas : affichage et navigation | Fait : session Rust + scène (5 tests), calque monde, zoom ancré (⌘ + molette, pincement), défilement, Espace + glisser, mode main (H / V), ⌘0 / ⌘1 / ⌘+ / ⌘−, grille adaptative, culling (+200 pt), cartes simples des 7 types, liens Bézier en SVG avec flèches et libellés, conteneurs réduits, miniature, vue enregistrée (600 ms, changement de canvas, fermeture, ⌘Q) |
 | 3b. Canvas : édition spatiale | Fait : `CanvasEdit` (10 tests), clic, ⇧ / ⌘ clic, ⌘A, Échap, rectangle (conteneur pris seulement s'il est entier), déplacement avec aperçu et conteneur visé, rangement dans les conteneurs et croissance à l'arrivée, flèches (1 / 10 pt), redimensionnement 4 coins + 4 côtés (tailles minimales, proportions, conteneur réduit), poignées « + » et création de liens, clic sur un lien, Suppr, chevron des conteneurs |
+| 3c. Liens aux côtés choisis | Fait : en tirant un lien, les 4 points d'accroche de la carte visée apparaissent ; lâché sur un point, le lien garde ce côté et celui du « + » de départ (`fromSide` / `toSide`, fixes quand on déplace les cartes) ; lâché sur la carte, il reste automatique. `CanvasEdit::SetConnectionSides` pour revenir à l'automatique (menu du lien à l'étape 5). 7 tests Rust, 3 vitest |
 | 4. Historique, sauvegarde, notes | À faire |
 | 5. Bibliothèque et interface | À faire |
 | 6. Médias et liens web | À faire |
@@ -134,6 +138,9 @@ Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` �
 - Un canvas dont des conteneurs partagés ont reçu une nouvelle version est enregistré dès son ouverture
   (en Swift : 600 ms après).
 - Double tape à deux doigts (« zoom intelligent ») : WKWebView ne le transmet pas à la page ; pas disponible.
+- Liens aux côtés choisis à la main (3c) : nouveauté de la version Tauri. Pour l'instant, revenir à
+  l'automatique demande de supprimer et retracer le lien (« Ancrage automatique » dans le menu du lien à
+  l'étape 5). Un lien replié sur un conteneur réduit retrouve des côtés calculés de ce côté-là.
 - Flèches des liens : le trait s'arrête à la base de la flèche, orientée de ce point vers la pointe
   (`linkShape`). En Swift, le trait allait jusqu'à la pointe et la flèche suivait la tangente du bout de la
   courbe : sur une courbe qui tourne près de l'arrivée, le trait sortait par le côté de la tête.

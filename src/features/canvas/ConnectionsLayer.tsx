@@ -2,7 +2,7 @@ import { memo } from "react";
 import type { LinkStyle } from "../../bindings/LinkStyle";
 import type { VisibleConnection } from "../../bindings/VisibleConnection";
 import type { Id } from "../../bindings/Id";
-import { box, connectionCurve, curvePath, intersects, linkShape, pointAt, union, type Box } from "./geometry";
+import { anchoredCurve, box, curvePath, intersects, linkShape, pointAt, union, type Box } from "./geometry";
 import { tint } from "./ItemCard";
 
 // Les liens entre éléments (`ConnectionsLayer` en Swift), dessinés en SVG dans le calque du canvas, sous
@@ -48,7 +48,7 @@ export const ConnectionsLayer = memo(function ConnectionsLayer({ connections, zo
           const color = isSelected ? "var(--accent)" : (tint(c.link.color) ?? "var(--link-plain)");
           const width = (baseWidth * (isSelected ? 1.3 : 1)) / zoom;
           const { direction } = c.link;
-          const curve = connectionCurve(from, to, 30 / zoom);
+          const curve = anchoredCurve(from, to, c.fromSide, c.toSide, 30 / zoom);
           const shape = linkShape(
             curve,
             arrow,
@@ -74,7 +74,7 @@ export const ConnectionsLayer = memo(function ConnectionsLayer({ connections, zo
       {drawn
         .filter(({ c }) => c.link.label)
         .map(({ c, from, to }) => {
-          const mid = pointAt(connectionCurve(from, to, 30 / zoom), 0.5);
+          const mid = pointAt(anchoredCurve(from, to, c.fromSide, c.toSide, 30 / zoom), 0.5);
           return (
             <div key={c.link.id} className="link-label" style={{ transform: `translate(${mid.x}px, ${mid.y}px) translate(-50%, -50%)` }}>
               {c.link.label}

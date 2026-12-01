@@ -11,7 +11,7 @@ use serde::Serialize;
 
 use crate::geometry::Rect;
 use crate::ids::Id;
-use crate::model::{CanvasDocument, CanvasItem, Connection, ItemKind};
+use crate::model::{CanvasDocument, CanvasItem, Connection, ItemKind, LinkSide};
 
 /// Lien à dessiner, avec les cadres de ses deux extrémités visibles.
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -26,6 +26,10 @@ pub struct VisibleConnection {
     pub to_id: Id,
     pub from: Rect,
     pub to: Rect,
+    /// Côtés choisis à la main, quand l'extrémité affichée est bien l'élément relié (replié sur un conteneur
+    /// réduit, le côté est de nouveau calculé)
+    pub from_side: Option<LinkSide>,
+    pub to_side: Option<LinkSide>,
 }
 
 /// Contenu d'un conteneur réduit, affiché dans son en-tête : « 📝 🖼 4 éléments ».
@@ -83,6 +87,8 @@ impl CanvasDocument {
                 link: link.clone(),
                 from_id: a,
                 to_id: b,
+                from_side: if a == link.from { link.from_side } else { None },
+                to_side: if b == link.to { link.to_side } else { None },
                 from: self.items[ia].frame,
                 to: self.items[ib].frame,
             });

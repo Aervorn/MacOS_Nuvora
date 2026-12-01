@@ -83,7 +83,7 @@ fn a_collapsed_container_keeps_its_header_height() {
 }
 
 #[test]
-fn connecting_uses_the_chosen_style_and_refuses_duplicates() {
+fn connecting_uses_the_chosen_style_and_never_duplicates() {
     let (mut doc, _, inside, outside) = sample();
     let edit = CanvasEdit::Connect {
         from: inside,
@@ -91,13 +91,18 @@ fn connecting_uses_the_chosen_style_and_refuses_duplicates() {
         direction: LinkDirection::Both,
         style: LinkStyle::Dotted,
         color: ItemColor::Green,
+        from_side: None,
+        to_side: None,
     };
     let outcome = doc.apply(&edit);
-    let id = outcome.created_link.expect("lien créé");
+    let id = outcome.selected_link.expect("lien créé");
     let link = doc.connections.iter().find(|c| c.id == id).unwrap();
     assert_eq!((link.direction, link.style, link.color), (LinkDirection::Both, LinkStyle::Dotted, ItemColor::Green));
+    // Retracé sans côté choisi : pas de second lien, l'existant est sélectionné
     let again = doc.apply(&edit);
-    assert!(!again.changed && again.created_link.is_none());
+    assert!(!again.changed);
+    assert_eq!(again.selected_link, Some(id));
+    assert_eq!(doc.connections.len(), 1);
 }
 
 #[test]
@@ -109,6 +114,8 @@ fn deleting_removes_content_and_links() {
         direction: LinkDirection::Forward,
         style: LinkStyle::Solid,
         color: ItemColor::Plain,
+        from_side: None,
+        to_side: None,
     });
     doc.apply(&CanvasEdit::Delete { ids: vec![bx] });
     assert_eq!(doc.items.iter().map(|i| i.id).collect::<Vec<_>>(), vec![outside]);
@@ -125,8 +132,10 @@ fn deleting_a_link_keeps_the_items() {
             direction: LinkDirection::None,
             style: LinkStyle::Solid,
             color: ItemColor::Plain,
+            from_side: None,
+            to_side: None,
         })
-        .created_link
+        .selected_link
         .unwrap();
     doc.apply(&CanvasEdit::DeleteConnection { id });
     assert!(doc.connections.is_empty());
@@ -143,4 +152,78 @@ fn edits_arrive_from_the_page_as_tagged_json() {
     assert!(matches!(serde_json::from_str::<CanvasEdit>(&json).unwrap(), CanvasEdit::Resize { .. }));
     let json = format!(r#"{{"type":"deleteConnection","id":"{id}"}}"#);
     assert!(matches!(serde_json::from_str::<CanvasEdit>(&json).unwrap(), CanvasEdit::DeleteConnection { .. }));
+}
+
+#[test]
+fn chosen_sides_are_kept_and_can_be_given_back_to_nuvora() {
+    let (mut doc, _, inside, outside) = sample();
+    let id = doc
+        .apply(&CanvasEdit::Connect {
+            from: inside,
+            to: outside,
+            direction: LinkDirection::Forward,
+            style: LinkStyle::Solid,
+            color: ItemColor::Plain,
+            from_side: Some(LinkSide::Bottom),
+            to_side: Some(LinkSide::Top),
+        })
+        .selected_link
+        .unwrap();
+    let link = doc.connections.iter().find(|c| c.id == id).unwrap();
+    assert_eq!((link.from_side, link.to_side), (Some(LinkSide::Bottom), Some(LinkSide::Top)));
+    // Les côtés suivent les éléments quand on les déplace
+    doc.apply(&CanvasEdit::Move { ids: vec![outside], dx: 0.0, dy: -500.0 });
+    let scene = doc.scene();
+    assert_eq!(scene.connections[0].from_side, Some(LinkSide::Bottom));
+    // Ancrage automatique
+    let outcome = doc.apply(&CanvasEdit::SetConnectionSides { id, from_side: None, to_side: None });
+    assert!(outcome.changed);
+    assert_eq!(doc.connections[0].from_side, None);
+    // Une ancienne page (sans les côtés) peut toujours relier
+    let json = format!(r#"{{"type":"connect","from":"{inside}","to":"{outside}","direction":"none","style":"solid","color":"plain"}}"#);
+    assert!(matches!(serde_json::from_str::<CanvasEdit>(&json).unwrap(), CanvasEdit::Connect { from_side: None, .. }));
+}
+
+#[test]
+fn sides_folded_on_a_collapsed_container_are_computed_again() {
+    let (mut doc, bx, inside, outside) = sample();
+    doc.apply(&CanvasEdit::Connect {
+        from: inside,
+        to: outside,
+        direction: LinkDirection::Forward,
+        style: LinkStyle::Solid,
+        color: ItemColor::Plain,
+        from_side: Some(LinkSide::Bottom),
+        to_side: Some(LinkSide::Top),
+    });
+    doc.apply(&CanvasEdit::ToggleCollapse { id: bx });
+    let line = &doc.scene().connections[0];
+    assert_eq!(line.from_id, bx);
+    assert_eq!((line.from_side, line.to_side), (None, Some(LinkSide::Top)));
+}
+
+/// Retracer un lien existant en visant un point d'accroche : ce lien reçoit les côtés (pas de doublon)
+#[test]
+fn retracing_an_existing_link_with_sides_updates_it() {
+    let (mut doc, _, inside, outside) = sample();
+    let connect = |from, to, from_side, to_side| CanvasEdit::Connect {
+        from,
+        to,
+        direction: LinkDirection::Forward,
+        style: LinkStyle::Solid,
+        color: ItemColor::Plain,
+        from_side,
+        to_side,
+    };
+    let id = doc.apply(&connect(inside, outside, None, None)).selected_link.unwrap();
+    let outcome = doc.apply(&connect(inside, outside, Some(LinkSide::Bottom), Some(LinkSide::Top)));
+    assert!(outcome.changed);
+    assert_eq!(outcome.selected_link, Some(id));
+    assert_eq!(doc.connections.len(), 1);
+    assert_eq!((doc.connections[0].from_side, doc.connections[0].to_side), (Some(LinkSide::Bottom), Some(LinkSide::Top)));
+    // Tracé dans l'autre sens : les côtés sont rangés selon le sens du lien enregistré (direction inchangée)
+    doc.apply(&connect(outside, inside, Some(LinkSide::Left), Some(LinkSide::Right)));
+    let link = &doc.connections[0];
+    assert_eq!((link.from, link.from_side, link.to_side), (inside, Some(LinkSide::Right), Some(LinkSide::Left)));
+    assert_eq!(link.direction, LinkDirection::Forward);
 }

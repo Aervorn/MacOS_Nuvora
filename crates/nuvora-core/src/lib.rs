@@ -27,7 +27,7 @@ pub use library::{CanvasEntry, LibraryFolder, LibraryIndex};
 pub use markdown::{MarkdownBlock, NoteMarkdown};
 pub use model::{
     CanvasDocument, CanvasFile, CanvasItem, Connection, ItemColor, ItemKind, LinkDirection, LinkPreview,
-    LinkStyle, MediaInfo, Viewport, CONTAINER_HEADER_HEIGHT,
+    LinkSide, LinkStyle, MediaInfo, Viewport, CONTAINER_HEADER_HEIGHT,
 };
 pub use scene::{CanvasScene, CollapsedSummary, VisibleConnection};
 pub use shared::{SharedContent, SharedFile};

@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::model::{MAX_ZOOM, MIN_ZOOM};
+use crate::model::{LinkSide, MAX_ZOOM, MIN_ZOOM};
 
 #[derive(Clone, Copy, PartialEq, Debug, Default)]
 pub struct Point {
@@ -137,13 +137,18 @@ pub struct ConnectionCurve {
 
 impl ConnectionCurve {
     pub fn between(a: &Rect, b: &Rect) -> Self {
+        Self::between_with(a, b, 30.0)
+    }
+
+    /// `between` avec une tension minimale donnée (30 points d'écran en Swift)
+    pub fn between_with(a: &Rect, b: &Rect, min_tension: f64) -> Self {
         let dx = b.mid_x() - a.mid_x();
         let dy = b.mid_y() - a.mid_y();
         if dx.abs() >= dy.abs() {
             let right = dx >= 0.0;
             let start = Point::new(if right { a.max_x() } else { a.min_x() }, a.mid_y());
             let end = Point::new(if right { b.min_x() } else { b.max_x() }, b.mid_y());
-            let k = ((end.x - start.x).abs() * 0.5).max(30.0);
+            let k = ((end.x - start.x).abs() * 0.5).max(min_tension);
             ConnectionCurve {
                 start,
                 end,
@@ -154,13 +159,54 @@ impl ConnectionCurve {
             let down = dy >= 0.0;
             let start = Point::new(a.mid_x(), if down { a.max_y() } else { a.min_y() });
             let end = Point::new(b.mid_x(), if down { b.min_y() } else { b.max_y() });
-            let k = ((end.y - start.y).abs() * 0.5).max(30.0);
+            let k = ((end.y - start.y).abs() * 0.5).max(min_tension);
             ConnectionCurve {
                 start,
                 end,
                 control1: Point::new(start.x, start.y + if down { k } else { -k }),
                 control2: Point::new(end.x, end.y + if down { -k } else { k }),
             }
+        }
+    }
+
+    /// Courbe d'un lien dont les côtés ont pu être choisis à la main (étape 3c). Un côté absent est celui
+    /// que `between` choisirait ; sans aucun côté choisi, c'est exactement `between`. La tension de chaque
+    /// bout suit l'écart le long de sa propre direction, comme dans `between`.
+    pub fn anchored(a: &Rect, b: &Rect, from_side: Option<LinkSide>, to_side: Option<LinkSide>, min_tension: f64) -> Self {
+        if from_side.is_none() && to_side.is_none() {
+            return Self::between_with(a, b, min_tension);
+        }
+        let (auto_from, auto_to) = Self::facing_sides(a, b);
+        let (s1, s2) = (from_side.unwrap_or(auto_from), to_side.unwrap_or(auto_to));
+        let (start, end) = (anchor_point(a, s1), anchor_point(b, s2));
+        let tension = |side: LinkSide| {
+            let gap = if side.is_horizontal() { end.x - start.x } else { end.y - start.y };
+            (gap.abs() * 0.5).max(min_tension)
+        };
+        let (k1, k2) = (tension(s1), tension(s2));
+        let (n1, n2) = (s1.normal(), s2.normal());
+        ConnectionCurve {
+            start,
+            end,
+            control1: Point::new(start.x + n1.0 * k1, start.y + n1.1 * k1),
+            control2: Point::new(end.x + n2.0 * k2, end.y + n2.1 * k2),
+        }
+    }
+
+    /// Côtés qui se font face (ceux que choisit `between`)
+    pub fn facing_sides(a: &Rect, b: &Rect) -> (LinkSide, LinkSide) {
+        let dx = b.mid_x() - a.mid_x();
+        let dy = b.mid_y() - a.mid_y();
+        if dx.abs() >= dy.abs() {
+            if dx >= 0.0 {
+                (LinkSide::Right, LinkSide::Left)
+            } else {
+                (LinkSide::Left, LinkSide::Right)
+            }
+        } else if dy >= 0.0 {
+            (LinkSide::Bottom, LinkSide::Top)
+        } else {
+            (LinkSide::Top, LinkSide::Bottom)
         }
     }
 
@@ -267,5 +313,15 @@ pub fn snapped(value: f64, step: f64) -> f64 {
         (value / step).round() * step
     } else {
         value
+    }
+}
+
+/// Milieu d'un côté d'un rectangle, où un lien s'accroche
+pub fn anchor_point(r: &Rect, side: LinkSide) -> Point {
+    match side {
+        LinkSide::Top => Point::new(r.mid_x(), r.min_y()),
+        LinkSide::Right => Point::new(r.max_x(), r.mid_y()),
+        LinkSide::Bottom => Point::new(r.mid_x(), r.max_y()),
+        LinkSide::Left => Point::new(r.min_x(), r.mid_y()),
     }
 }

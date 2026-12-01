@@ -47,6 +47,23 @@ fn shared_file_round_trip() {
     assert_eq!(back, file);
 }
 
+/// Étape 3c : les côtés choisis sont écrits seulement s'ils existent ; un fichier Swift reste identique.
+#[test]
+fn link_sides_are_optional_and_round_trip() {
+    let mut file: CanvasFile = json::from_str(CANVAS_SWIFT).unwrap();
+    assert_eq!(file.document.connections[0].from_side, None);
+    file.document.connections[0].from_side = Some(LinkSide::Bottom);
+    file.document.connections[0].to_side = Some(LinkSide::Left);
+    let text = json::to_string(&file).unwrap();
+    assert!(text.contains(r#""fromSide":"bottom""#) && text.contains(r#""toSide":"left""#));
+    let back: CanvasFile = json::from_str(&text).unwrap();
+    assert_eq!(back, file);
+    // Valeur inconnue (version future) : côté calculé, comme les autres énumérations
+    let odd = text.replace(r#""fromSide":"bottom""#, r#""fromSide":"diagonal""#);
+    let read: CanvasFile = json::from_str(&odd).unwrap();
+    assert_eq!(read.document.connections[0].from_side, None);
+}
+
 #[test]
 fn tolerant_reading_of_unknown_values() {
     let text = r#"{"version":1,"document":{"items":[{"id":"8c1f0000-0000-4000-8000-0000000000aa","kind":"sticker","color":"chartreuse","frame":[[0,0],[10,10]],"createdAt":"2026-11-30T20:51:43.512Z"}],"connections":[{"id":"8c1f0000-0000-4000-8000-0000000000bb","from":"8c1f0000-0000-4000-8000-0000000000aa","to":"8c1f0000-0000-4000-8000-0000000000aa","direction":"sideways","style":42}]}}"#;

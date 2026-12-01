@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::geometry::Rect;
 use crate::ids::Id;
-use crate::model::{CanvasDocument, ItemColor, LinkDirection, LinkStyle, CONTAINER_HEADER_HEIGHT};
+use crate::model::{CanvasDocument, ItemColor, LinkDirection, LinkSide, LinkStyle, CONTAINER_HEADER_HEIGHT};
 
 /// Marge laissée autour d'un élément quand un conteneur s'agrandit pour l'accueillir (Swift : 16)
 pub const GROW_PADDING: f64 = 16.0;
@@ -24,8 +24,28 @@ pub enum CanvasEdit {
     /// Nouveau cadre d'un élément. Les tailles minimales sont imposées ici aussi ; un conteneur accueille
     /// ensuite les voisins qui sont maintenant dedans et laisse sortir les autres.
     Resize { id: Id, frame: Rect },
-    /// Relie deux éléments (pas de doublon, pas de boucle)
-    Connect { from: Id, to: Id, direction: LinkDirection, style: LinkStyle, color: ItemColor },
+    /// Relie deux éléments (pas de boucle). Côtés absents : calculés par Nuvora. S'ils sont déjà reliés,
+    /// dans un sens ou dans l'autre, pas de second lien : le lien existant reçoit les côtés choisis (et
+    /// garde les siens si aucun n'est choisi), puis il est sélectionné.
+    Connect {
+        from: Id,
+        to: Id,
+        direction: LinkDirection,
+        style: LinkStyle,
+        color: ItemColor,
+        #[serde(default)]
+        from_side: Option<LinkSide>,
+        #[serde(default)]
+        to_side: Option<LinkSide>,
+    },
+    /// Côtés d'un lien choisis à la main, ou rendus à Nuvora (`None`)
+    SetConnectionSides {
+        id: Id,
+        #[serde(default)]
+        from_side: Option<LinkSide>,
+        #[serde(default)]
+        to_side: Option<LinkSide>,
+    },
     /// Supprime des éléments, leur contenu et leurs liens
     Delete { ids: Vec<Id> },
     DeleteConnection { id: Id },
@@ -40,8 +60,8 @@ pub enum CanvasEdit {
 pub struct EditOutcome {
     /// Le document a changé (sinon rien à enregistrer)
     pub changed: bool,
-    /// Lien créé, à sélectionner
-    pub created_link: Option<Id>,
+    /// Lien à sélectionner : celui qui vient d'être créé, ou le lien existant qu'on a retracé
+    pub selected_link: Option<Id>,
 }
 
 impl CanvasDocument {
@@ -52,17 +72,37 @@ impl CanvasDocument {
         match edit {
             CanvasEdit::Move { ids, dx, dy } => self.move_items(&ids.iter().copied().collect(), *dx, *dy),
             CanvasEdit::Resize { id, frame } => self.resize_item(*id, *frame),
-            CanvasEdit::Connect { from, to, direction, style, color } => {
-                if let Some(link) = self.connect(*from, *to, *direction) {
+            CanvasEdit::Connect { from, to, direction, style, color, from_side, to_side } => {
+                let existing = self
+                    .connections
+                    .iter_mut()
+                    .find(|c| (c.from == *from && c.to == *to) || (c.from == *to && c.to == *from));
+                if let Some(link) = existing {
+                    if from_side.is_some() || to_side.is_some() {
+                        // Lien enregistré dans l'autre sens : les côtés s'échangent
+                        let (a, b) = if link.from == *from { (*from_side, *to_side) } else { (*to_side, *from_side) };
+                        link.from_side = a;
+                        link.to_side = b;
+                    }
+                    outcome.selected_link = Some(link.id);
+                } else if let Some(link) = self.connect(*from, *to, *direction) {
                     if let Some(created) = self.connections.iter_mut().find(|c| c.id == link.id) {
                         created.style = *style;
                         created.color = *color;
+                        created.from_side = *from_side;
+                        created.to_side = *to_side;
                     }
-                    outcome.created_link = Some(link.id);
+                    outcome.selected_link = Some(link.id);
                 }
             }
             CanvasEdit::Delete { ids } => self.remove(&ids.iter().copied().collect()),
             CanvasEdit::DeleteConnection { id } => self.connections.retain(|c| c.id != *id),
+            CanvasEdit::SetConnectionSides { id, from_side, to_side } => {
+                if let Some(link) = self.connections.iter_mut().find(|c| c.id == *id) {
+                    link.from_side = *from_side;
+                    link.to_side = *to_side;
+                }
+            }
             CanvasEdit::ToggleCollapse { id } => self.toggle_collapse(*id),
         }
         outcome.changed = *self != before;

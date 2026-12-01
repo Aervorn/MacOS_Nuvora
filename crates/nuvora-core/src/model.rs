@@ -95,6 +95,36 @@ pub enum LinkStyle {
     Dotted,
 }
 
+/// Côté d'un élément où un lien est accroché, quand on l'a choisi (étape 3c, absent de la version Swift).
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LinkSide {
+    Top,
+    Right,
+    Bottom,
+    Left,
+}
+
+impl LinkSide {
+    pub const ALL: [LinkSide; 4] = [LinkSide::Top, LinkSide::Right, LinkSide::Bottom, LinkSide::Left];
+
+    /// Côté gauche ou droit : le lien en part à l'horizontale
+    pub fn is_horizontal(self) -> bool {
+        matches!(self, LinkSide::Left | LinkSide::Right)
+    }
+
+    /// Direction vers l'extérieur de l'élément
+    pub fn normal(self) -> (f64, f64) {
+        match self {
+            LinkSide::Top => (0.0, -1.0),
+            LinkSide::Right => (1.0, 0.0),
+            LinkSide::Bottom => (0.0, 1.0),
+            LinkSide::Left => (-1.0, 0.0),
+        }
+    }
+}
+
 /// Lit une valeur d'énumération ; tout ce qui ne se lit pas (valeur inconnue, mauvais type) donne la
 /// valeur par défaut. Équivalent de `(try? c.decode(…)) ?? défaut` en Swift.
 fn lenient<'de, D, T>(deserializer: D) -> Result<T, D::Error>
@@ -308,6 +338,12 @@ pub struct Connection {
     pub color: ItemColor,
     #[serde(default)]
     pub label: String,
+    /// Côtés choisis à la main (`None` : côtés calculés par Nuvora, qui se font face). Absents des fichiers
+    /// de la version Swift, qui les ignore à la lecture et les perd si elle réenregistre le canvas.
+    #[serde(rename = "fromSide", default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_opt")]
+    pub from_side: Option<LinkSide>,
+    #[serde(rename = "toSide", default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_opt")]
+    pub to_side: Option<LinkSide>,
 }
 
 impl Connection {
@@ -320,6 +356,8 @@ impl Connection {
             style: LinkStyle::Solid,
             color: ItemColor::Plain,
             label: String::new(),
+            from_side: None,
+            to_side: None,
         }
     }
 }

@@ -2,9 +2,15 @@
 import type { Id } from "./Id";
 import type { ItemColor } from "./ItemColor";
 import type { LinkDirection } from "./LinkDirection";
+import type { LinkSide } from "./LinkSide";
 import type { LinkStyle } from "./LinkStyle";
 
 /**
  * Lien entre deux éléments.
  */
-export type Connection = { id: Id, from: Id, to: Id, direction: LinkDirection, style: LinkStyle, color: ItemColor, label: string, };
+export type Connection = { id: Id, from: Id, to: Id, direction: LinkDirection, style: LinkStyle, color: ItemColor, label: string, 
+/**
+ * Côtés choisis à la main (`None` : côtés calculés par Nuvora, qui se font face). Absents des fichiers
+ * de la version Swift, qui les ignore à la lecture et les perd si elle réenregistre le canvas.
+ */
+fromSide?: LinkSide, toSide?: LinkSide, };

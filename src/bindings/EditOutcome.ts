@@ -10,6 +10,6 @@ export type EditOutcome = {
  */
 changed: boolean, 
 /**
- * Lien créé, à sélectionner
+ * Lien à sélectionner : celui qui vient d'être créé, ou le lien existant qu'on a retracé
  */
-createdLink: Id | null, };
+selectedLink: Id | null, };

@@ -1,3 +1,4 @@
+import type { LinkSide } from "../../bindings/LinkSide";
 import type { Rect } from "../../bindings/Rect";
 import type { Viewport } from "../../bindings/Viewport";
 
@@ -143,6 +144,72 @@ export function connectionCurve(a: Box, b: Box, minTension = 30): Curve {
     control1: { x: start.x, y: start.y + (down ? k : -k) },
     control2: { x: end.x, y: end.y + (down ? -k : k) },
   };
+}
+
+/** Milieu d'un côté, où un lien s'accroche (`anchor_point`) */
+export function anchorPoint(b: Box, side: LinkSide): Point {
+  switch (side) {
+    case "top":
+      return { x: midX(b), y: b.y };
+    case "right":
+      return { x: maxX(b), y: midY(b) };
+    case "bottom":
+      return { x: midX(b), y: maxY(b) };
+    case "left":
+      return { x: b.x, y: midY(b) };
+  }
+}
+
+export const LINK_SIDES: LinkSide[] = ["top", "right", "bottom", "left"];
+
+const NORMALS: Record<LinkSide, Point> = { top: { x: 0, y: -1 }, right: { x: 1, y: 0 }, bottom: { x: 0, y: 1 }, left: { x: -1, y: 0 } };
+
+/** Côtés qui se font face, ceux que choisit `connectionCurve` (`ConnectionCurve::facing_sides`) */
+export function facingSides(a: Box, b: Box): [LinkSide, LinkSide] {
+  const dx = midX(b) - midX(a);
+  const dy = midY(b) - midY(a);
+  if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ["right", "left"] : ["left", "right"];
+  return dy >= 0 ? ["bottom", "top"] : ["top", "bottom"];
+}
+
+/**
+ * Courbe d'un lien dont les côtés ont pu être choisis à la main (`ConnectionCurve::anchored`). Côté absent :
+ * celui qui fait face ; aucun côté choisi : exactement `connectionCurve`.
+ */
+export function anchoredCurve(a: Box, b: Box, fromSide: LinkSide | null, toSide: LinkSide | null, minTension = 30): Curve {
+  if (!fromSide && !toSide) return connectionCurve(a, b, minTension);
+  const [autoFrom, autoTo] = facingSides(a, b);
+  const s1 = fromSide ?? autoFrom;
+  const s2 = toSide ?? autoTo;
+  const start = anchorPoint(a, s1);
+  const end = anchorPoint(b, s2);
+  const tension = (side: LinkSide) => {
+    const gap = side === "left" || side === "right" ? end.x - start.x : end.y - start.y;
+    return Math.max(Math.abs(gap) * 0.5, minTension);
+  };
+  const [k1, k2] = [tension(s1), tension(s2)];
+  const [n1, n2] = [NORMALS[s1], NORMALS[s2]];
+  return {
+    start,
+    end,
+    control1: { x: start.x + n1.x * k1, y: start.y + n1.y * k1 },
+    control2: { x: end.x + n2.x * k2, y: end.y + n2.y * k2 },
+  };
+}
+
+/** Côté dont le point d'accroche est le plus proche, s'il est à moins de `radius` */
+export function nearestSide(b: Box, p: Point, radius: number): LinkSide | null {
+  let best: LinkSide | null = null;
+  let bestDistance = radius;
+  for (const side of LINK_SIDES) {
+    const a = anchorPoint(b, side);
+    const d = Math.hypot(a.x - p.x, a.y - p.y);
+    if (d <= bestDistance) {
+      best = side;
+      bestDistance = d;
+    }
+  }
+  return best;
 }
 
 export function pointAt(c: Curve, t: number): Point {

@@ -1,8 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { Id } from "../../bindings/Id";
+import type { LinkSide } from "../../bindings/LinkSide";
 import { useCanvasStore } from "./canvasStore";
-import { box, connectionCurve, linkShape, maxX, maxY, midX, midY, type Box } from "./geometry";
+import { LINK_SIDES, anchorPoint, anchoredCurve, box, linkShape, maxX, maxY, midX, midY, type Box } from "./geometry";
 import { indexScene } from "./sceneIndex";
 
 // Ce qui se dessine par-dessus les éléments, dans le calque du canvas : cadre de sélection, poignées de
@@ -73,9 +74,14 @@ export function SelectionLayer() {
       {selected.map((item) => outline(item, false))}
       {single && <ResizeHandles item={single} frame={frameOf(single)} zoom={zoom} />}
       {source && <ConnectHandles id={source.id} frame={frameOf(source)} zoom={zoom} title={t("Tirer vers un autre élément pour les relier")} />}
+      {gesture.pending && gesture.target && index.byId.get(gesture.target) && (
+        <AnchorPoints frame={frameOf(index.byId.get(gesture.target)!)} active={gesture.targetSide} zoom={zoom} />
+      )}
       {gesture.pending && (
         <PendingLink
           from={frameOf(index.byId.get(gesture.pending.from)!)}
+          fromSide={gesture.targetSide ? gesture.pending.fromSide : null}
+          toSide={gesture.targetSide}
           to={
             gesture.target && index.byId.get(gesture.target)
               ? frameOf(index.byId.get(gesture.target)!)
@@ -148,19 +154,20 @@ function ResizeHandles({ item, frame, zoom }: { item: CanvasItem; frame: Box; zo
 function ConnectHandles({ id, frame, zoom, title }: { id: Id; frame: Box; zoom: number; title: string }) {
   const zone = 22 / zoom;
   const offset = 11 / zoom;
-  const points = [
-    { x: maxX(frame) + offset, y: midY(frame) },
-    { x: frame.x - offset, y: midY(frame) },
-    { x: midX(frame), y: frame.y - offset },
-    { x: midX(frame), y: maxY(frame) + offset },
+  const points: { side: LinkSide; x: number; y: number }[] = [
+    { side: "right", x: maxX(frame) + offset, y: midY(frame) },
+    { side: "left", x: frame.x - offset, y: midY(frame) },
+    { side: "top", x: midX(frame), y: frame.y - offset },
+    { side: "bottom", x: midX(frame), y: maxY(frame) + offset },
   ];
   return (
     <>
-      {points.map((p, i) => (
+      {points.map((p) => (
         <div
-          key={i}
+          key={p.side}
           className="connect-handle"
           data-connect={id}
+          data-side={p.side}
           data-hover-id={id}
           title={title}
           style={
@@ -179,10 +186,45 @@ function ConnectHandles({ id, frame, zoom, title }: { id: Id; frame: Box; zoom: 
   );
 }
 
+/** Points d'accroche de la carte visée par le lien en cours : lâcher sur l'un d'eux fixe les côtés */
+function AnchorPoints({ frame, active, zoom }: { frame: Box; active: LinkSide | null; zoom: number }) {
+  return (
+    <>
+      {LINK_SIDES.map((side) => {
+        const p = anchorPoint(frame, side);
+        const size = (side === active ? 12 : 8) / zoom;
+        return (
+          <div
+            key={side}
+            className={`anchor-point ${side === active ? "active" : ""}`}
+            style={{ transform: `translate(${p.x - size / 2}px, ${p.y - size / 2}px)`, width: size, height: size, borderWidth: 1.5 / zoom }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
 /** Lien en train d'être tiré, avec le type des prochains liens */
-function PendingLink({ from, to, zoom, atStart, atEnd }: { from: Box; to: Box; zoom: number; atStart: boolean; atEnd: boolean }) {
+function PendingLink({
+  from,
+  to,
+  fromSide,
+  toSide,
+  zoom,
+  atStart,
+  atEnd,
+}: {
+  from: Box;
+  to: Box;
+  fromSide: LinkSide | null;
+  toSide: LinkSide | null;
+  zoom: number;
+  atStart: boolean;
+  atEnd: boolean;
+}) {
   const arrow = 16 / zoom;
-  const shape = linkShape(connectionCurve(from, to, 30 / zoom), arrow, atStart, atEnd);
+  const shape = linkShape(anchoredCurve(from, to, fromSide, toSide, 30 / zoom), arrow, atStart, atEnd);
   return (
     <svg className="links pending-link" width="1" height="1" aria-hidden>
       <path d={shape.line} fill="none" strokeWidth={2 / zoom} strokeLinecap="round" />

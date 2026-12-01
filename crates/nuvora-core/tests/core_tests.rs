@@ -28,6 +28,32 @@ fn curve_leaves_from_facing_sides() {
 }
 
 #[test]
+fn anchored_curve_matches_between_when_sides_are_the_facing_ones() {
+    let a = Rect::new(0.0, 0.0, 100.0, 50.0);
+    let b = Rect::new(300.0, 120.0, 100.0, 50.0);
+    assert_eq!(ConnectionCurve::anchored(&a, &b, None, None, 30.0), ConnectionCurve::between(&a, &b));
+    let (s1, s2) = ConnectionCurve::facing_sides(&a, &b);
+    assert_eq!((s1, s2), (LinkSide::Right, LinkSide::Left));
+    assert_eq!(ConnectionCurve::anchored(&a, &b, Some(s1), Some(s2), 30.0), ConnectionCurve::between(&a, &b));
+}
+
+#[test]
+fn anchored_curve_leaves_and_arrives_on_the_chosen_sides() {
+    let a = Rect::new(0.0, 0.0, 100.0, 50.0);
+    let b = Rect::new(300.0, 0.0, 100.0, 50.0);
+    // Du bas de a vers le haut de b : départ vers le bas, arrivée par le haut (vers le bas)
+    let c = ConnectionCurve::anchored(&a, &b, Some(LinkSide::Bottom), Some(LinkSide::Top), 30.0);
+    assert_eq!(c.start, Point::new(50.0, 50.0));
+    assert_eq!(c.end, Point::new(350.0, 0.0));
+    assert!(c.control1.y > c.start.y && c.control1.x == c.start.x);
+    assert!(c.control2.y < c.end.y && c.control2.x == c.end.x);
+    assert!((c.end_angle() - std::f64::consts::FRAC_PI_2).abs() < 0.001);
+    // Un seul côté choisi : l'autre est celui qui fait face
+    let half = ConnectionCurve::anchored(&a, &b, Some(LinkSide::Top), None, 30.0);
+    assert_eq!(half.end, Point::new(300.0, 25.0));
+}
+
+#[test]
 fn transform_round_trip() {
     let t = CanvasTransform::new(Point::new(40.0, -20.0), 2.0);
     let p = Point::new(13.0, 7.0);

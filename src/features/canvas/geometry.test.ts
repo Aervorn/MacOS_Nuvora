@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_ZOOM,
   MIN_ZOOM,
+  anchoredCurve,
   box,
   connectionCurve,
   endAngle,
@@ -9,6 +10,7 @@ import {
   gridScreenStep,
   intersects,
   linkShape,
+  nearestSide,
   pointAt,
   startAngle,
   subCurve,
@@ -81,6 +83,33 @@ describe("géométrie du canvas", () => {
     expect(Math.hypot(lineEnd.x - c.end.x, lineEnd.y - c.end.y)).toBeCloseTo(size, 3);
     // Sans flèche, le trait va jusqu'au bout
     expect(linkShape(c, size, false, false).endArrow).toBeNull();
+  });
+
+  it("courbe ancrée : identique à l'automatique avec les côtés qui se font face", () => {
+    const a = { x: 0, y: 0, width: 100, height: 50 };
+    const b = { x: 300, y: 120, width: 100, height: 50 };
+    expect(anchoredCurve(a, b, null, null)).toEqual(connectionCurve(a, b));
+    expect(anchoredCurve(a, b, "right", "left")).toEqual(connectionCurve(a, b));
+  });
+
+  it("courbe ancrée : part et arrive par les côtés choisis (mêmes cas que core_tests.rs)", () => {
+    const a = { x: 0, y: 0, width: 100, height: 50 };
+    const b = { x: 300, y: 0, width: 100, height: 50 };
+    const c = anchoredCurve(a, b, "bottom", "top");
+    expect(c.start).toEqual({ x: 50, y: 50 });
+    expect(c.end).toEqual({ x: 350, y: 0 });
+    expect(c.control1.x).toBe(c.start.x);
+    expect(c.control1.y).toBeGreaterThan(c.start.y);
+    expect(c.control2.y).toBeLessThan(c.end.y);
+    expect(Math.abs(endAngle(c) - Math.PI / 2)).toBeLessThan(0.001);
+    expect(anchoredCurve(a, b, "top", null).end).toEqual({ x: 300, y: 25 });
+  });
+
+  it("point d'accroche le plus proche, dans un rayon", () => {
+    const b = { x: 0, y: 0, width: 200, height: 100 };
+    expect(nearestSide(b, { x: 105, y: -4 }, 16)).toBe("top");
+    expect(nearestSide(b, { x: 196, y: 52 }, 16)).toBe("right");
+    expect(nearestSide(b, { x: 100, y: 50 }, 16)).toBeNull();
   });
 
   it("aller-retour écran ↔ canvas", () => {

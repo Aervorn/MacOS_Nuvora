@@ -5,6 +5,7 @@ import type { CanvasScene } from "../../bindings/CanvasScene";
 import type { Id } from "../../bindings/Id";
 import type { ItemColor } from "../../bindings/ItemColor";
 import type { LinkDirection } from "../../bindings/LinkDirection";
+import type { LinkSide } from "../../bindings/LinkSide";
 import type { LinkStyle } from "../../bindings/LinkStyle";
 import type { OpenedSession } from "../../bindings/OpenedSession";
 import type { Viewport } from "../../bindings/Viewport";
@@ -32,15 +33,17 @@ export interface Gesture {
   frames: Map<Id, Box> | null;
   /** Conteneur où tomberait l'élément déplacé */
   dropContainer: Id | null;
-  /** Lien en train d'être tiré : élément de départ et position du pointeur (canvas) */
-  pending: { from: Id; point: Point } | null;
+  /** Lien en train d'être tiré : élément de départ, côté de la poignée « + », position du pointeur (canvas) */
+  pending: { from: Id; fromSide: LinkSide; point: Point } | null;
   /** Élément visé par le lien en cours */
   target: Id | null;
+  /** Point d'accroche visé sur l'élément d'arrivée : lien aux côtés choisis à la main (sinon automatique) */
+  targetSide: LinkSide | null;
   /** Rectangle de sélection, en coordonnées de l'écran */
   marquee: Box | null;
 }
 
-const NO_GESTURE: Gesture = { frames: null, dropContainer: null, pending: null, target: null, marquee: null };
+const NO_GESTURE: Gesture = { frames: null, dropContainer: null, pending: null, target: null, targetSide: null, marquee: null };
 
 /** Type des prochains liens (le choix dans la barre d'outils arrive à l'étape 5 ; défauts de la version Swift) */
 export interface LinkDefaults {
@@ -286,7 +289,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
           selectedLink: selectedLink && links.has(selectedLink) ? selectedLink : null,
           saveError: null,
         });
-        if (outcome.createdLink) set({ selectedLink: outcome.createdLink, selection: NO_SELECTION });
+        if (outcome.selectedLink) set({ selectedLink: outcome.selectedLink, selection: NO_SELECTION });
         if (outcome.changed) {
           contentSaved = true;
           scheduleSave();
