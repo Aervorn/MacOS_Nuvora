@@ -8,6 +8,7 @@ import { CanvasScreen } from "../features/canvas/CanvasScreen";
 import { ImportBanner } from "../features/migration/ImportBanner";
 import { CommandPalette } from "../features/palette/CommandPalette";
 import { IconPicker } from "../features/library/IconPicker";
+import { SettingsScreen } from "../features/settings/SettingsScreen";
 
 /** Coque de l'app : barre latérale + zone principale (le canvas ouvert, ou un état vide / illisible). */
 export function App() {
@@ -18,19 +19,24 @@ export function App() {
   const dismiss = useAppStore((s) => s.dismiss);
   const info = useAppStore((s) => s.info);
   const opened = useAppStore((s) => s.opened);
+  const settingsOpen = useAppStore((s) => s.settingsOpen);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   // Raccourcis de l'app (menus « Fichier » et « Présentation » de la version Swift), valables partout, même
-  // pendant une saisie : ⌘K palette, ⌘N nouveau canvas, ⇧⌘N nouveau dossier
+  // pendant une saisie : ⌘K palette, ⌘N nouveau canvas, ⇧⌘N nouveau dossier, ⌘, réglages
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
       const letter = e.key.length === 1 ? e.key.toLowerCase() : "";
       const app = useAppStore.getState();
       if (letter === "k" && !e.shiftKey) app.setPalette(!app.paletteOpen);
+      else if (e.key === "," && !e.shiftKey) {
+        app.setPalette(false);
+        app.setSettingsOpen(!app.settingsOpen);
+      }
       else if (letter === "n" && !app.paletteOpen) {
         if (e.shiftKey) void app.newFolder(null);
         else void app.newCanvas();
@@ -58,9 +64,15 @@ export function App() {
             </div>
           )}
         </div>
-        {opened ? <CanvasScreen /> : <div className="titlebar-space" data-tauri-drag-region />}
-        {!opened && <CanvasOverview />}
-        {info && !opened && (
+        {settingsOpen ? (
+          <SettingsScreen />
+        ) : opened ? (
+          <CanvasScreen />
+        ) : (
+          <div className="titlebar-space" data-tauri-drag-region />
+        )}
+        {!opened && !settingsOpen && <CanvasOverview />}
+        {info && !opened && !settingsOpen && (
           <footer className="version-footer muted">
             Nuvora {info.version} · nuvora-core {info.coreVersion} · <span className="mono">{info.dataDir}</span>
           </footer>

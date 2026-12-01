@@ -14,6 +14,8 @@ import type { Viewport } from "../../bindings/Viewport";
 import { GRID_STEP, box, centeredOn, fitting, toWorld, union, zoomed, type Box, type Point, type Size } from "./geometry";
 import { snapped } from "./sceneIndex";
 import { indexScene } from "./sceneIndex";
+import { updateSettings, useSettingsStore } from "../../app/settings";
+import type { Settings } from "../../bindings/Settings";
 
 // État du canvas ouvert, côté page (`CanvasStore.swift` sans le document) : la scène à dessiner, la vue,
 // la sélection et le geste en cours. Le document reste dans Rust : un geste s'anime ici (`gesture`), puis
@@ -32,16 +34,6 @@ export type AutosaveMode = number;
 export const AUTOSAVE_CONTINUOUS = 0;
 export const AUTOSAVE_OFF = -1;
 export const AUTOSAVE_CHOICES: AutosaveMode[] = [AUTOSAVE_CONTINUOUS, 1, 2, 5, 10, 15, 30, AUTOSAVE_OFF];
-const AUTOSAVE_KEY = "save.autosaveMinutes";
-
-function readAutosave(): AutosaveMode {
-  try {
-    const value = Number(localStorage.getItem(AUTOSAVE_KEY));
-    return AUTOSAVE_CHOICES.includes(value) ? value : AUTOSAVE_CONTINUOUS;
-  } catch {
-    return AUTOSAVE_CONTINUOUS;
-  }
-}
 /** Après le dernier mouvement, le calque redevient net (voir `.world.moving` dans canvas.css) */
 const SETTLE_DELAY = 150;
 
@@ -89,16 +81,7 @@ export interface LinkDefaults {
   color: ItemColor;
 }
 
-const LINK_DEFAULTS_KEY = "links.defaults";
-
-function readLinkDefaults(): LinkDefaults {
-  const fallback: LinkDefaults = { direction: "forward", style: "solid", color: "plain" };
-  try {
-    return { ...fallback, ...(JSON.parse(localStorage.getItem(LINK_DEFAULTS_KEY) ?? "{}") as Partial<LinkDefaults>) };
-  } catch {
-    return fallback;
-  }
-}
+const DEFAULT_LINK: LinkDefaults = { direction: "forward", style: "solid", color: "plain" };
 
 /** Menu contextuel ouvert sur le canvas : un élément ou un lien */
 export interface CanvasMenu {
@@ -108,16 +91,6 @@ export interface CanvasMenu {
   id: Id;
 }
 
-const INSPECTOR_KEY = "canvas.showInspector";
-
-function readFlag(key: string, fallback: boolean): boolean {
-  try {
-    const value = localStorage.getItem(key);
-    return value === null ? fallback : value === "1";
-  } catch {
-    return fallback;
-  }
-}
 
 /** Taille d'un nouveau conteneur (Swift : 480 × 320) */
 export const NEW_CONTAINER_SIZE = { width: 480, height: 320 };
@@ -159,7 +132,7 @@ interface CanvasState {
   /** Élément survolé (poignées de lien) */
   hovered: Id | null;
   gesture: Gesture;
-  /** Magnétisme de la grille (réglage de l'étape 5 ; désactivé par défaut, comme en Swift) */
+  /** Magnétisme de la grille (réglage « Aligner les éléments sur la grille », désactivé par défaut) */
   snapToGrid: boolean;
   linkDefaults: LinkDefaults;
 
@@ -396,19 +369,19 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     saveError: null,
     unsaved: false,
     lastSaved: null,
-    autosave: readAutosave(),
+    autosave: AUTOSAVE_CONTINUOUS,
     history: { undo: null, redo: null },
     editing: null,
     draft: "",
     menu: null,
     labelEditing: null,
-    showInspector: readFlag(INSPECTOR_KEY, false),
+    showInspector: false,
     selection: NO_SELECTION,
     selectedLink: null,
     hovered: null,
     gesture: NO_GESTURE,
     snapToGrid: false,
-    linkDefaults: readLinkDefaults(),
+    linkDefaults: DEFAULT_LINK,
 
     open: (opened) => {
       clearTimeout(saveTimer);
@@ -524,11 +497,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     },
 
     setAutosave: (mode) => {
-      try {
-        localStorage.setItem(AUTOSAVE_KEY, String(mode));
-      } catch {
-        // Stockage indisponible : le choix vaut jusqu'à la fermeture
-      }
+      updateSettings({ autosaveMinutes: mode });
       set({ autosave: mode });
       // Le nouveau réglage s'applique à ce qui attend d'être enregistré
       clearTimeout(saveTimer);
@@ -684,11 +653,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
     setLinkDefaults: (patch) => {
       const linkDefaults = { ...get().linkDefaults, ...patch };
-      try {
-        localStorage.setItem(LINK_DEFAULTS_KEY, JSON.stringify(linkDefaults));
-      } catch {
-        // Stockage indisponible : le choix vaut jusqu'à la fermeture
-      }
+      updateSettings({ linkDirection: linkDefaults.direction, linkStyle: linkDefaults.style, linkColor: linkDefaults.color });
       set({ linkDefaults });
       const selected = get().selectedLink;
       if (selected) get().updateLink(selected, patch);
@@ -757,11 +722,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     detachShared: (id) => void get().edit({ type: "detachShared", id }),
     toggleInspector: () => {
       const showInspector = !get().showInspector;
-      try {
-        localStorage.setItem(INSPECTOR_KEY, showInspector ? "1" : "0");
-      } catch {
-        // Stockage indisponible : le choix vaut jusqu'à la fermeture
-      }
+      updateSettings({ showInspector });
       set({ showInspector });
     },
     focus: (id) => {
@@ -816,3 +777,22 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
 /** Petite forme lisible du zoom : « 125 % » */
 export const zoomLabel = (zoom: number) => `${Math.round(zoom * 100)} %`;
+
+/** Réglages qui concernent le canvas (`settings.json`) : repris ici au lancement et à chaque changement,
+ *  qu'il vienne des réglages ou de la barre d'outils du canvas */
+function syncFromSettings(settings: Settings | null) {
+  if (!settings) return;
+  const canvas = useCanvasStore.getState();
+  const link = canvas.linkDefaults;
+  const patch: Partial<CanvasState> = {};
+  if (canvas.showInspector !== settings.showInspector) patch.showInspector = settings.showInspector;
+  if (canvas.snapToGrid !== settings.snapToGrid) patch.snapToGrid = settings.snapToGrid;
+  if (link.direction !== settings.linkDirection || link.style !== settings.linkStyle || link.color !== settings.linkColor)
+    patch.linkDefaults = { direction: settings.linkDirection, style: settings.linkStyle, color: settings.linkColor };
+  if (Object.keys(patch).length) useCanvasStore.setState(patch);
+  // Par `setAutosave` : ce qui attend d'être enregistré suit le nouveau réglage
+  if (canvas.autosave !== settings.autosaveMinutes) canvas.setAutosave(settings.autosaveMinutes);
+}
+
+useSettingsStore.subscribe((state) => syncFromSettings(state.settings));
+syncFromSettings(useSettingsStore.getState().settings);

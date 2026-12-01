@@ -29,3 +29,22 @@ pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
 pub fn swift_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(application_support(app)?.join(SWIFT_FOLDER))
 }
+
+/// `~/Library/Preferences`
+fn preferences(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().home_dir().map_err(|e| e.to_string())?.join("Library/Preferences"))
+}
+
+/// Préférences de la version Swift (`UserDefaults`), lues au premier lancement pour reprendre ses réglages
+pub fn swift_prefs(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(preferences(app)?.join("io.github.aervorn.nuvora.plist"))
+}
+
+/// Préférences globales de macOS (`NSFileViewer` : remplaçant du Finder)
+pub fn global_prefs(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(preferences(app)?.join(".GlobalPreferences.plist"))
+}
+
+pub fn home_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().home_dir().map_err(|e| e.to_string())
+}

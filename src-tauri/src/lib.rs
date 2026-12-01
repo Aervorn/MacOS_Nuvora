@@ -11,6 +11,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(commands::LibraryState::default())
+        .manage(commands::SettingsState::default())
         .invoke_handler(tauri::generate_handler![
             commands::library_load,
             commands::library_get,
@@ -45,6 +46,11 @@ pub fn run() {
             commands::container_insert,
             commands::canvas_import_icon,
             commands::library_icon,
+            commands::settings_load,
+            commands::settings_save,
+            commands::font_families,
+            commands::file_manager_info,
+            commands::reveal_path,
             commands::swift_import,
             commands::dev_create_stress_canvas,
         ])

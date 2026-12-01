@@ -16,6 +16,8 @@ import type { LibraryFolder } from "../bindings/LibraryFolder";
 import type { LibraryIndex } from "../bindings/LibraryIndex";
 import type { MarkdownBlock } from "../bindings/MarkdownBlock";
 import type { LoadReport } from "../bindings/LoadReport";
+import type { LoadedSettings } from "../bindings/LoadedSettings";
+import type { Settings } from "../bindings/Settings";
 import type { OpenedSession } from "../bindings/OpenedSession";
 import type { SavedCanvas } from "../bindings/SavedCanvas";
 import type { SourceStatus } from "../bindings/SourceStatus";
@@ -35,6 +37,14 @@ export interface LibraryLoaded {
   report: LoadReport;
   /** Bibliothèque de la version Swift, lue sans rien modifier */
   swift: SourceStatus;
+}
+
+/** App qui montre les fichiers (`file_manager_info`) */
+export interface FileManagerInfo {
+  /** App utilisée avec les réglages actuels (« Finder », « Path Finder »…) */
+  name: string;
+  /** Remplaçant du Finder déclaré dans macOS (`null` : aucun) */
+  detected: string | null;
 }
 
 export interface SwiftImported {
@@ -102,6 +112,15 @@ export const ipc = {
       indépendante. Les deux canvas sont enregistrés d'abord, côté Rust ; renvoie la nouvelle scène */
   containerInsert: (sourceCanvas: Id, container: Id, target: Id, linked: boolean, center: { x: number; y: number }) =>
     invoke<Edited>("container_insert", { sourceCanvas, container, target, linked, centerX: center.x, centerY: center.y }),
+
+  /** Réglages (`settings.json`) ; au premier lancement, ceux de la version Swift */
+  settingsLoad: () => invoke<LoadedSettings>("settings_load"),
+  settingsSave: (settings: Settings) => invoke<void>("settings_save", { settings }),
+  /** Familles de polices installées sur le Mac */
+  fontFamilies: () => invoke<string[]>("font_families"),
+  fileManagerInfo: () => invoke<FileManagerInfo>("file_manager_info"),
+  /** Montre un fichier ou un dossier dans le Finder, ou dans l'app choisie pour le remplacer */
+  revealPath: (path: string) => invoke<void>("reveal_path", { path }),
 
   swiftImport: (replace: boolean, language: Language) => invoke<SwiftImported>("swift_import", { replace, language }),
 

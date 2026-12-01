@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { CollapsedSummary } from "../../bindings/CollapsedSummary";
 import type { Id } from "../../bindings/Id";
+import { useSettings } from "../../app/settings";
 import { useCanvasStore } from "./canvasStore";
 import { ConnectionsLayer } from "./ConnectionsLayer";
 import { CULL_MARGIN, box, gridScreenStep, inset, intersects, visibleWorld } from "./geometry";
@@ -14,12 +15,12 @@ import { useCanvasPointer } from "./useCanvasPointer";
 // coordonnées du canvas et ne bougent pas quand on fait défiler. Seuls les éléments dans la vue (plus une
 // marge de 200 points d'écran) sont dessinés.
 
-export type GridStyle = "dots" | "lines" | "plain";
-
 const NO_SUMMARIES = new Map<Id, CollapsedSummary>();
 
-export function CanvasSurface({ gridStyle = "dots" }: { gridStyle?: GridStyle }) {
+export function CanvasSurface() {
   const ref = useRef<HTMLDivElement>(null);
+  // Fond : points, quadrillage ou uni (réglage « Fond »)
+  const gridStyle = useSettings((s) => s.gridStyle);
   const scene = useCanvasStore((s) => s.scene);
   const viewport = useCanvasStore((s) => s.viewport);
   const viewSize = useCanvasStore((s) => s.viewSize);

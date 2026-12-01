@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { FolderPlus, Hand, HardDrive, MousePointer2, PanelRight, RefreshCw, Scan, Search, Smile, SquareDashed, SquarePlus, StickyNote, FilePlus } from "lucide-react";
+import { FolderPlus, Settings, Hand, HardDrive, MousePointer2, PanelRight, RefreshCw, Scan, Search, Smile, SquareDashed, SquarePlus, StickyNote, FilePlus } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ipc } from "../../lib/ipc";
 import type { CanvasEntry } from "../../bindings/CanvasEntry";
@@ -94,8 +93,9 @@ function Palette() {
         id: "data",
         title: t("Afficher le dossier des données"),
         icon: <HardDrive {...ICON} />,
-        run: () => void revealItemInDir(info.dataDir),
+        run: () => void ipc.revealPath(info.dataDir),
       });
+    commands.push({ id: "settings", title: t("Réglages…"), icon: <Settings {...ICON} />, shortcut: "⌘,", run: () => app().setSettingsOpen(true) });
 
     const result = commands.filter((c) => !text || standardContains(c.title, text));
     if (!index) return result;

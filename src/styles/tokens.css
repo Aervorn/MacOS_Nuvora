@@ -1,10 +1,15 @@
-/* Variables de l'interface. Toutes les couleurs passent par ici, pour que les thèmes suivent
-   (clair, sombre, et à l'étape 5 les thèmes de la version Swift : Aurore, Océan, Forêt, Crépuscule, Rose, Graphite). */
+/* Variables de l'interface. Toutes les couleurs passent par ici, pour que l'apparence et les thèmes suivent.
+   Clair ou sombre : chaque couleur est écrite `light-dark(clair, sombre)` et `color-scheme` choisit, d'après le
+   réglage « Apparence » (`data-appearance` sur <html>, posé par `app/settings.ts`). Le thème de couleur
+   remplace `--accent` ; les polices choisies remplacent `--font-ui` et `--font-canvas`. */
 
 :root {
   color-scheme: light dark;
 
-  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  --font-system: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  /* Police de l'interface, et celle des notes, titres de conteneurs et libellés de liens */
+  --font-ui: var(--font-system);
+  --font-canvas: var(--font-system);
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   --radius-s: 6px;
@@ -17,14 +22,14 @@
   /* Accent : couleur de macOS par défaut (thème « Couleur de macOS ») */
   --accent: AccentColor;
 
-  --bg: #ffffff;
-  --bg-sidebar: rgba(246, 246, 248, 0.86);
-  --bg-elevated: #f5f5f7;
-  --text: #1d1d1f;
-  --text-secondary: #6e6e73;
-  --separator: rgba(0, 0, 0, 0.1);
-  --hover: rgba(0, 0, 0, 0.05);
-  --danger: #d70015;
+  --bg: light-dark(#ffffff, #1e1e20);
+  --bg-sidebar: light-dark(rgba(246, 246, 248, 0.86), rgba(40, 40, 44, 0.86));
+  --bg-elevated: light-dark(#f5f5f7, #2a2a2d);
+  --text: light-dark(#1d1d1f, #f5f5f7);
+  --text-secondary: light-dark(#6e6e73, #a1a1a6);
+  --separator: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+  --hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.06));
+  --danger: light-dark(#d70015, #ff453a);
 
   /* Teintes des éléments et des liens (ItemColor.tint de la version Swift : volontairement sourdes) */
   --item-yellow: #d9b85c;
@@ -38,14 +43,14 @@
   --item-gray: #9499a1;
 
   /* Canvas (Surface de la version Swift) */
-  --canvas-bg: #f6f5f4;
-  --panel: #f0efed;
-  --card: #ffffff;
-  --card-border: rgba(0, 0, 0, 0.11);
+  --canvas-bg: light-dark(#f6f5f4, #161719);
+  --panel: light-dark(#f0efed, #1d1e20);
+  --card: light-dark(#ffffff, #26282b);
+  --card-border: light-dark(rgba(0, 0, 0, 0.11), rgba(255, 255, 255, 0.1));
   /* Points et lignes de la grille, liens sans couleur */
-  --grid-dot: rgba(0, 0, 0, 0.11);
-  --grid-line: rgba(0, 0, 0, 0.05);
-  --link-plain: rgba(0, 0, 0, 0.5);
+  --grid-dot: light-dark(rgba(0, 0, 0, 0.11), rgba(255, 255, 255, 0.11));
+  --grid-line: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
+  --link-plain: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.5));
   --shadow-float: 0 5px 14px rgba(0, 0, 0, 0.22);
   --shadow-minimap: 0 4px 10px rgba(0, 0, 0, 0.18);
   --backdrop: rgba(0, 0, 0, 0.18);
@@ -54,23 +59,18 @@
   --shadow-panel: 0 10px 24px rgba(0, 0, 0, 0.28);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1e1e20;
-    --bg-sidebar: rgba(40, 40, 44, 0.86);
-    --bg-elevated: #2a2a2d;
-    --text: #f5f5f7;
-    --text-secondary: #a1a1a6;
-    --separator: rgba(255, 255, 255, 0.1);
-    --hover: rgba(255, 255, 255, 0.06);
-    --danger: #ff453a;
+/* Apparence forcée (réglages) ; sans elle, celle de macOS */
+:root[data-appearance="light"] {
+  color-scheme: light;
+}
 
-    --canvas-bg: #161719;
-    --panel: #1d1e20;
-    --card: #26282b;
-    --card-border: rgba(255, 255, 255, 0.1);
-    --grid-dot: rgba(255, 255, 255, 0.11);
-    --grid-line: rgba(255, 255, 255, 0.05);
-    --link-plain: rgba(255, 255, 255, 0.5);
-  }
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+}
+
+/* Teintes des panneaux des réglages (`SettingsPanel` : bleu, violet, vert) */
+:root {
+  --settings-blue: light-dark(#1f6fd6, #4d9bff);
+  --settings-purple: light-dark(#8a3fd1, #b07cf2);
+  --settings-green: light-dark(#2a9449, #4cc36d);
 }

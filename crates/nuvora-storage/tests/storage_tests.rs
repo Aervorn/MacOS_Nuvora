@@ -278,9 +278,12 @@ fn import_from_swift_never_modifies_the_source() {
     // La destination a déjà son canvas d'accueil : il faut confirmer le remplacement
     let dest = destination.path().join("Nuvora-dev");
     let _ = open(&dest);
+    fs::write(dest.join("settings.json"), br#"{"theme":"rose"}"#).unwrap();
     assert!(import_from(source.path(), &dest, false).is_err());
     let report = import_from(source.path(), &dest, true).unwrap();
     assert!(report.replaced);
+    // Les réglages de la version Tauri restent
+    assert_eq!(fs::read(dest.join("settings.json")).unwrap(), br#"{"theme":"rose"}"#);
     assert_eq!(report.canvas_count, 1);
 
     let imported = open(&dest);

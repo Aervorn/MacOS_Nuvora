@@ -4,9 +4,11 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Hand, MousePointer2, PanelRight, Plus, Scan, SquareDashed, StickyNote, ZoomIn, ZoomOut } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
-import { AUTOSAVE_CHOICES, AUTOSAVE_CONTINUOUS, AUTOSAVE_OFF, useCanvasStore, zoomLabel } from "./canvasStore";
+import { AUTOSAVE_CHOICES, useCanvasStore, zoomLabel } from "./canvasStore";
+import { autosaveLabel } from "./labels";
 import { CanvasSurface } from "./CanvasSurface";
 import { Minimap } from "./Minimap";
+import { useSettings } from "../../app/settings";
 import { CanvasMenus } from "./CanvasMenus";
 import { LinkOptions } from "./LinkOptions";
 import { FullNoteEditor } from "./markdown/FullNoteEditor";
@@ -24,6 +26,7 @@ export function CanvasScreen() {
   const id = useCanvasStore((s) => s.id);
   const viewWidth = useCanvasStore((s) => s.viewSize.width);
   const showInspector = useCanvasStore((s) => s.showInspector);
+  const showMinimap = useSettings((s) => s.showMinimap);
   const name = useAppStore((s) => s.index?.canvases.find((c) => c.id === id)?.name ?? "");
 
   // Fermeture de la fenêtre : enregistré tout de suite ; passage en arrière-plan : seulement si
@@ -85,7 +88,7 @@ export function CanvasScreen() {
           {/* Dans le coin, au niveau de la barre flottante ; remontée quand la place manque */}
           <NoteToolbar />
           <FullNoteEditor />
-          <Minimap raised={viewWidth <= 1180} />
+          {showMinimap && <Minimap raised={viewWidth <= 1180} />}
           <FloatingToolbar />
           <CanvasMenus />
         </div>
@@ -113,7 +116,7 @@ function NoteToolbar() {
 
 /** Voyant d'enregistrement (`saveColor` / `saveStatus` en Swift) : vert enregistré, orange modifications
     en attente, rouge échec. Un clic ouvre un menu : enregistrer maintenant, et le mode d'enregistrement
-    automatique (provisoire : ce choix rejoindra les réglages à l'étape 5). */
+    automatique (le même choix que dans les réglages). */
 function SaveIndicator() {
   const { t } = useTranslation();
   const unsaved = useCanvasStore((s) => s.unsaved);
@@ -131,21 +134,12 @@ function SaveIndicator() {
         ? t("Enregistré à {{time}}", { time: new Date(lastSaved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })
         : t("Enregistré");
 
-  const modeLabel = (mode: number) =>
-    mode === AUTOSAVE_CONTINUOUS
-      ? t("En continu")
-      : mode === AUTOSAVE_OFF
-        ? t("Désactivé")
-        : mode === 1
-          ? t("Toutes les minutes")
-          : t("Toutes les {{count}} minutes", { count: mode });
-
   const items: MenuEntry[] = [
     { label: t("Enregistrer maintenant"), shortcut: "⌘S", action: () => void useCanvasStore.getState().flush() },
     "separator",
     { label: t("Enregistrement automatique"), disabled: true, action: () => undefined },
     ...AUTOSAVE_CHOICES.map((mode) => ({
-      label: modeLabel(mode),
+      label: autosaveLabel(t, mode),
       checked: mode === autosave,
       action: () => useCanvasStore.getState().setAutosave(mode),
     })),

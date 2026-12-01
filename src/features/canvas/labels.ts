@@ -89,3 +89,10 @@ export function displayTitle(t: TFunction, item: CanvasItem, blocks?: MarkdownBl
       return item.originalName ?? kindLabel(t, item.kind);
   }
 }
+
+/** Mode d'enregistrement automatique (`save.autosaveMinutes`) : 0 en continu, -1 désactivé, sinon des minutes */
+export function autosaveLabel(t: TFunction, minutes: number): string {
+  if (minutes === 0) return t("En continu");
+  if (minutes === -1) return t("Désactivé");
+  return minutes === 1 ? t("Toutes les minutes") : t("Toutes les {{count}} minutes", { count: minutes });
+}

@@ -76,6 +76,8 @@ pub fn import_from(source: &Path, destination: &Path, replace: bool) -> Result<I
         return Err("la source et la destination sont le même dossier".into());
     }
     let replaced = has_visible_entries(destination);
+    // Les réglages de la version Tauri ne font pas partie de la bibliothèque : ils restent
+    let settings = fs::read(destination.join("settings.json")).ok();
     if replaced {
         if !replace {
             return Err("le dossier de destination contient déjà des données".into());
@@ -83,6 +85,9 @@ pub fn import_from(source: &Path, destination: &Path, replace: bool) -> Result<I
         move_to_trash(destination)?;
     }
     fs::create_dir_all(destination).map_err(|e| format!("{} : {e}", destination.display()))?;
+    if let Some(settings) = settings {
+        write_atomic(&destination.join("settings.json"), &settings)?;
+    }
     for dir in ["Canvases", "Shared", "Icons"] {
         if source.join(dir).is_dir() {
             copy_dir(&source.join(dir), &destination.join(dir))?;

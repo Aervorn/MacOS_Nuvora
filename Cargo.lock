@@ -2172,7 +2172,9 @@ name = "nuvora-storage"
 version = "0.2.0"
 dependencies = [
  "nuvora-core",
+ "plist",
  "serde",
+ "serde_json",
  "tempfile",
  "trash",
  "ts-rs",

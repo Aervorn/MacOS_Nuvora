@@ -11,8 +11,9 @@ use nuvora_core::{
     CanvasEdit, CanvasEntry, CanvasScene, EditOutcome, HistoryState, Id, InspectTarget, Inspection, ItemColor, LibraryFolder,
     LibraryIndex, Viewport,
 };
+use nuvora_storage::files::{self, FileViewer};
 use nuvora_storage::{
-    import_from, CanvasSession, ContainerRef, ImportReport, Language, Library, LoadReport, OpenedSession,
+    fonts, import_from, CanvasSession, ContainerRef, LoadedSettings, Settings, ImportReport, Language, Library, LoadReport, OpenedSession,
     SavedCanvas, SourceStatus,
 };
 use serde::Serialize;
@@ -401,6 +402,89 @@ pub fn canvas_import_icon(state: State<LibraryState>, id: Id, path: String) -> C
 pub fn library_icon(state: State<LibraryState>, name: String) -> CommandResult<Response> {
     let path = with_library(&state, |lib| lib.icon_path(&name).ok_or_else(|| format!("icône introuvable : {name}")))?;
     std::fs::read(&path).map(Response::new).map_err(|e| format!("{} : {e}", path.display()))
+}
+
+// ── Réglages (étape 5d) ──────────────────────────────────────────────────────
+
+/// Réglages en cours (`settings.json`), gardés ici pour les commandes qui en dépendent (afficher un fichier)
+#[derive(Default)]
+pub struct SettingsState(Mutex<Settings>);
+
+fn settings(state: &State<SettingsState>) -> Settings {
+    state.0.lock().map(|s| s.clone()).unwrap_or_default()
+}
+
+/// Lit les réglages (au lancement, avant d'afficher la page). Au premier lancement, ceux de la version Swift.
+#[tauri::command]
+pub fn settings_load(app: AppHandle, state: State<SettingsState>) -> CommandResult<LoadedSettings> {
+    let loaded = Settings::load(&paths::data_dir(&app)?, Some(&paths::swift_prefs(&app)?))?;
+    *state.0.lock().map_err(|_| "réglages indisponibles")? = loaded.settings.clone();
+    Ok(loaded)
+}
+
+/// Enregistre tous les réglages (la page envoie l'ensemble après chaque changement)
+#[tauri::command]
+pub fn settings_save(app: AppHandle, state: State<SettingsState>, settings: Settings) -> CommandResult<()> {
+    settings.save(&paths::data_dir(&app)?)?;
+    *state.0.lock().map_err(|_| "réglages indisponibles")? = settings;
+    Ok(())
+}
+
+/// Familles de polices installées sur le Mac
+#[tauri::command]
+pub async fn font_families(app: AppHandle) -> CommandResult<Vec<String>> {
+    let dirs = fonts::font_dirs(&paths::home_dir(&app)?);
+    // Quelques centaines de fichiers : hors du fil principal
+    tauri::async_runtime::spawn_blocking(move || fonts::families(&dirs)).await.map_err(|e| e.to_string())
+}
+
+/// App qui montre les fichiers, pour les réglages et les libellés « Afficher dans … »
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileManagerInfo {
+    /// App utilisée avec les réglages actuels (« Finder », « Path Finder »…)
+    name: String,
+    /// Remplaçant du Finder déclaré dans macOS (`None` : aucun)
+    detected: Option<String>,
+}
+
+/// Nom d'une app d'après son identifiant (Spotlight), sinon l'identifiant lui-même
+fn bundle_name(id: &str) -> String {
+    std::process::Command::new("/usr/bin/mdfind")
+        .arg(format!("kMDItemCFBundleIdentifier == '{}'", id.replace('\'', "")))
+        .output()
+        .ok()
+        .and_then(|out| String::from_utf8(out.stdout).ok())
+        .and_then(|text| text.lines().next().map(|line| files::app_name(std::path::Path::new(line))))
+        .unwrap_or_else(|| id.to_string())
+}
+
+#[tauri::command]
+pub fn file_manager_info(app: AppHandle, state: State<SettingsState>) -> CommandResult<FileManagerInfo> {
+    let global = paths::global_prefs(&app)?;
+    let detected = files::detected_viewer(&global).map(|id| bundle_name(&id));
+    let name = match files::viewer(&settings(&state), &global) {
+        FileViewer::Finder => "Finder".to_string(),
+        FileViewer::App(path) => files::app_name(&path),
+        FileViewer::Bundle(id) => bundle_name(&id),
+    };
+    Ok(FileManagerInfo { name, detected })
+}
+
+/// Montre un fichier ou un dossier dans le Finder, ou dans l'app qui le remplace (`FileManagerApp.reveal`).
+/// Si l'autre app échoue, le Finder prend le relais.
+#[tauri::command]
+pub fn reveal_path(app: AppHandle, state: State<SettingsState>, path: String) -> CommandResult<()> {
+    let target = std::path::PathBuf::from(&path);
+    let viewer = files::viewer(&settings(&state), &paths::global_prefs(&app)?);
+    let open = |viewer: &FileViewer| {
+        std::process::Command::new("/usr/bin/open").args(files::open_arguments(viewer, &target)).status().is_ok_and(|s| s.success())
+    };
+    if open(&viewer) || (viewer != FileViewer::Finder && open(&FileViewer::Finder)) {
+        Ok(())
+    } else {
+        Err(format!("impossible d'afficher {path}"))
+    }
 }
 
 // ── Migration ────────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import type { Language } from "../bindings/Language";
 import type { LibraryIndex } from "../bindings/LibraryIndex";
 import type { OpenedSession } from "../bindings/OpenedSession";
 import { setOnContentSaved, useCanvasStore } from "../features/canvas/canvasStore";
+import { settingsNow, updateSettings } from "./settings";
 
 // État global de l'app (zustand, comme Octopus).
 // Piège noté pour Octopus : un sélecteur ne doit jamais renvoyer un nouveau tableau ou objet à chaque appel
@@ -17,25 +18,9 @@ export const NO_CONTAINERS: ContainerRef[] = [];
 
 export type Renaming = { kind: "canvas" | "folder"; id: Id } | null;
 
-/** Dernier canvas ouvert (`library.lastCanvas` dans la version Swift). Les réglages arrivent à l'étape 5. */
-const LAST_CANVAS_KEY = "library.lastCanvas";
-
-function readLastCanvas(): string | null {
-  try {
-    return localStorage.getItem(LAST_CANVAS_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeLastCanvas(id: Id | null) {
-  try {
-    if (id) localStorage.setItem(LAST_CANVAS_KEY, id);
-    else localStorage.removeItem(LAST_CANVAS_KEY);
-  } catch {
-    // Stockage indisponible : on oublie simplement le dernier canvas
-  }
-}
+/** Dernier canvas ouvert (`library.lastCanvas`), gardé dans les réglages */
+const readLastCanvas = () => settingsNow().lastCanvas;
+const writeLastCanvas = (id: Id | null) => updateSettings({ lastCanvas: id });
 
 export const language = (): Language => (i18n.language.startsWith("fr") ? "fr" : "en");
 
@@ -55,6 +40,8 @@ interface AppState {
   containers: ContainerRef[];
   /** Palette ⌘K ouverte */
   paletteOpen: boolean;
+  /** Réglages affichés à la place du canvas (⌘,) */
+  settingsOpen: boolean;
   /** Canvas dont on choisit l'icône */
   iconPicker: Id | null;
   /** Ligne de la barre latérale en cours de renommage (nouveau canvas, nouveau dossier…) */
@@ -65,6 +52,7 @@ interface AppState {
   select: (id: Id | null) => Promise<void>;
   run: (action: () => Promise<unknown>) => Promise<void>;
   setPalette: (open: boolean) => void;
+  setSettingsOpen: (open: boolean) => void;
   pickIcon: (id: Id | null) => void;
   setRenaming: (renaming: Renaming) => void;
   /** Nouveau canvas (ouvert, prêt à renommer) ; sans dossier donné, dans celui du canvas affiché */
@@ -88,6 +76,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   openError: null,
   containers: NO_CONTAINERS,
   paletteOpen: false,
+  settingsOpen: false,
   iconPicker: null,
   renaming: null,
 
@@ -122,7 +111,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     await canvas.endEditing();
     await canvas.flush();
     canvas.clear();
-    set({ selectedId: id, opened: null, openError: null });
+    // Choisir un canvas referme les réglages (comme en Swift)
+    set({ selectedId: id, opened: null, openError: null, settingsOpen: false });
     writeLastCanvas(id);
     if (id) {
       try {
@@ -153,6 +143,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   setPalette: (paletteOpen) => set({ paletteOpen }),
+  setSettingsOpen: (settingsOpen) => {
+    // Le canvas laisse la place aux réglages : la saisie en cours est terminée (et enregistrée)
+    if (settingsOpen) void useCanvasStore.getState().endEditing();
+    set({ settingsOpen, paletteOpen: false });
+  },
   pickIcon: (iconPicker) => set({ iconPicker }),
   setRenaming: (renaming) => set({ renaming }),
 

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { revealItemInDir } from "@tauri-apps/plugin-opener";
-import { ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, HardDrive, Plus, RefreshCw, Search, SquareDashed } from "lucide-react";
+import { ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
+import { updateSettings, useSettings } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { InlineRename } from "../../ui/InlineRename";
@@ -31,10 +31,13 @@ export function Sidebar() {
   const app = useAppStore.getState;
   const hasCanvas = useCanvasStore((s) => s.id !== null);
   const dropTarget = useDragStore((s) => (s.target?.type === "folder" ? (s.target.id ?? "root") : null));
+  const settingsOpen = useAppStore((s) => s.settingsOpen);
+  const showContainers = useSettings((s) => s.showContainers);
+  const collapsed = useSettings((s) => s.sidebarCollapsed);
   const [menu, setMenu] = useState<Menu>(null);
-  const [showContainers, setShowContainers] = useState(true);
 
   if (!index) return <aside className="sidebar" />;
+  if (collapsed) return <SidebarRail />;
 
   const run = app().run;
   const select = app().select;
@@ -247,6 +250,9 @@ export function Sidebar() {
             <FlaskConical size={16} strokeWidth={1.75} />
           </button>
         )}
+        <button className="icon-button" title={t("Réduire la barre latérale")} onClick={() => updateSettings({ sidebarCollapsed: true })}>
+          <PanelLeft size={16} strokeWidth={1.75} />
+        </button>
       </div>
 
       {/* Ressemble à un champ de recherche ; un clic ouvre la palette (⌘K) */}
@@ -262,7 +268,7 @@ export function Sidebar() {
 
         {/* Les conteneurs ne reçoivent rien : un dépôt ici ne range pas à la racine */}
         <div data-drop-none>
-          <div className="sidebar-title clickable" onClick={() => setShowContainers(!showContainers)}>
+          <div className="sidebar-title clickable" onClick={() => updateSettings({ showContainers: !showContainers })}>
             {showContainers ? <ChevronDown size={11} /> : <ChevronRight size={11} />} {t("Conteneurs")}
           </div>
           {showContainers &&
@@ -270,14 +276,50 @@ export function Sidebar() {
         </div>
       </nav>
 
-      {info && (
-        <button className="sidebar-footer" title={info.dataDir} onClick={() => void revealItemInDir(info.dataDir)}>
-          <HardDrive size={13} /> <span>{t("Afficher le dossier des données")}</span>
+      {/* Version (les mises à jour arrivent à l'étape 8) et réglages */}
+      <div className="sidebar-footer">
+        <span className="muted">{info ? t("Version {{version}}", { version: info.version }) : ""}</span>
+        <span className="header-spacer" />
+        <button
+          className={`icon-button ${settingsOpen ? "active" : ""}`}
+          title={t("Réglages") + " (⌘,)"}
+          onClick={() => app().setSettingsOpen(!settingsOpen)}
+        >
+          <Settings size={15} strokeWidth={1.75} />
         </button>
-      )}
+      </div>
 
       <DragGhost />
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+    </aside>
+  );
+}
+
+/** Barre latérale réduite : une colonne d'icônes (`rail` en Swift) */
+function SidebarRail() {
+  const { t } = useTranslation();
+  const app = useAppStore.getState;
+  const settingsOpen = useAppStore((s) => s.settingsOpen);
+  return (
+    <aside className="sidebar rail">
+      <div className="titlebar-space" data-tauri-drag-region />
+      <button className="icon-button" title={t("Afficher la barre latérale")} onClick={() => updateSettings({ sidebarCollapsed: false })}>
+        <PanelLeft size={17} strokeWidth={1.75} />
+      </button>
+      <button className="icon-button" title={t("Rechercher un canvas, un contenu ou une commande (⌘K)")} onClick={() => app().setPalette(true)}>
+        <Search size={17} strokeWidth={1.75} />
+      </button>
+      <button className="icon-button" title={t("Nouveau canvas") + " (⌘N)"} onClick={() => void app().newCanvas()}>
+        <FilePlus size={17} strokeWidth={1.75} />
+      </button>
+      <span className="header-spacer" />
+      <button
+        className={`icon-button ${settingsOpen ? "active" : ""}`}
+        title={t("Réglages") + " (⌘,)"}
+        onClick={() => app().setSettingsOpen(!settingsOpen)}
+      >
+        <Settings size={17} strokeWidth={1.75} />
+      </button>
     </aside>
   );
 }

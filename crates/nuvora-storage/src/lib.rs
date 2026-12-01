@@ -10,7 +10,8 @@
 //! │   └── assets/               fichiers importés, notes vocales, aperçus de liens
 //! ├── Shared/<id>.json          dernière version publiée de chaque conteneur partagé
 //! ├── Shared/assets/            fichiers des conteneurs partagés
-//! └── Icons/                    images choisies comme icônes de canvas
+//! ├── Icons/                    images choisies comme icônes de canvas
+//! └── settings.json             réglages de l'app (étape 5d ; `UserDefaults` dans la version Swift)
 //! ```
 //!
 //! Règles reprises de la version Swift :
@@ -22,10 +23,13 @@
 
 mod canvas;
 pub mod dev;
+pub mod files;
+pub mod fonts;
 pub mod fsutil;
 mod import;
 mod library;
 mod session;
+pub mod settings;
 pub mod shared;
 mod welcome;
 
@@ -33,6 +37,7 @@ pub use canvas::{OpenedCanvas, SavedCanvas, SharedStamp};
 pub use import::{import_from, ImportReport, SourceStatus};
 pub use library::{ContainerInsert, ContainerRef, Language, Library, LoadReport, ICON_EXTENSIONS};
 pub use session::{CanvasSession, OpenedSession};
+pub use settings::{LoadedSettings, Settings};
 
 /// Erreur lisible, affichée telle quelle dans l'app
 pub type Result<T> = std::result::Result<T, String>;
@@ -70,6 +75,7 @@ mod bindings {
         crate::LoadReport::export_all(&config).unwrap();
         crate::ContainerRef::export_all(&config).unwrap();
         crate::ContainerInsert::export_all(&config).unwrap();
+        crate::LoadedSettings::export_all(&config).unwrap();
         crate::OpenedCanvas::export_all(&config).unwrap();
         crate::OpenedSession::export_all(&config).unwrap();
         crate::SavedCanvas::export_all(&config).unwrap();

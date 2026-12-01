@@ -237,19 +237,33 @@ textarea {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: 0 8px 10px;
-  padding: 6px 8px;
-  border: none;
-  border-radius: var(--radius-s);
-  background: none;
-  color: var(--text-secondary);
+  padding: 6px 10px 8px 14px;
+  border-top: 1px solid var(--separator);
   font-size: 12px;
-  text-align: left;
 }
 
-.sidebar-footer:hover {
+/* Barre latérale réduite : une colonne d'icônes */
+.sidebar.rail {
+  width: 52px;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.sidebar.rail .icon-button {
+  width: 34px;
+  height: 30px;
+}
+
+.icon-button.active {
   background: var(--hover);
   color: var(--text);
+}
+
+/* Les boutons rouge / jaune / vert dépassent de la barre réduite : l'en-tête leur laisse la place */
+.shell:has(.sidebar.rail) .canvas-header,
+.shell:has(.sidebar.rail) .settings-header {
+  padding-left: 44px;
 }
 
 /* Icône d'un canvas : symbole, emoji ou image */
@@ -804,5 +818,174 @@ body.library-dragging * {
   padding: 0 14px;
   border-top: 1px solid var(--separator);
   font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+/* ── Réglages (⌘,) ───────────────────────────────────────────────────────── */
+
+.settings-screen {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--canvas-bg);
+}
+
+.settings-header {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--separator);
+}
+
+.settings-header h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.settings-body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+/* Deux colonnes dès 640 points de large (comme en Swift), sinon une */
+.settings-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 312px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid color-mix(in srgb, var(--tint) 18%, transparent);
+  border-radius: var(--radius-l);
+  background: color-mix(in srgb, var(--tint) 7%, transparent);
+}
+
+.settings-panel h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 -6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--tint);
+}
+
+.settings-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.settings-group-title {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.settings-label {
+  min-width: 0;
+}
+
+.settings-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-select {
+  max-width: 260px;
+  padding: 3px 6px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-s);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+}
+
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-toggle input {
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.settings-footer {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.settings-path {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  user-select: text;
+}
+
+.settings-panel p {
+  margin: 0;
+}
+
+.font-preview {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.theme-choices {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.theme-dot {
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: AccentColor;
+}
+
+/* « Couleur de macOS » : la couleur d'accentuation, entourée pour la distinguer */
+.theme-dot.system {
+  background: conic-gradient(#ff5f57, #febc2e, #28c840, #0a84ff, #bf5af2, #ff5f57);
+}
+
+.theme-dot.selected {
+  box-shadow:
+    0 0 0 2px var(--canvas-bg),
+    0 0 0 4px var(--text);
+}
+
+.theme-name {
+  margin-left: 4px;
   color: var(--text-secondary);
 }
