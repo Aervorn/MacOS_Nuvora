@@ -81,6 +81,10 @@ It's **100% local**: no account, no cloud, no telemetry. Your canvases live in a
 - Click the chevron to **collapse** a container: its content is hidden, the header shows how many items it holds and of which kinds, and links to hidden items now point to the container.
 - **⇧⌘G** ungroups (the content stays).
 
+### 🏷️ Tags
+
+Give any card one or more **tags** from the details panel or the context menu, on several cards at once. Each tag has its own color, chosen automatically and editable. A filter fades out the cards without the chosen tag, and **⌘K** finds cards by tag.
+
 ### 📝 Text notes
 
 Double-click the background to write. Notes are written in **Markdown**: headings, lists, quotes, code blocks, `**bold**`, `*italic*`, `` `code` ``, `[links](https://…)`, and **tasks** (`- [ ] to do`) you tick straight on the canvas, with their progress shown on the note. Notes grow to show all their text. A **formatting bar** appears while you edit (bold, italic, code, heading, lists, tasks, quote, link), and a **full editor** (floating, movable) offers the Markdown code and a rendered preview. Nine colors.
@@ -101,7 +105,7 @@ PDF, Word, Excel, PowerPoint, Keynote, Pages, text… with a **preview of their 
 
 ### 🌐 Web links
 
-Paste an address or use **⌥⌘4**: Nuvora shows a card with the page's **title, image and site icon**, read once from the site itself with Apple's LinkPresentation and kept with the canvas. Turn it off in Settings if you'd rather no page is ever loaded.
+Paste an address or use **⌥⌘4**: Nuvora shows a card with the page's **title, image and site icon**, read once from the site itself and kept with the canvas. Turn it off in Settings if you'd rather no page is ever loaded.
 
 ### 🗂️ Canvases and folders
 

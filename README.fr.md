@@ -81,6 +81,10 @@ C'est **100 % local** : pas de compte, pas de cloud, pas de télémétrie. Tes c
 - Le chevron **réduit** un conteneur : son contenu est masqué, l'en-tête indique combien d'éléments il contient et de quels types, et les liens vers les éléments masqués pointent vers le conteneur.
 - **⇧⌘G** dégroupe (le contenu reste).
 
+### 🏷️ Étiquettes
+
+Ajoute une ou plusieurs **étiquettes** à n'importe quelle carte, depuis le panneau de détails ou le menu contextuel, sur plusieurs cartes à la fois. Chaque étiquette a sa couleur, choisie automatiquement et modifiable. Un filtre estompe les cartes qui n'ont pas l'étiquette choisie, et **⌘K** retrouve les cartes par étiquette.
+
 ### 📝 Notes texte
 
 Double-clique sur le fond pour écrire. Les notes s'écrivent en **Markdown** : titres, listes, citations, blocs de code, `**gras**`, `*italique*`, `` `code` ``, `[liens](https://…)`, et des **tâches** (`- [ ] à faire`) à cocher directement sur le canvas, avec leur avancement affiché sur la note. Les notes s'agrandissent pour montrer tout leur texte. Une **barre de mise en forme** apparaît pendant la modification (gras, italique, code, titre, listes, tâches, citation, lien), et un **éditeur complet** (flottant, déplaçable) propose le code Markdown et un aperçu rendu. Neuf couleurs.
@@ -101,7 +105,7 @@ PDF, Word, Excel, PowerPoint, Keynote, Pages, texte… avec un **aperçu de leur
 
 ### 🌐 Liens web
 
-Colle une adresse ou utilise **⌥⌘4** : Nuvora affiche une carte avec le **titre, l'image et l'icône du site**, lus une seule fois sur le site lui-même avec LinkPresentation (le framework d'Apple) et gardés avec le canvas. Désactivable dans les réglages si tu préfères qu'aucune page ne soit jamais chargée.
+Colle une adresse ou utilise **⌥⌘4** : Nuvora affiche une carte avec le **titre, l'image et l'icône du site**, lus une seule fois sur le site lui-même et gardés avec le canvas. Désactivable dans les réglages si tu préfères qu'aucune page ne soit jamais chargée.
 
 ### 🗂️ Canvas et dossiers
 
