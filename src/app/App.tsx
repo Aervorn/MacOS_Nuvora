@@ -9,6 +9,8 @@ import { ImportBanner } from "../features/migration/ImportBanner";
 import { CommandPalette } from "../features/palette/CommandPalette";
 import { IconPicker } from "../features/library/IconPicker";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { checkAtLaunch } from "./updater";
+import { AboutDialog } from "../features/about/AboutDialog";
 
 /** Coque de l'app : barre latérale + zone principale (le canvas ouvert, ou un état vide / illisible). */
 export function App() {
@@ -23,6 +25,7 @@ export function App() {
 
   useEffect(() => {
     void load();
+    checkAtLaunch();
   }, [load]);
 
   // Raccourcis de l'app (menus « Fichier » et « Présentation » de la version Swift), valables partout, même
@@ -80,6 +83,7 @@ export function App() {
       </main>
       <CommandPalette />
       <IconPicker />
+      <AboutDialog />
     </div>
   );
 }

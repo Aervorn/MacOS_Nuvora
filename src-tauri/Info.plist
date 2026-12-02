@@ -10,6 +10,11 @@
 		<string>fr</string>
 		<string>en</string>
 	</array>
+	<!-- Clé publique Sparkle (EdDSA) de la version Swift, partagée avec Flux et Octopus : elle permet à Sparkle
+	     d'accepter le DMG de la 0.2.0 comme mise à jour de la version Swift 0.1.0. Ensuite, les mises à jour
+	     passent par le plugin updater de Tauri (scripts/release.sh). -->
+	<key>SUPublicEDKey</key>
+	<string>eZCHe74IeZ8DBTAY+tVftTLA2+kKJT3xD5e/QmhV2sE=</string>
 	<!-- Notes vocales (étape 7) : mêmes textes que la version Swift -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nuvora enregistre tes notes vocales avec le micro. L'audio reste sur ton Mac.</string>

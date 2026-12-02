@@ -20,10 +20,14 @@ use nuvora_storage::{
 };
 use serde::Serialize;
 use tauri::ipc::Response;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::paths;
 use crate::transcribe;
+
+/// Résultat de la sauvegarde du dossier de la version Swift au démarrage (`paths::prepare_data_dir`) : en cas
+/// d'échec, la bibliothèque n'est pas ouverte (rien n'est écrit dans un dossier qu'on n'a pas pu copier)
+pub struct Startup(pub Result<Option<std::path::PathBuf>, String>);
 
 /// La bibliothèque ouverte et le canvas ouvert (un seul de chaque, partagés par toutes les commandes)
 #[derive(Default)]
@@ -87,6 +91,9 @@ pub struct LibraryLoaded {
 }
 
 fn load(app: &AppHandle, state: &State<LibraryState>, language: Language) -> CommandResult<LibraryLoaded> {
+    if let Some(Err(e)) = app.try_state::<Startup>().map(|s| s.0.clone()) {
+        return Err(format!("la copie de sécurité de la bibliothèque a échoué, Nuvora ne l'ouvre pas : {e}"));
+    }
     let data_dir = paths::data_dir(app)?;
     let (library, report) = Library::open(&data_dir, language)?;
     let loaded = LibraryLoaded {
@@ -95,7 +102,12 @@ fn load(app: &AppHandle, state: &State<LibraryState>, language: Language) -> Com
         data_dir: data_dir.display().to_string(),
         index: library.index().clone(),
         report,
-        swift: SourceStatus::of(&paths::swift_dir(app)?),
+        // App publiée : elle travaille déjà dans le dossier Swift, rien à proposer d'importer
+        swift: if paths::uses_swift_folder() {
+            SourceStatus { path: String::new(), exists: false, canvas_count: 0, folder_count: 0, error: None }
+        } else {
+            SourceStatus::of(&paths::swift_dir(app)?)
+        },
     };
     *lock(state)? = Workspace { library: Some(library), canvas: None };
     Ok(loaded)

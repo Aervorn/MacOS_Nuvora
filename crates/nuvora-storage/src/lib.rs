@@ -22,6 +22,7 @@
 //! - à l'ouverture d'un canvas, les fichiers d'`assets/` que plus rien n'utilise sont supprimés.
 
 mod canvas;
+pub mod backup;
 pub mod dev;
 pub mod files;
 pub mod fonts;

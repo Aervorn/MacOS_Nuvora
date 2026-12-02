@@ -81,15 +81,28 @@ textarea {
 }
 
 .button {
-  padding: 4px 12px;
+  height: 28px;
+  padding: 0 12px;
   border: 1px solid var(--separator);
-  border-radius: var(--radius-s);
-  background: var(--bg);
+  border-radius: var(--radius-m);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-segment);
+  font-weight: 500;
   white-space: nowrap;
 }
 
 .button:hover:not(:disabled) {
-  background: var(--hover);
+  background: color-mix(in srgb, var(--text) 4%, var(--bg-elevated));
+}
+
+.button.primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: white;
+}
+
+.button.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, black 8%, var(--accent));
 }
 
 .button.plain {
@@ -1216,3 +1229,128 @@ body.library-dragging * {
   margin-left: 4px;
   color: var(--text-secondary);
 }
+
+/* Notes de la mise à jour proposée (panneau « Mises à jour ») */
+.update-notes {
+  max-height: 160px;
+  margin: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-m);
+  background: var(--bg);
+  font-family: var(--font-ui);
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.settings-hint {
+  margin: 0;
+  font-size: var(--text-s);
+}
+
+/* Pied de la barre latérale : une mise à jour est prête */
+.sidebar-row.footer-row.update {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ── À propos de Nuvora (`AboutView.swift`) ───────────────────────────────── */
+
+.dialog.about-dialog {
+  width: 380px;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.about-icon {
+  width: 112px;
+  height: 112px;
+}
+
+.about-dialog h2 {
+  margin: 6px 0 0;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.about-version {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.about-pitch {
+  margin: 14px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.about-local {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--chip-bg);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.about-local strong {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.about-local svg {
+  color: var(--accent);
+}
+
+.about-credits {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--separator);
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.about-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.about-link:hover {
+  text-decoration: underline;
+}
+

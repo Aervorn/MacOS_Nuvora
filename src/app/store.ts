@@ -42,6 +42,8 @@ interface AppState {
   paletteOpen: boolean;
   /** Réglages affichés à la place du canvas (⌘,) */
   settingsOpen: boolean;
+  /** Fenêtre « À propos de Nuvora » (menu de l'app) */
+  aboutOpen: boolean;
   /** Canvas dont on choisit l'icône */
   iconPicker: Id | null;
   /** Ligne de la barre latérale en cours de renommage (nouveau canvas, nouveau dossier…) */
@@ -53,6 +55,7 @@ interface AppState {
   run: (action: () => Promise<unknown>) => Promise<void>;
   setPalette: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
+  setAboutOpen: (open: boolean) => void;
   pickIcon: (id: Id | null) => void;
   setRenaming: (renaming: Renaming) => void;
   /** Nouveau canvas (ouvert, prêt à renommer) ; sans dossier donné, dans celui du canvas affiché */
@@ -77,6 +80,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   containers: NO_CONTAINERS,
   paletteOpen: false,
   settingsOpen: false,
+  aboutOpen: false,
   iconPicker: null,
   renaming: null,
 
@@ -148,6 +152,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (settingsOpen) void useCanvasStore.getState().endEditing();
     set({ settingsOpen, paletteOpen: false });
   },
+  setAboutOpen: (aboutOpen) => set({ aboutOpen }),
   pickIcon: (iconPicker) => set({ iconPicker }),
   setRenaming: (renaming) => set({ renaming }),
 

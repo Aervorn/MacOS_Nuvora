@@ -39,6 +39,10 @@ It's **100% local**: no account, no cloud, no telemetry. Your canvases live in a
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/tags.jpg" width="800" alt="Tags on cards, with the canvas filtered by a tag" />
+</p>
+
+<p align="center">
   <img src="docs/screenshots/links.jpg" width="800" alt="Choosing the type of the next links" />
 </p>
 
@@ -130,6 +134,7 @@ Light, dark or automatic mode, several **color themes**, and your choice of **fo
 | Delete | ⌫ |
 | Search and commands | ⌘K |
 | Hand mode · selection mode | H · V |
+| Move around the canvas | Hold Space and drag |
 | Settings | ⌘, |
 
 ## 🔐 Required permissions
@@ -171,9 +176,19 @@ Voice transcripts are made on your Mac: the audio never leaves it.
 
 ## 🔄 Updating
 
-Nuvora updates itself: it checks for a new version once a day and offers to install it, with its release notes (or use **Nuvora › Check for Updates…**). Updates are signed, and Nuvora refuses any file that wasn't signed by the author. Automatic checking can be turned off in **Settings**. Your canvases and settings are kept.
+Nuvora updates itself: it checks for a new version when it starts and offers to install it, with its release notes, at the bottom of the sidebar and in **Settings** (or use **Nuvora › Check for Updates…**). Updates are signed, and Nuvora refuses any file that wasn't signed by the author. Automatic checking can be turned off in **Settings**. Your canvases and settings are kept.
+
+> [!NOTE]
+> **Coming from 0.1.0?** Version 0.2.0 is a rebuild of Nuvora (Tauri, Rust and React instead of Swift). Version 0.1.0 offers it as a regular update. It keeps your canvases and settings, and makes a full copy of your library the first time it starts, in `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Changelog
+
+### 0.2.0
+- Nuvora is rebuilt with Tauri, Rust and React: same features, same files. Your canvases and settings are kept, and a full copy of your library is made the first time it starts.
+- New look: a lighter, denser interface, with sections in the sidebar, a header showing the save status with undo, redo and a light/dark switch, and restyled cards, containers and links.
+- **Tags** on cards: one color per tag, added from the details panel or the context menu (several cards at once), a filter that fades out the other cards, and ⌘K search finds them.
+- Web link previews read directly from the site; voice notes recorded and played inside the app, still transcribed on your Mac.
+- Updates now go through Tauri's updater: this is the last version delivered by Sparkle.
 
 ### 0.1.0
 - First version: infinite canvases organized in folders, text notes, voice notes with waveform and on-device transcript, images, videos, documents with preview, web links with preview.
@@ -185,41 +200,39 @@ Nuvora updates itself: it checks for a new version once a day and offers to inst
 
 ## 🛠️ Building from source
 
-Requirements: Xcode 26 or later, macOS 26 or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (the Xcode project is generated from `project.yml`).
+Requirements: macOS 26 or later, the Xcode command-line tools, [Rust](https://rustup.rs) and [Node.js](https://nodejs.org).
 
 ```bash
-brew install xcodegen
 git clone https://github.com/Aervorn/MacOS_Nuvora.git
 cd MacOS_Nuvora
-xcodegen generate
-open Nuvora.xcodeproj
+npm install
+npm run tauri dev          # development build
+cargo test --workspace     # Rust tests
+npm test                   # interface tests
 ```
 
-Choose the **Nuvora** scheme and **My Mac**, then **Product › Run** (⌘R). Tests run with **Product › Test** (⌘U). The project is set to **Sign to Run Locally**: no Apple developer account is needed. After a `git pull` that adds or removes files, run `xcodegen generate` again.
+A development build works in `~/Library/Application Support/Nuvora-dev/` and only reads the library of the published app (it offers to import it). It never updates itself.
 
 ```
-Nuvora/
-├── NuvoraApp.swift         entry point, windows and menus
-├── Core/                   UI-free model (tested): items, links, containers, library, geometry
-├── Services/               library and canvas storage, media, audio and transcript, link previews, updates
-├── Views/                  SwiftUI interface (sidebar, canvas, items, settings, About)
-├── Resources/              translations (String Catalogs)
-└── AppIcon.icon            app icon (Icon Composer)
-NuvoraTests/                tests (Swift Testing)
-Design/                     icon layers, DMG background and the scripts that generate them
-scripts/make-dmg.sh         builds the DMG of a release and the Sparkle appcast
+crates/nuvora-core/      model and logic, without disk or interface (tested): items, links, containers, tags, history
+crates/nuvora-storage/   everything on disk (tested): library, canvases, imported files, link previews, settings
+src-tauri/               the Tauri app: commands, menus, data folder, voice transcription (Speech framework)
+src/                     the interface (React, TypeScript)
+swift/                   the previous Swift version (0.1.0), kept for reference (tag swift-final)
+Design/                  icon layers, DMG background and the scripts that generate them
+scripts/release.sh       builds a release: DMG, Tauri update and the Sparkle appcast for 0.1.0
 ```
 
-Interface texts are written in French in the code; their English translation lives in `Nuvora/Resources/Localizable.xcstrings` (Xcode adds new texts to it at each build).
+Interface texts are written in French in the code; their English translation lives in `src/locales/en.json`. Developer notes are in [TAURI.md](TAURI.md).
 
-To build a DMG like the published ones, `scripts/make-dmg.sh` generates the project, archives the app, checks its signature and creates the disk image. It needs [create-dmg](https://github.com/create-dmg/create-dmg) (`brew install create-dmg`) and a signing certificate, whose name is set at the top of the script. It also signs the DMG for Sparkle and rewrites `appcast.xml`, which needs an EdDSA key in your keychain (`generate_keys`, shipped with Sparkle) whose public part is in `project.yml`.
+To build a release like the published ones, `scripts/release.sh` checks the version numbers, runs the tests, builds the universal app, checks its signature and creates the disk image. It needs [create-dmg](https://github.com/create-dmg/create-dmg) (`brew install create-dmg`), a signing certificate (its name is at the top of the script), the key that signs Tauri updates and Sparkle's `sign_update`, which still signs the update offered to version 0.1.0.
 
 ## 🤝 Contributing & issues
 
 Bug reports, ideas and pull requests are welcome!
 
 - **Found a bug?** [Open an issue](https://github.com/Aervorn/MacOS_Nuvora/issues/new) with your macOS version, what you did and what happened. A screenshot of a test canvas helps a lot.
-- **A pull request?** Keep it focused on one change, and make sure the tests pass (⌘U). Write interface texts in French in the code and add their English translation to the String Catalog.
+- **A pull request?** Keep it focused on one change, and make sure the tests pass (`cargo test --workspace` and `npm test`). Write interface texts in French in the code and add their English translation to `src/locales/en.json`.
 
 ## ⚠️ Disclaimer
 
@@ -229,4 +242,4 @@ Nuvora is provided **“as is”, without any warranty**. Keep backups of what m
 
 Nuvora is released under the [MIT License](LICENSE).
 
-Updates use [Sparkle](https://sparkle-project.org), released under the MIT License.
+Built with [Tauri](https://tauri.app) (MIT or Apache 2.0). Version 0.1.0 updates through [Sparkle](https://sparkle-project.org), released under the MIT License.

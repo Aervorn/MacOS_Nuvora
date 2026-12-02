@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import i18n from "../i18n";
@@ -46,6 +47,7 @@ const DEFAULT_SETTINGS: Settings = {
   autoTranscribe: true,
   transcriptionLocale: "system",
   fetchLinkPreviews: true,
+  checkForUpdates: true,
 };
 
 /** Langue de l'interface : la langue choisie, sinon celle du Mac */
@@ -73,6 +75,8 @@ function applyAppearance(settings: Settings, previous: Settings | null) {
   if (!previous || previous.language !== settings.language) {
     const language = resolvedLanguage(settings.language);
     if (i18n.language !== language) void i18n.changeLanguage(language);
+    // Menus de macOS (`src-tauri/src/menu.rs`) dans la même langue
+    void invoke("set_menu_language", { language }).catch(() => undefined);
     root.lang = language;
   }
 }

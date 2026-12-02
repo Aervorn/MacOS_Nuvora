@@ -2,6 +2,7 @@
 //! Une nouvelle commande doit être ajoutée à `generate_handler!` ci-dessous, et à `src/lib/ipc.ts`.
 
 mod commands;
+mod menu;
 mod paths;
 mod transcribe;
 
@@ -11,9 +12,25 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        // Fenêtre rouverte à sa dernière taille et position (`.window-state.json` dans le dossier de
+        // configuration de l'app ; ramenée sur un écran présent si le sien a été débranché)
+        .plugin(tauri_plugin_window_state::Builder::default().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
         .manage(commands::LibraryState::default())
         .manage(commands::SettingsState::default())
         .setup(|app| {
+            // Premier lancement de l'app publiée : copie du dossier de la version Swift, avant toute lecture
+            let startup = paths::prepare_data_dir(app.handle());
+            match &startup {
+                Ok(Some(copy)) => eprintln!("Copie de la bibliothèque Swift : {}", copy.display()),
+                Err(e) => eprintln!("Copie de la bibliothèque Swift impossible : {e}"),
+                Ok(None) => {}
+            }
+            app.manage(commands::Startup(startup));
+            // Menus de macOS, en français en attendant la langue des réglages (`set_menu_language`)
+            menu::install(app.handle(), "fr");
             // Fichiers des canvas (images, vidéos, documents) et miniatures : lus par la page avec
             // `convertFileSrc` (protocole `asset:`), seulement dans ces deux dossiers
             let scope = app.asset_protocol_scope();
@@ -77,6 +94,7 @@ pub fn run() {
             commands::media_thumbnail,
             commands::swift_import,
             commands::dev_create_stress_canvas,
+            menu::set_menu_language,
         ])
         .build(tauri::generate_context!())
         .expect("impossible de lancer Nuvora")

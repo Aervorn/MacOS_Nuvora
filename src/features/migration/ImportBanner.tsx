@@ -5,8 +5,9 @@ import { Download } from "lucide-react";
 import { useAppStore } from "../../app/store";
 
 /**
- * Propose de copier la bibliothèque de la version Swift (`Nuvora/`) dans le dossier de travail de la
- * version Tauri (`Nuvora-dev/`). Le dossier Swift n'est jamais modifié. Disparaîtra à la 0.2.0.
+ * Propose de copier la bibliothèque de l'app publiée (`Nuvora/`) dans le dossier de développement
+ * (`Nuvora-dev/`). Le dossier `Nuvora/` n'est jamais modifié. Seulement en développement : l'app publiée
+ * travaille directement dans `Nuvora/` (Rust ne lui signale alors aucune bibliothèque à importer).
  */
 export function ImportBanner() {
   const { t } = useTranslation();

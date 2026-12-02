@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, Info, MoreHorizontal, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
+import { checkForUpdates, updatesEnabled, useUpdater } from "../../app/updater";
 import { updateSettings, useSettings } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
@@ -351,11 +352,7 @@ export function Sidebar() {
           <span className="sidebar-row-name">{t("Réglages")}</span>
           <Keys combo="⌘," />
         </button>
-        <div className="sidebar-row footer-row static">
-          <Info size={15} strokeWidth={1.75} />
-          <span className="sidebar-row-name">{t("Version")}</span>
-          <span className="sidebar-row-count">{info?.version ?? ""}</span>
-        </div>
+        <UpdateRow version={info?.version ?? ""} />
         <div className="sidebar-summary">
           <span className="sidebar-summary-badge">Nu</span>
           <span className="sidebar-row-text">
@@ -370,6 +367,45 @@ export function Sidebar() {
       <DragGhost />
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </aside>
+  );
+}
+
+/** Version, puis « Rechercher les mises à jour » (app publiée) ; une mise à jour trouvée s'annonce ici, et un
+ *  clic ouvre le panneau « Mises à jour » des réglages pour l'installer */
+function UpdateRow({ version }: { version: string }) {
+  const { t } = useTranslation();
+  const status = useUpdater((s) => s.status);
+  const next = useUpdater((s) => s.version);
+  const app = useAppStore.getState;
+  if (!updatesEnabled)
+    return (
+      <div className="sidebar-row footer-row static">
+        <Info size={15} strokeWidth={1.75} />
+        <span className="sidebar-row-name">{t("Version")}</span>
+        <span className="sidebar-row-count">{version}</span>
+      </div>
+    );
+  const available = status === "available" || status === "downloading" || status === "installing";
+  const label = available
+    ? t("Mise à jour {{version}}", { version: next })
+    : status === "checking"
+      ? t("Recherche…")
+      : status === "upToDate"
+        ? t("Nuvora est à jour")
+        : t("Rechercher les mises à jour");
+  return (
+    <button
+      className={`sidebar-row footer-row${available ? " update" : ""}`}
+      title={t("Version {{version}}", { version })}
+      onClick={() => {
+        if (available) app().setSettingsOpen(true);
+        else void checkForUpdates();
+      }}
+    >
+      {available ? <span className="update-dot" /> : <RefreshCw size={15} strokeWidth={1.75} />}
+      <span className="sidebar-row-name">{label}</span>
+      <span className="sidebar-row-count">{version}</span>
+    </button>
   );
 }
 

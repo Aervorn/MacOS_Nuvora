@@ -39,6 +39,10 @@ C'est **100 % local** : pas de compte, pas de cloud, pas de télémétrie. Tes c
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/tags-fr.jpg" width="800" alt="Des étiquettes sur les cartes, avec le canvas filtré par une étiquette" />
+</p>
+
+<p align="center">
   <img src="docs/screenshots/links-fr.jpg" width="800" alt="Le choix du type des prochains liens" />
 </p>
 
@@ -130,6 +134,7 @@ Mode clair, sombre ou automatique, plusieurs **thèmes de couleur**, et le choix
 | Supprimer | ⌫ |
 | Recherche et commandes | ⌘K |
 | Mode main · mode sélection | H · V |
+| Se déplacer sur le canvas | Espace maintenu + glisser |
 | Réglages | ⌘, |
 
 ## 🔐 Autorisations
@@ -171,9 +176,19 @@ Les transcriptions se font sur ton Mac : l'audio n'en sort jamais.
 
 ## 🔄 Mettre à jour
 
-Nuvora se met à jour tout seul : il cherche une nouvelle version une fois par jour et propose de l'installer, avec ses notes de version (ou passe par **Nuvora › Rechercher les mises à jour…**). Les mises à jour sont signées, et Nuvora refuse tout fichier qui n'a pas été signé par l'auteur. La recherche automatique se désactive dans les **Réglages**. Tes canvas et tes réglages sont conservés.
+Nuvora se met à jour tout seul : il cherche une nouvelle version à son lancement et propose de l'installer, avec ses notes de version, en bas de la barre latérale et dans les **Réglages** (ou passe par **Nuvora › Rechercher les mises à jour…**). Les mises à jour sont signées, et Nuvora refuse tout fichier qui n'a pas été signé par l'auteur. La recherche automatique se désactive dans les **Réglages**. Tes canvas et tes réglages sont conservés.
+
+> [!NOTE]
+> **Tu viens de la 0.1.0 ?** La version 0.2.0 est une reconstruction de Nuvora (Tauri, Rust et React à la place de Swift). La 0.1.0 la propose comme une mise à jour ordinaire. Elle garde tes canvas et tes réglages, et fait une copie complète de ta bibliothèque à son premier lancement, dans `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Historique des versions
+
+### 0.2.0
+- Nuvora est reconstruit avec Tauri, Rust et React : mêmes fonctions, mêmes fichiers. Tes canvas et tes réglages sont conservés, et une copie complète de ta bibliothèque est faite au premier lancement.
+- Nouvelle apparence : une interface plus légère et plus dense, avec des sections dans la barre latérale, un en-tête qui montre l'état de l'enregistrement avec annuler, rétablir et la bascule clair / sombre, et des cartes, conteneurs et liens redessinés.
+- **Étiquettes** sur les cartes : une couleur par étiquette, ajoutées depuis le panneau de détails ou le menu contextuel (plusieurs cartes à la fois), un filtre qui estompe les autres cartes, et la recherche ⌘K les trouve.
+- Aperçus des liens web lus directement sur le site ; notes vocales enregistrées et lues dans l'app, toujours transcrites sur ton Mac.
+- Les mises à jour passent désormais par le module de Tauri : c'est la dernière version livrée par Sparkle.
 
 ### 0.1.0
 - Première version : canvas infinis rangés en dossiers, notes texte, notes vocales avec forme d'onde et transcription sur le Mac, images, vidéos, documents avec aperçu, liens web avec aperçu.
@@ -185,41 +200,39 @@ Nuvora se met à jour tout seul : il cherche une nouvelle version une fois par j
 
 ## 🛠️ Compiler depuis les sources
 
-Prérequis : Xcode 26 ou plus récent, macOS 26 ou plus récent, et [XcodeGen](https://github.com/yonaskolb/XcodeGen) (le projet Xcode est généré depuis `project.yml`).
+Prérequis : macOS 26 ou plus récent, les outils en ligne de commande de Xcode, [Rust](https://rustup.rs) et [Node.js](https://nodejs.org).
 
 ```bash
-brew install xcodegen
 git clone https://github.com/Aervorn/MacOS_Nuvora.git
 cd MacOS_Nuvora
-xcodegen generate
-open Nuvora.xcodeproj
+npm install
+npm run tauri dev          # version de développement
+cargo test --workspace     # tests Rust
+npm test                   # tests de l'interface
 ```
 
-Choisis le schéma **Nuvora** et **Mon Mac**, puis **Product › Run** (⌘R). Les tests se lancent avec **Product › Test** (⌘U). Le projet est réglé sur **Sign to Run Locally** : pas besoin de compte développeur Apple. Après un `git pull` qui ajoute ou retire des fichiers, relance `xcodegen generate`.
+Une version de développement travaille dans `~/Library/Application Support/Nuvora-dev/` et ne fait que lire la bibliothèque de l'app publiée (elle propose de l'importer). Elle ne se met jamais à jour.
 
 ```
-Nuvora/
-├── NuvoraApp.swift         point d'entrée, fenêtres et menus
-├── Core/                   modèle sans interface (testé) : éléments, liens, conteneurs, bibliothèque, géométrie
-├── Services/               stockage de la bibliothèque et des canvas, médias, audio et transcription, aperçus des liens, mises à jour
-├── Views/                  interface SwiftUI (barre latérale, canvas, éléments, réglages, À propos)
-├── Resources/              traductions (String Catalogs)
-└── AppIcon.icon            icône de l'app (Icon Composer)
-NuvoraTests/                tests (Swift Testing)
-Design/                     calques de l'icône, fond du DMG et les scripts qui les génèrent
-scripts/make-dmg.sh         fabrique le DMG d'une version et l'appcast de Sparkle
+crates/nuvora-core/      modèle et logique, sans disque ni interface (testé) : éléments, liens, conteneurs, étiquettes, historique
+crates/nuvora-storage/   tout ce qui touche au disque (testé) : bibliothèque, canvas, fichiers importés, aperçus des liens, réglages
+src-tauri/               l'app Tauri : commandes, menus, dossier des données, transcription des notes vocales (framework Speech)
+src/                     l'interface (React, TypeScript)
+swift/                   l'ancienne version Swift (0.1.0), gardée pour référence (tag swift-final)
+Design/                  calques de l'icône, fond du DMG et les scripts qui les génèrent
+scripts/release.sh       fabrique une version : DMG, mise à jour Tauri et appcast Sparkle pour la 0.1.0
 ```
 
-Les textes de l'interface sont écrits en français dans le code ; leur traduction anglaise est dans `Nuvora/Resources/Localizable.xcstrings` (Xcode y ajoute les nouveaux textes à chaque compilation).
+Les textes de l'interface sont écrits en français dans le code ; leur traduction anglaise est dans `src/locales/en.json`. Les notes de développement sont dans [TAURI.md](TAURI.md).
 
-Pour fabriquer un DMG comme ceux publiés, `scripts/make-dmg.sh` génère le projet, archive l'app, vérifie sa signature et crée l'image disque. Il demande [create-dmg](https://github.com/create-dmg/create-dmg) (`brew install create-dmg`) et un certificat de signature, dont le nom est indiqué en haut du script. Il signe aussi le DMG pour Sparkle et réécrit `appcast.xml`, ce qui demande une clé EdDSA dans ton trousseau (`generate_keys`, fourni avec Sparkle) dont la partie publique est dans `project.yml`.
+Pour fabriquer une version comme celles publiées, `scripts/release.sh` vérifie les numéros de version, lance les tests, compile l'app universelle, vérifie sa signature et crée l'image disque. Il demande [create-dmg](https://github.com/create-dmg/create-dmg) (`brew install create-dmg`), un certificat de signature (son nom est en haut du script), la clé qui signe les mises à jour Tauri et l'outil `sign_update` de Sparkle, qui signe encore la mise à jour proposée à la version 0.1.0.
 
 ## 🤝 Contribuer et signaler un problème
 
 Les signalements de bugs, les idées et les pull requests sont les bienvenus !
 
 - **Un bug ?** [Ouvre un ticket](https://github.com/Aervorn/MacOS_Nuvora/issues/new) avec ta version de macOS, ce que tu as fait et ce qui s'est passé. Une capture d'un canvas de test aide beaucoup.
-- **Une pull request ?** Garde-la centrée sur un seul changement, et vérifie que les tests passent (⌘U). Écris les textes de l'interface en français dans le code et ajoute leur traduction anglaise au String Catalog.
+- **Une pull request ?** Garde-la centrée sur un seul changement, et vérifie que les tests passent (`cargo test --workspace` et `npm test`). Écris les textes de l'interface en français dans le code et ajoute leur traduction anglaise dans `src/locales/en.json`.
 
 ## ⚠️ Avertissement
 
@@ -229,4 +242,4 @@ Nuvora est fourni **« tel quel », sans aucune garantie**. Garde des sauvegarde
 
 Nuvora est distribué sous [licence MIT](LICENSE).
 
-Les mises à jour utilisent [Sparkle](https://sparkle-project.org), distribué sous licence MIT.
+Fait avec [Tauri](https://tauri.app) (licence MIT ou Apache 2.0). La version 0.1.0 se met à jour avec [Sparkle](https://sparkle-project.org), distribué sous licence MIT.

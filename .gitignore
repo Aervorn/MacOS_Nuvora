@@ -7,9 +7,10 @@ xcuserdata/
 # Swift Package Manager
 .build/
 
-# Fichiers générés par XcodeGen (`xcodegen generate`)
+# Ancienne app Swift : fichiers générés par XcodeGen (`xcodegen generate`, dans swift/)
+swift/Nuvora.xcodeproj/
+swift/Support/Info.plist
 Nuvora.xcodeproj/
-Support/Info.plist
 
 # macOS
 .DS_Store
@@ -19,7 +20,7 @@ build/
 dist/
 _to_delete/
 
-# Tauri (migration, branche tauri)
+# Tauri
 node_modules/
 dist-web/
 target/

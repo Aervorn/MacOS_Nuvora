@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import { FolderSync, LayoutDashboard, Settings2, type LucideIcon } from "lucide-react";
 import { useAppStore } from "../../app/store";
+import { checkForUpdates, installUpdate, updatesEnabled, useUpdater } from "../../app/updater";
 import { THEMES, THEME_ACCENTS, updateSettings, useSettings, useSettingsStore } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import type { Theme } from "../../bindings/Theme";
@@ -352,15 +353,71 @@ function CanvasSettings() {
   );
 }
 
+/** Panneau « Mises à jour » (`UpdateSettings` en Swift, avec Sparkle) : recherche automatique, recherche à la
+ *  demande, puis installation et relance */
 function UpdateSettings() {
   const { t } = useTranslation();
   const info = useAppStore((s) => s.info);
-  const dev = import.meta.env.DEV;
+  const automatic = useSettings((s) => s.checkForUpdates);
+  const { status, version, notes, progress, error, lastCheck } = useUpdater();
+
+  if (!updatesEnabled)
+    return (
+      <div className="settings-group">
+        <p className="muted">{t("Désactivées dans les versions de développement.")}</p>
+        {info && <p className="muted">{t("Version {{version}}", { version: info.version })}</p>}
+      </div>
+    );
+
+  const state =
+    status === "checking"
+      ? t("Recherche…")
+      : status === "upToDate"
+        ? t("Nuvora est à jour.")
+        : status === "available"
+          ? t("Nuvora {{version}} est disponible.", { version })
+          : status === "downloading"
+            ? progress != null
+              ? t("Téléchargement… {{percent}} %", { percent: Math.round(progress * 100) })
+              : t("Téléchargement…")
+            : status === "installing"
+              ? t("Installation, puis Nuvora va se relancer…")
+              : status === "error"
+                ? t("La recherche a échoué : {{error}}", { error })
+                : null;
+
   return (
-    <div className="settings-group">
-      {/* Le plugin `updater` arrive à l'étape 8 */}
-      <p className="muted">{dev ? t("Désactivées dans les versions de développement.") : t("Arrivent avec la version 0.2.0.")}</p>
-      {info && <p className="muted">{t("Version {{version}}", { version: info.version })}</p>}
-    </div>
+    <>
+      <Toggle
+        label={t("Rechercher automatiquement les mises à jour")}
+        checked={automatic}
+        onChange={(v) => updateSettings({ checkForUpdates: v })}
+      />
+      <div className="settings-group">
+        {info && <p className="muted">{t("Version {{version}}", { version: info.version })}</p>}
+        {state && <p className={status === "error" ? "error-text" : status === "available" ? "" : "muted"}>{state}</p>}
+        {status === "available" && notes && <pre className="update-notes">{notes}</pre>}
+        <div className="settings-inline">
+          {status === "available" ? (
+            <button className="button primary" onClick={() => void installUpdate()}>
+              {t("Installer et relancer")}
+            </button>
+          ) : (
+            <button
+              className="button"
+              disabled={status === "checking" || status === "downloading" || status === "installing"}
+              onClick={() => void checkForUpdates()}
+            >
+              {t("Rechercher maintenant")}
+            </button>
+          )}
+        </div>
+        {lastCheck && (
+          <p className="muted settings-hint">
+            {t("Dernière recherche : {{time}}", { time: new Date(lastCheck).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) })}
+          </p>
+        )}
+      </div>
+    </>
   );
 }

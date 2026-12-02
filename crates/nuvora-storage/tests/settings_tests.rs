@@ -32,6 +32,8 @@ fn first_launch_takes_the_swift_preferences_without_touching_them() {
             ("files.managerMode", "finder".into()),
             ("library.lastCanvas", "95f1cd91-0345-4e80-b76e-ea06c2096f8f".into()),
             ("AppleLanguages", plist::Value::Array(vec!["en-GB".into()])),
+            // Réglage de Sparkle : « rechercher automatiquement les mises à jour » décoché
+            ("SUEnableAutomaticChecks", false.into()),
             // Ce que WebKit ou macOS ajoutent dans le même domaine est ignoré
             ("NSWindow Frame main", "0 0 100 100".into()),
         ],
@@ -50,6 +52,7 @@ fn first_launch_takes_the_swift_preferences_without_touching_them() {
     assert_eq!(s.file_manager, FileManagerMode::Finder);
     assert_eq!(s.last_canvas.unwrap().to_string(), "95F1CD91-0345-4E80-B76E-EA06C2096F8F");
     assert!(s.show_containers && s.fetch_link_previews); // absents : valeurs par défaut
+    assert!(!s.check_for_updates);
     assert_eq!(fs::read(&prefs).unwrap(), before);
 
     // Ensuite, c'est settings.json qui fait foi

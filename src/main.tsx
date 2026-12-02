@@ -6,6 +6,10 @@ import "./styles/app.css";
 import "./styles/canvas.css";
 import { App } from "./app/App";
 import { useSettingsStore } from "./app/settings";
+import { setupMenus } from "./app/menu";
+
+// Menus de macOS : écoutés dès le départ (et le clavier, pour ne pas faire une action deux fois)
+setupMenus();
 
 // Les réglages d'abord : thème, polices et langue sont en place dès la première image
 void useSettingsStore

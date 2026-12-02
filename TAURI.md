@@ -1,8 +1,8 @@
-# Nuvora — version Tauri (migration en cours)
+# Nuvora — version Tauri
 
-Branche `tauri`. Plan complet : document « Nuvora — Analyse et plan de migration vers Tauri 2 ».
-Le code Swift (`Nuvora/`, `project.yml`, `scripts/make-dmg.sh`) reste la référence jusqu'à la 0.2.0 ;
-il sera retiré ensuite, comme pour Octopus (tag `swift-final`).
+App Tauri 2 + Rust + React + TypeScript : c'est l'app principale depuis la 0.2.0. Plan de la migration :
+document « Nuvora — Analyse et plan de migration vers Tauri 2 ». L'ancienne app Swift (0.1.0) est dans `swift/`
+et au tag `swift-final`, comme pour Flux.
 
 ## Lancer
 
@@ -25,8 +25,9 @@ Vérifier que le cœur relit tes vrais canvas sans rien perdre (lecture seule, r
 NUVORA_DATA_DIR="$HOME/Library/Application Support/Nuvora" cargo test -p nuvora-core -- --ignored --nocapture
 ```
 
-> `tauri dev` lance un binaire hors de toute app : `src-tauri/Info.plist` n'est pas utilisé et les
-> autorisations (micro, reconnaissance vocale) sont attribuées au Terminal. Pour les tester, compiler l'app.
+> `tauri dev` lance un binaire hors de toute app : Tauri y intègre `src-tauri/Info.plist` (textes des
+> autorisations), mais macOS attribue le micro et la reconnaissance vocale au Terminal. Pour les tester comme
+> dans l'app publiée, compiler l'app.
 
 ## Organisation
 
@@ -34,10 +35,10 @@ NUVORA_DATA_DIR="$HOME/Library/Application Support/Nuvora" cargo test -p nuvora-
 | --- | --- |
 | `crates/nuvora-core/` | Modèle et logique, portés de `Nuvora/Core` : aucun accès au disque, au réseau ni à macOS. Se teste seul, y compris sous Linux. `scene.rs` : ce que la page dessine (ordre d'affichage, liens visibles, conteneurs réduits). `edit.rs` : les modifications envoyées par la page (`CanvasEdit`). |
 | `crates/nuvora-storage/` | Tout l'accès au disque (porté de `LibraryStore`, `SharedStore` et de l'enregistrement de `CanvasStore`) : bibliothèque, canvas, conteneurs partagés, import depuis la version Swift. `session.rs` : le canvas ouvert. `dev.rs` : canvas de test de 500 éléments. `settings.rs` : réglages (`settings.json`, reprise des préférences Swift). `fonts.rs` : polices installées. `files.rs` : app qui montre les fichiers. `media.rs` : fichiers importés dans un canvas (copie, taille des images, pages des PDF). `web.rs` : aperçu des liens web (page lue par `curl`, titre, image, icône). Pas de Tauri : se teste seul, sur des dossiers temporaires. |
-| `src-tauri/` | App Tauri : démarrage (`lib.rs`), commandes (`commands.rs`, simples relais vers `nuvora-storage`), emplacement des données (`paths.rs`), transcription des notes vocales (`transcribe.rs`, framework Speech par `objc2-speech`, macOS seulement) |
+| `src-tauri/` | App Tauri : démarrage (`lib.rs`), commandes (`commands.rs`, simples relais vers `nuvora-storage`), emplacement des données et copie du dossier Swift au premier lancement (`paths.rs`, `nuvora_storage::backup`), menus de macOS (`menu.rs`), transcription des notes vocales (`transcribe.rs`, framework Speech par `objc2-speech`, macOS seulement). `tauri.release.conf.json` : signature et archive de mise à jour, utilisé seulement par `scripts/release.sh` |
 | `src/bindings/` | Types TypeScript **générés** depuis le Rust par `cargo test` (ts-rs). Ne pas les modifier à la main. |
-| `src/app/` | Coque de la page, état global (`store.ts`, zustand), réglages (`settings.ts` : copie de `settings.json`, apparence, thème, polices, langue) |
-| `src/features/` | Une vue par partie de l'app (`sidebar`, `library`, `palette`, `migration`, `canvas`) |
+| `src/app/` | Coque de la page, état global (`store.ts`, zustand), réglages (`settings.ts` : copie de `settings.json`, apparence, thème, polices, langue), mises à jour (`updater.ts`), menus de macOS (`menu.ts` : actions, sans doublon avec le clavier, testé par vitest) |
+| `src/features/` | Une vue par partie de l'app (`sidebar`, `library`, `palette`, `migration`, `canvas`, `about`) |
 | `src/features/library/` | Bibliothèque : icônes des canvas (`canvasIcons.tsx`, table symboles SF → lucide), choix de l'icône (`IconPicker`), calculs sur l'arbre des dossiers (`libraryTree.ts`, testé par vitest), glisser-déposer de la barre latérale (`libraryDrag.ts`) |
 | `src/features/settings/` | Réglages (`SettingsScreen`, affichés à la place du canvas) |
 | `src/features/palette/` | Palette ⌘K (`CommandPalette`) et recherche sans casse ni accents (`search.ts`, copie de `standard_contains`) |
@@ -45,22 +46,27 @@ NUVORA_DATA_DIR="$HOME/Library/Application Support/Nuvora" cargo test -p nuvora-
 | `src/features/canvas/links/` | Liens web (6b) : actions (`linkActions.ts` : ajout, adresse, aperçu, ouvrir ; état des aperçus en cours et de la fenêtre), carte (`LinkCard.tsx`), fenêtre « Ajouter un lien » / « Modifier l'adresse » (`LinkAddressDialog.tsx`), adresses (`webAddress.ts`, copie de `WebAddress::parse`, testée par vitest) |
 | `src/features/canvas/media/` | Fichiers du canvas (6a) : actions (`mediaActions.ts` : import, collage, aperçu, ouvrir, afficher, copier), cartes (`MediaCards.tsx`), aperçu en grand et « Renommer » (`MediaViewer.tsx`), dépôt depuis le Finder (`useFileDrop.ts`) |
 | `src/features/canvas/` | Le canvas : `canvasStore.ts` (vue, sélection, geste en cours, modifications, enregistrement), `CanvasSurface` (calque monde, culling, grille), `ConnectionsLayer` (liens SVG), `ItemCard`, `SelectionLayer` (cadres, poignées, lien en cours), `Minimap`, `useCanvasInput` (molette, pincement, clavier), `useCanvasPointer` (clics et glisser), `geometry.ts` (copie de `geometry.rs`) et `sceneIndex.ts` (parents, conteneur visé, contraintes de taille, copiés de `ops.rs`), testés par vitest |
-| `src/ui/` | Composants partagés (`ContextMenu`, `InlineRename`) |
+| `src/ui/` | Composants partagés (`ContextMenu`, `InlineRename`, `Keys`) |
+| `src/features/canvas/tags/` | Étiquettes : actions et filtre (`tags.ts`), pastilles (`TagPills`), champ de l'inspecteur et « Nouvelle étiquette » (`TagEditor`), filtre de l'en-tête (`TagFilter`) |
+| `swift/` | L'ancienne app Swift (0.1.0) : `Nuvora/`, `NuvoraTests/`, `project.yml`, `Support/`, `make-dmg.sh`. Plus compilée ni publiée ; référence pour les écarts |
+| `scripts/release.sh` | Fabrique une version (voir « Publier ») |
 | `src/lib/ipc.ts` | Tous les appels au Rust |
 | `src/styles/tokens.css` | Variables (couleurs, typo, rayons) ; les couleurs ne s'écrivent qu'ici |
 | `src/styles/canvas.css` | Styles du canvas (tailles des cartes en points du canvas) |
 | `src/locales/en.json` | Traductions anglaises : clé = texte français |
 
 Cargo est un espace de travail (`Cargo.toml` à la racine) : le dossier `target/` est à la racine.
-La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'appcast).
+La page est construite dans `dist-web/` (`dist/` reste celui des DMG, de `latest.json` et des notes de version).
 
 ## Décisions (30/11/2026)
 
 - **macOS seul** pour le moment.
 - **Transcription** : moteur d'Apple, appelé depuis Rust avec `objc2` comme dans Octopus (repli : `swift-rs`).
-- **Données** : pendant la migration, écriture dans `~/Library/Application Support/Nuvora-dev/` ;
-  `Nuvora/` (version Swift) est seulement **lu**. À la 0.2.0 : retour à `Nuvora/`, sauvegarde horodatée
-  au premier lancement. Voir `src-tauri/src/paths.rs`.
+- **Données** : l'app publiée travaille dans `~/Library/Application Support/Nuvora/` (le dossier de la version
+  Swift, même format). À son premier lancement, elle en fait une copie complète dans
+  `Nuvora (sauvegardes)/Nuvora <date>`, avant toute lecture (témoin `.tauri-opened` dans `Nuvora/`) ; si la
+  copie échoue, la bibliothèque n'est pas ouverte. `tauri dev` (build de debug) travaille dans `Nuvora-dev/` et
+  ne fait que **lire** `Nuvora/` (bandeau d'import). Voir `src-tauri/src/paths.rs`.
 - **npm**, comme Octopus.
 - **Document du canvas ouvert dans Rust** (1/12/2026, remplace le WASM prévu par le plan) : le canvas ouvert est
   une session Rust (`CanvasSession`, dans l'état Tauri). La page reçoit une scène prête à dessiner
@@ -68,8 +74,11 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
   l'opération à Rust qu'à la fin (étape 3b). Pas de logique du document écrite deux fois, pas de chaîne WASM.
   Seule la géométrie utile à chaque image (zoom, culling, courbes) est copiée en TypeScript (`geometry.ts`).
 - **Réseau** : `/usr/bin/curl`, pas de client HTTP embarqué (aperçu des liens web, étape 6).
-- **Mises à jour** (étape 8) : plugin `updater` de Tauri avec la clé partagée avec Flux et Octopus ;
-  `appcast.xml` gardé pour que la 0.1.0 Swift se mette à jour vers la version Tauri.
+- **Mises à jour** (étape 8) : plugin `updater` de Tauri avec la clé partagée avec Flux et Octopus
+  (`~/.tauri/flux-updater.key`, clé publique dans `tauri.conf.json`), `latest.json` dans la dernière release ;
+  `appcast.xml` gardé pour que la 0.1.0 Swift se mette à jour vers la version Tauri (clé publique Sparkle dans
+  `src-tauri/Info.plist`). Runtime durci désactivé (`hardenedRuntime: false`), comme Flux et Octopus : l'app
+  n'est pas notarisée, et le micro n'a pas besoin d'autorisation de signature.
 
 ## Règles
 
@@ -152,7 +161,7 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 6a. Fichiers | Fait : import (bouton trombone, ⌥⌘3), dépôt depuis le Finder là où on lâche, ⌘V (fichiers, image, texte), copie dans `assets/` par Rust (`media.rs` : taille en pixels avec l'orientation EXIF, pages d'un PDF, taille du fichier), cartes image, vidéo (image à 1 s, durée, bouton lire) et document (miniature Quick Look, extension, pages, taille), aperçu en grand (image, vidéo, PDF) ou Quick Look, ouvrir avec l'app par défaut, afficher dans le Finder (ou son remplaçant), enregistrer une copie, renommer ; menus et inspecteur. `CanvasEdit::AddFile`, `SetMedia`, `Rename`, 5 tests Rust, protocole `asset:` limité au dossier des données et aux miniatures |
 | 6b. Liens web | Fait : ajout (bouton de la barre flottante, ⌥⌘4, adresse du presse-papiers proposée), ⌘V et dépôt d'une adresse (lien là où on lâche), carte (image de la page, icône du site, nom du site, titre, bouton ouvrir ; chargement), aperçu lu par Rust (`web.rs` : `curl`, `og:` / `twitter:` / `<title>`, icône, images réduites à 900 par `sips`, dans `assets/`) si le réglage le permet, double-clic : ouvrir ; menu (ouvrir, copier l'adresse, renommer, modifier l'adresse, actualiser l'aperçu) et inspecteur. `CanvasEdit::AddLink`, `SetAddress`, `SetLinkPreview` (hors historique), commandes `canvas_link_preview` et `clipboard_text`. 3 tests Rust (édition), 5 (lecture des pages), 2 vitest |
 | 7. Notes vocales | Fait : enregistrement (bouton micro, ⌥⌘2 ; niveau du micro, durée, Annuler / Terminer, gardé si on ferme autrement, jeté sous 0,3 s ; micro refusé : message et bouton vers Réglages Système), carte (lire / pause, nom, durée puis avancement, forme d'onde cliquable pour lire à partir de là, transcription estompée en bas, erreur, bouton « Transcrire »), double-clic : lire, une seule lecture à la fois (arrêtée si la note disparaît ou si on change de canvas), forme d'onde et durée des fichiers audio importés, transcription sur le Mac (automatique si le réglage le veut, langue des réglages), menu (lire, transcrire / à nouveau, copier la transcription, créer une note avec) et inspecteur. `CanvasEdit::SetWaveform`, `SetTranscript` (hors historique), `media::import_recording`, commandes `canvas_add_recording`, `canvas_transcribe`, `canvas_asset_bytes`, `open_privacy_settings`. 1 test Rust |
-| 8. Distribution | À faire |
+| 8. Distribution | Fait : données dans `Nuvora/` avec copie au premier lancement (`backup.rs`, 2 tests) ; plugin `updater` + `process` (vérification au lancement si le réglage le veut, repris de `SUEnableAutomaticChecks` ; panneau « Mises à jour » des réglages ; ligne du pied de la barre latérale), menus de macOS complets comme en Swift (Nuvora, Fichier, Édition, Insertion, Canvas, Présentation, Fenêtre ; FR / EN ; 1 test Rust des raccourcis, 2 vitest), fenêtre « À propos », fenêtre rouverte à sa dernière taille et position (plugin `window-state`) ; `scripts/release.sh` (procédé d'Octopus), README (historique 0.2.0, compilation), code Swift dans `swift/` |
 
 ### Nouvelle apparence (décembre 2026, avant l'étape 8)
 
@@ -180,9 +189,22 @@ En développement (`npm run tauri dev`), le bouton en forme de fiole dans la bar
 dans Chrome headless (pas WKWebView) : ~60 images/s en défilement et en zoom, 437 éléments dessinés au
 cadrage complet, 32 à 100 %. À confirmer sur le Mac.
 
+## Publier
+
+1. Même version dans `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` et `package.json` ;
+   `bundle.macOS.bundleVersion` augmenté de 1 (Sparkle le compare : la 0.1.0 Swift est le build 1) ; section
+   « ### <version> » dans l'historique des deux README.
+2. `./scripts/release.sh` : tests, app universelle signée « Aervorn Code Signing », DMG, `dist/latest.json`,
+   `appcast.xml`. Il demande le mot de passe de la clé de mise à jour.
+3. Puis, dans l'ordre affiché à la fin du script : commit et push du code, `gh release create` (DMG, archive de
+   mise à jour, `latest.json`), puis commit et push d'`appcast.xml`.
+
+À vérifier sur l'app publiée, la première fois : la copie de la bibliothèque Swift, le micro (protocole
+`tauri:`), la transcription, la mise à jour depuis la 0.1.0 (Sparkle) puis entre deux versions Tauri.
+
 ## Tester sur tes vraies données
 
-Au premier lancement, `Nuvora-dev/` reçoit le canvas « Bienvenue ». Tant qu'il ne contient que lui, un bandeau
+En développement, au premier lancement, `Nuvora-dev/` reçoit le canvas « Bienvenue ». Tant qu'il ne contient que lui, un bandeau
 propose d'**importer** la bibliothèque Swift : copie de `Nuvora/` (jamais modifié) vers `Nuvora-dev/`.
 Pour réimporter plus tard : mettre `~/Library/Application Support/Nuvora-dev` à la corbeille et relancer.
 

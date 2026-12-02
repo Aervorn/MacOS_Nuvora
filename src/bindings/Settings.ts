@@ -36,4 +36,8 @@ linkDirection: LinkDirection, linkStyle: LinkStyle, linkColor: ItemColor, showIn
 /**
  * `system`, ou une langue (`fr-FR`, `en-US`, `en-GB`)
  */
-transcriptionLocale: string, fetchLinkPreviews: boolean, };
+transcriptionLocale: string, fetchLinkPreviews: boolean, 
+/**
+ * Recherche des mises à jour au lancement (étape 8 ; Sparkle : `SUEnableAutomaticChecks`)
+ */
+checkForUpdates: boolean, };

@@ -141,6 +141,10 @@ pub struct Settings {
     pub transcription_locale: String,
     #[serde(deserialize_with = "lenient_true")]
     pub fetch_link_previews: bool,
+
+    /// Recherche des mises à jour au lancement (étape 8 ; Sparkle : `SUEnableAutomaticChecks`)
+    #[serde(deserialize_with = "lenient_true")]
+    pub check_for_updates: bool,
 }
 
 impl Default for Settings {
@@ -167,6 +171,7 @@ impl Default for Settings {
             auto_transcribe: true,
             transcription_locale: "system".into(),
             fetch_link_previews: true,
+            check_for_updates: true,
         }
     }
 }
@@ -275,6 +280,7 @@ impl Settings {
             ("autoTranscribe", "voice.autoTranscribe", Flag),
             ("transcriptionLocale", "voice.transcriptionLocale", Text),
             ("fetchLinkPreviews", "links.fetchPreviews", Flag),
+            ("checkForUpdates", "SUEnableAutomaticChecks", Flag),
         ];
         let mut object = Map::new();
         for (field, key, kind) in mapping {
