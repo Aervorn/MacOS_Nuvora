@@ -4,24 +4,22 @@
     <title>Nuvora</title>
     <link>https://github.com/Aervorn/MacOS_Nuvora</link>
     <item>
-      <title>Nuvora 0.1.0</title>
-      <pubDate>Fri, 13 Nov 2026 07:58:56 +0000</pubDate>
-      <sparkle:version>1</sparkle:version>
-      <sparkle:shortVersionString>0.1.0</sparkle:shortVersionString>
+      <title>Nuvora 0.2.0</title>
+      <pubDate>Wed, 02 Dec 2026 08:52:18 +0000</pubDate>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<ul><li>First version: infinite canvases organized in folders, text notes, voice notes with waveform and on-device transcript, images, videos, documents with preview, web links with preview.</li>
-<li>Links with direction, style, color and label; containers you can nest and collapse.</li>
-<li>Markdown notes with tasks, details panel, hand mode, color themes, canvas icons, ⌘K palette, list of containers.</li>
-<li>Floating bar, minimap, search by name and content, autosave continuously or every few minutes.</li>
-<li>Drag and drop and paste from the Finder and other apps, undo and redo, grid and snapping.</li>
-<li>Interface in English and French, light and dark mode, app icon for macOS 26, About window and Sparkle updates.</li></ul>]]></description>
-      <description xml:lang="fr"><![CDATA[<ul><li>Première version : canvas infinis rangés en dossiers, notes texte, notes vocales avec forme d'onde et transcription sur le Mac, images, vidéos, documents avec aperçu, liens web avec aperçu.</li>
-<li>Liens avec sens, style, couleur et libellé ; conteneurs imbriquables et réductibles.</li>
-<li>Notes en Markdown avec tâches, panneau de détails, mode main, thèmes de couleur, icônes des canvas, palette ⌘K, liste des conteneurs.</li>
-<li>Barre flottante, miniature, recherche par nom et par contenu, enregistrement en continu ou toutes les quelques minutes.</li>
-<li>Glisser-déposer et coller depuis le Finder et les autres apps, annuler et rétablir, grille et alignement.</li>
-<li>Interface en français et en anglais, mode clair et sombre, icône pensée pour macOS 26, fenêtre À propos et mises à jour Sparkle.</li></ul>]]></description>
-      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.1.0/Nuvora-0.1.0.dmg" type="application/octet-stream" sparkle:edSignature="ZSAxXXyzWvlQUf4bH+Qh91ClBHJLh9fKgE0DSNac5H35H9NuoFOFQoHoWPSWoyDXuhKOdm6HcAOt32vykSKkBQ==" length="4539040" />
+      <description><![CDATA[<ul><li>Nuvora is rebuilt with Tauri, Rust and React: same features, same files. Your canvases and settings are kept, and a full copy of your library is made the first time it starts.</li>
+<li>New look: a lighter, denser interface, with sections in the sidebar, a header showing the save status with undo, redo and a light/dark switch, and restyled cards, containers and links.</li>
+<li><b>Tags</b> on cards: one color per tag, added from the details panel or the context menu (several cards at once), a filter that fades out the other cards, and ⌘K search finds them.</li>
+<li>Web link previews read directly from the site; voice notes recorded and played inside the app, still transcribed on your Mac.</li>
+<li>Updates now go through Tauri's updater: this is the last version delivered by Sparkle.</li></ul>]]></description>
+      <description xml:lang="fr"><![CDATA[<ul><li>Nuvora est reconstruit avec Tauri, Rust et React : mêmes fonctions, mêmes fichiers. Tes canvas et tes réglages sont conservés, et une copie complète de ta bibliothèque est faite au premier lancement.</li>
+<li>Nouvelle apparence : une interface plus légère et plus dense, avec des sections dans la barre latérale, un en-tête qui montre l'état de l'enregistrement avec annuler, rétablir et la bascule clair / sombre, et des cartes, conteneurs et liens redessinés.</li>
+<li><b>Étiquettes</b> sur les cartes : une couleur par étiquette, ajoutées depuis le panneau de détails ou le menu contextuel (plusieurs cartes à la fois), un filtre qui estompe les autres cartes, et la recherche ⌘K les trouve.</li>
+<li>Aperçus des liens web lus directement sur le site ; notes vocales enregistrées et lues dans l'app, toujours transcrites sur ton Mac.</li>
+<li>Les mises à jour passent désormais par le module de Tauri : c'est la dernière version livrée par Sparkle.</li></ul>]]></description>
+      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.2.0/Nuvora-0.2.0.dmg" type="application/octet-stream" sparkle:edSignature="uGHGeL5DGrJyF9Cdlwq/8piIfKsyoWHYsnOWdbnO0EqVRo1ZZ4UUiMxtEWQ5IMX77bcE9tOaACcIrncVPw+MDA==" length="12844339" />
     </item>
   </channel>
 </rss>
