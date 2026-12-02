@@ -336,6 +336,22 @@ impl Library {
         self.save_index()
     }
 
+    /// Inscrit des étiquettes dans la bibliothèque (suggestions, couleurs), enregistré s'il y en avait de nouvelles
+    pub fn register_tags(&mut self, names: &[String]) -> Result<()> {
+        if self.index.register_tags(names) {
+            self.save_index()?;
+        }
+        Ok(())
+    }
+
+    /// Couleur d'une étiquette, pour toute la bibliothèque
+    pub fn set_tag_color(&mut self, name: &str, color: nuvora_core::ItemColor) -> Result<()> {
+        if self.index.set_tag_color(name, color) {
+            self.save_index()?;
+        }
+        Ok(())
+    }
+
     pub fn set_folder_expanded(&mut self, id: Id, expanded: bool) -> Result<()> {
         if self.set_folder_expanded_quiet(id, expanded) {
             self.save_index()?;

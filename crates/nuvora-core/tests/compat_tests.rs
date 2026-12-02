@@ -136,3 +136,14 @@ fn check<T: serde::de::DeserializeOwned + serde::Serialize>(path: &Path) {
         println!("{} : même contenu, octets différents", path.display());
     }
 }
+
+#[test]
+fn tags_are_written_only_when_there_are_some() {
+    let mut file: CanvasFile = json::from_str(CANVAS_SWIFT).unwrap();
+    assert!(file.document.items.iter().all(|i| i.tags.is_empty()));
+    file.document.items[0].tags = vec!["essai".into(), "Livre".into()];
+    let written = json::to_string(&file).unwrap();
+    assert!(written.contains(r#""tags":["essai","Livre"]"#));
+    let read: CanvasFile = json::from_str(&written).unwrap();
+    assert_eq!(read.document.items[0].tags, ["essai", "Livre"]);
+}

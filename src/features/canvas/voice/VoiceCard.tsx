@@ -5,6 +5,7 @@ import type { CanvasItem } from "../../../bindings/CanvasItem";
 import { formatDuration } from "../labels";
 import { seekPlayback, togglePlayback, usePlayback } from "./playback";
 import { readWaveform, transcribe, useVoiceStore } from "./voiceActions";
+import { TagPills } from "../tags/TagPills";
 
 // Carte d'une note vocale (`VoiceContent` en Swift) : bouton lire, nom et durée (ou avancement), forme d'onde
 // cliquable, puis la transcription (ou son erreur, ou un bouton « Transcrire »).
@@ -64,6 +65,7 @@ export function VoiceCard({ item }: { item: CanvasItem }) {
           </button>
         )
       )}
+      <TagPills tags={item.tags} />
     </div>
   );
 }

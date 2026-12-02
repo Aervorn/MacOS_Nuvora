@@ -152,6 +152,15 @@ pub enum CanvasEdit {
     SetWaveform { id: Id, samples: Vec<f32> },
     /// Transcription d'une note vocale (`transcribe`), faite par macOS. Hors historique.
     SetTranscript { id: Id, transcript: String },
+    /// Étiquettes : ajoute `add` et retire `remove` sur chaque élément (pas les conteneurs). Sans tenir compte des
+    /// majuscules : une étiquette déjà là n'est pas ajoutée deux fois.
+    SetTags {
+        ids: Vec<Id>,
+        #[serde(default)]
+        add: Vec<String>,
+        #[serde(default)]
+        remove: Vec<String>,
+    },
     /// Conteneur venu d'un autre canvas (`insertContainer` en Swift), centré sur (`center_x`, `center_y`),
     /// au premier plan. Le contenu est préparé par `Library::prepare_container_insert` (la page ne l'envoie
     /// pas : voir la commande `container_insert`). Conteneur synchronisé déjà présent dans ce canvas : rien
@@ -222,6 +231,7 @@ impl CanvasEdit {
             CanvasEdit::SetLinkPreview { .. } => "setLinkPreview",
             CanvasEdit::SetWaveform { .. } => "setWaveform",
             CanvasEdit::SetTranscript { .. } => "setTranscript",
+            CanvasEdit::SetTags { .. } => "setTags",
         }
     }
 
@@ -363,6 +373,7 @@ impl CanvasDocument {
                     }
                 }
             }
+            CanvasEdit::SetTags { ids, add, remove } => self.set_tags(ids, add, remove),
             CanvasEdit::SetTranscript { id, transcript } => {
                 if let Some(item) = self.item_mut(*id).filter(|i| i.kind == ItemKind::Voice) {
                     let text = transcript.trim();
@@ -463,6 +474,21 @@ impl CanvasDocument {
         self.recompute_parents(&HashSet::from([id]));
         self.grow_containers(id, GROW_PADDING);
         Some(id)
+    }
+
+    /// Ajoute et retire des étiquettes
+    fn set_tags(&mut self, ids: &[Id], add: &[String], remove: &[String]) {
+        let add: Vec<String> = add.iter().filter_map(|t| crate::helpers::normalize_tag(t)).collect();
+        let remove: Vec<String> = remove.iter().filter_map(|t| crate::helpers::normalize_tag(t)).collect();
+        for id in ids {
+            let Some(item) = self.item_mut(*id).filter(|i| !i.is_container()) else { continue };
+            item.tags.retain(|t| !remove.iter().any(|r| crate::helpers::same_tag(t, r)));
+            for tag in &add {
+                if !item.tags.iter().any(|t| crate::helpers::same_tag(t, tag)) {
+                    item.tags.push(tag.clone());
+                }
+            }
+        }
     }
 
     /// Nouveau lien web (`addLink` en Swift)

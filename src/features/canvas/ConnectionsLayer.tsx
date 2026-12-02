@@ -32,8 +32,9 @@ function dash(style: LinkStyle, width: number): string | undefined {
 }
 
 export const ConnectionsLayer = memo(function ConnectionsLayer({ connections, zoom, area, frames, selected }: Props) {
-  const baseWidth = Math.max(1, Math.min(3, 1.6 * zoom));
-  const arrow = Math.max(10, Math.min(22, 14 * zoom)) / zoom;
+  // Traits fins (DA de décembre 2026 ; Swift : 1,6 et 14)
+  const baseWidth = Math.max(1, Math.min(2.4, 1.25 * zoom));
+  const arrow = Math.max(9, Math.min(18, 11 * zoom)) / zoom;
   /** Zone cliquable le long du trait (au moins 14 points d'écran, comme en Swift) */
   const hitWidth = Math.max(14, baseWidth + 10) / zoom;
   const drawn = connections

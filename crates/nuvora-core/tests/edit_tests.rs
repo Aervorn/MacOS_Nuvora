@@ -479,3 +479,46 @@ fn a_resized_link_card_keeps_its_size_when_the_preview_arrives() {
     doc.apply(&CanvasEdit::SetLinkPreview { id, url: "https://un.fr".into(), preview: LinkPreview::default() });
     assert_eq!(doc.item(id).unwrap().frame.height, 250.0);
 }
+
+// ── Étiquettes (DA de décembre 2026) ─────────────────────────────────────────
+
+#[test]
+fn tags_are_normalized_and_never_doubled() {
+    use nuvora_core::helpers::{normalize_tag, tag_color};
+    assert_eq!(normalize_tag("  #Lecture   du soir "), Some("Lecture du soir".into()));
+    assert_eq!(normalize_tag(" # "), None);
+    assert_eq!(normalize_tag(&"x".repeat(60)).unwrap().chars().count(), 40);
+    // Même couleur pour un même nom, majuscules comprises, et jamais neutre
+    assert_eq!(tag_color("Essai"), tag_color("essai"));
+    assert_ne!(tag_color("essai"), ItemColor::Plain);
+
+    let (mut doc, bx, inside, outside) = sample();
+    let outcome = doc.apply(&CanvasEdit::SetTags { ids: vec![bx, inside, outside], add: vec!["#essai".into(), "Livre".into()], remove: vec![] });
+    assert!(outcome.changed);
+    assert!(doc.item(bx).unwrap().tags.is_empty(), "pas d'étiquettes sur un conteneur");
+    assert_eq!(doc.item(inside).unwrap().tags, ["essai", "Livre"]);
+    // Déjà là (sans tenir compte des majuscules) : rien ne change
+    assert!(!doc.apply(&CanvasEdit::SetTags { ids: vec![inside], add: vec!["ESSAI".into()], remove: vec![] }).changed);
+    doc.apply(&CanvasEdit::SetTags { ids: vec![inside], add: vec![], remove: vec!["livre".into()] });
+    assert_eq!(doc.item(inside).unwrap().tags, ["essai"]);
+    // La recherche les trouve, avec ou sans #
+    assert!(doc.search_text().contains("#essai"));
+    // Dupliquer garde les étiquettes
+    let copy = doc.apply(&CanvasEdit::Duplicate { ids: vec![inside] }).select.unwrap()[0];
+    assert_eq!(doc.item(copy).unwrap().tags, ["essai"]);
+}
+
+#[test]
+fn the_library_keeps_one_color_per_tag() {
+    let mut index = LibraryIndex::default();
+    assert!(index.register_tags(&["Livre".into(), "essai".into(), "livre".into()]));
+    assert_eq!(index.tags.iter().map(|t| t.name.as_str()).collect::<Vec<_>>(), ["essai", "Livre"]);
+    assert!(!index.register_tags(&["ESSAI".into()]));
+    assert!(index.set_tag_color("LIVRE", ItemColor::Teal));
+    assert_eq!(index.tags[1].color, ItemColor::Teal);
+    assert!(!index.set_tag_color("livre", ItemColor::Teal));
+    // Lue et réécrite sans perte ; une bibliothèque sans étiquettes n'écrit pas le champ
+    let json = serde_json::to_string(&index).unwrap();
+    assert_eq!(serde_json::from_str::<LibraryIndex>(&json).unwrap(), index);
+    assert!(!serde_json::to_string(&LibraryIndex::default()).unwrap().contains("tags"));
+}

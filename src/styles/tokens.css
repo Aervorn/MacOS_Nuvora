@@ -12,9 +12,20 @@
   --font-canvas: var(--font-system);
   --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
+  /* Tailles de texte (DA de décembre 2026 : interface dense, petits libellés en capitales espacées) */
+  --text-xs: 10.5px;
+  --text-s: 11.5px;
+  --text-m: 13px;
+  --text-l: 15px;
+  /* Espacement des libellés en capitales (« BIBLIOTHÈQUE », titres des conteneurs) */
+  --label-tracking: 0.08em;
+
   --radius-s: 6px;
-  --radius-m: 10px;
-  --radius-l: 14px;
+  --radius-m: 8px;
+  --radius-l: 12px;
+  /* Cartes du canvas et conteneurs */
+  --radius-card: 10px;
+  --radius-container: 14px;
 
   --sidebar-width: 250px;
   --titlebar-height: 52px;
@@ -22,14 +33,25 @@
   /* Accent : couleur de macOS par défaut (thème « Couleur de macOS ») */
   --accent: AccentColor;
 
-  --bg: light-dark(#ffffff, #1e1e20);
-  --bg-sidebar: light-dark(rgba(246, 246, 248, 0.86), rgba(40, 40, 44, 0.86));
-  --bg-elevated: light-dark(#f5f5f7, #2a2a2d);
-  --text: light-dark(#1d1d1f, #f5f5f7);
-  --text-secondary: light-dark(#6e6e73, #a1a1a6);
-  --separator: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
-  --hover: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.06));
+  /* Fonds : tons légèrement chauds, presque blancs en clair, presque noirs en sombre */
+  --bg: light-dark(#f7f6f3, #1a1a19);
+  --bg-sidebar: light-dark(#efeeea, #151514);
+  --bg-elevated: light-dark(#ffffff, #252523);
+  --text: light-dark(#1f1f1d, #ecebe8);
+  --text-secondary: light-dark(#6b6a65, #a09f9a);
+  /* Compteurs, raccourcis, textes d'appoint */
+  --text-tertiary: light-dark(#9c9b95, #6d6c68);
+  --separator: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08));
+  --hover: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.05));
+  /* Ligne choisie (barre latérale, listes) : une pastille plus claire que le fond */
+  --selected: light-dark(#ffffff, #2a2a28);
   --danger: light-dark(#d70015, #ff453a);
+  --success: light-dark(#2f9e5b, #4cc36d);
+
+  /* Petites touches de raccourcis (⌘ K) et étiquettes */
+  --kbd-bg: light-dark(#ffffff, #2a2a28);
+  --kbd-border: light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1));
+  --chip-bg: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
 
   /* Teintes des éléments et des liens (ItemColor.tint de la version Swift : volontairement sourdes) */
   --item-yellow: #d9b85c;
@@ -43,20 +65,27 @@
   --item-gray: #9499a1;
 
   /* Canvas (Surface de la version Swift) */
-  --canvas-bg: light-dark(#f6f5f4, #161719);
-  --panel: light-dark(#f0efed, #1d1e20);
-  --card: light-dark(#ffffff, #26282b);
-  --card-border: light-dark(rgba(0, 0, 0, 0.11), rgba(255, 255, 255, 0.1));
+  --canvas-bg: light-dark(#f7f6f3, #1a1a19);
+  --panel: light-dark(#f7f6f3, #1a1a19);
+  --card: light-dark(#ffffff, #232321);
+  --card-border: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08));
   /* Points et lignes de la grille, liens sans couleur */
-  --grid-dot: light-dark(rgba(0, 0, 0, 0.11), rgba(255, 255, 255, 0.11));
-  --grid-line: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05));
-  --link-plain: light-dark(rgba(0, 0, 0, 0.5), rgba(255, 255, 255, 0.5));
-  --shadow-float: 0 5px 14px rgba(0, 0, 0, 0.22);
-  --shadow-minimap: 0 4px 10px rgba(0, 0, 0, 0.18);
-  --backdrop: rgba(0, 0, 0, 0.18);
-  --shadow-menu: 0 8px 28px rgba(0, 0, 0, 0.18);
-  --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.12);
-  --shadow-panel: 0 10px 24px rgba(0, 0, 0, 0.28);
+  --grid-dot: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.1));
+  --grid-line: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.04));
+  --link-plain: light-dark(rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.35));
+
+  /* Ombres : très douces, l'ombre portée sert surtout à détacher les barres flottantes */
+  --shadow-card: 0 1px 2px light-dark(rgba(0, 0, 0, 0.04), rgba(0, 0, 0, 0.25));
+  --shadow-float:
+    0 1px 2px light-dark(rgba(0, 0, 0, 0.06), rgba(0, 0, 0, 0.3)),
+    0 8px 24px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.35));
+  --shadow-minimap: var(--shadow-float);
+  --backdrop: light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.35));
+  --shadow-menu:
+    0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.08)),
+    0 10px 30px light-dark(rgba(0, 0, 0, 0.14), rgba(0, 0, 0, 0.45));
+  --shadow-segment: 0 1px 2px light-dark(rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.3));
+  --shadow-panel: 0 10px 24px light-dark(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.4));
 }
 
 /* Apparence forcée (réglages) ; sans elle, celle de macOS */

@@ -5,7 +5,7 @@
 
 use url::Url;
 
-use crate::model::ItemKind;
+use crate::model::{ItemColor, ItemKind};
 
 /// Adresse web reconnue
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -148,4 +148,42 @@ pub fn media_display_size(pixels: Option<crate::geometry::Size>, longest: f64) -
         }
         _ => Size { width: longest, height: longest * 0.5625 },
     }
+}
+
+/// Longueur maximale d'une étiquette
+pub const TAG_MAX_LENGTH: usize = 40;
+
+/// Étiquette telle qu'elle est gardée : sans `#` au début, espaces ramenés à un seul, 40 caractères au plus.
+/// `None` si rien ne reste.
+pub fn normalize_tag(raw: &str) -> Option<String> {
+    let text = raw.trim().trim_start_matches('#');
+    let joined = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let tag: String = joined.chars().take(TAG_MAX_LENGTH).collect::<String>().trim_end().to_string();
+    (!tag.is_empty()).then_some(tag)
+}
+
+/// Deux étiquettes sont les mêmes sans tenir compte des majuscules (« Essai » et « essai »)
+pub fn same_tag(a: &str, b: &str) -> bool {
+    a.to_lowercase() == b.to_lowercase()
+}
+
+/// Couleur donnée d'office à une nouvelle étiquette, toujours la même pour un même nom (sans tenir compte des
+/// majuscules) : l'une des huit teintes, d'après un hachage FNV-1a du nom.
+pub fn tag_color(name: &str) -> ItemColor {
+    const COLORS: [ItemColor; 8] = [
+        ItemColor::Yellow,
+        ItemColor::Orange,
+        ItemColor::Red,
+        ItemColor::Pink,
+        ItemColor::Purple,
+        ItemColor::Blue,
+        ItemColor::Teal,
+        ItemColor::Green,
+    ];
+    let mut hash: u32 = 0x811c_9dc5;
+    for byte in name.to_lowercase().bytes() {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    COLORS[(hash % COLORS.len() as u32) as usize]
 }

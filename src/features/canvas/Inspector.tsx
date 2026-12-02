@@ -20,6 +20,7 @@ import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from
 import { openLink, refreshPreview, showEditAddress } from "./links/linkActions";
 import { togglePlayback, usePlayback } from "./voice/playback";
 import { transcribe, useVoiceStore } from "./voice/voiceActions";
+import { TagEditor } from "./tags/TagEditor";
 
 // Panneau de détails, à droite du canvas (`InspectorView.swift`) : l'élément ou le lien sélectionné, ses
 // actions, ses tâches, les canvas où il apparaît, ses fils, parents et frères, et la zone de danger.
@@ -204,6 +205,12 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
       <Section title={t("Couleur")}>
         <ColorDots current={item.color} choose={(color) => s().setColor([item.id], color)} />
       </Section>
+
+      {item.kind !== "container" && (
+        <Section title={t("Étiquettes")}>
+          <TagEditor item={item} />
+        </Section>
+      )}
 
       {details.tasks.length > 0 && (
         <Section title={t("Tâches")} trailing={`${done}/${details.tasks.length}`}>

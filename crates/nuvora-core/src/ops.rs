@@ -245,8 +245,11 @@ impl CanvasDocument {
     /// adresses et titres des liens web, libellés des liens.
     pub fn search_text(&self) -> String {
         let mut parts: Vec<&str> = Vec::new();
+        let mut tags: Vec<String> = Vec::new();
         for item in &self.items {
             parts.push(&item.text);
+            // Étiquettes : trouvées par « essai » comme par « #essai »
+            tags.extend(item.tags.iter().map(|t| format!("#{t}")));
             for value in [&item.transcript, &item.original_name, &item.url].into_iter().flatten() {
                 parts.push(value);
             }
@@ -259,6 +262,7 @@ impl CanvasDocument {
                 parts.push(&link.label);
             }
         }
+        parts.extend(tags.iter().map(String::as_str));
         parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n")
     }
 

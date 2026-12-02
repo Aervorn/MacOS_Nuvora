@@ -8,12 +8,15 @@ import type { ItemColor } from "../../bindings/ItemColor";
 import type { ItemKind } from "../../bindings/ItemKind";
 import type { MarkdownBlock } from "../../bindings/MarkdownBlock";
 import { useCanvasStore } from "./canvasStore";
+import { indexScene } from "./sceneIndex";
 import { box, type Box } from "./geometry";
 import { MarkdownView, taskProgress } from "./markdown/MarkdownView";
 import { registerTextField } from "./markdown/textField";
 import { DocumentCard, ImageCard, VideoCard } from "./media/MediaCards";
 import { LinkCard } from "./links/LinkCard";
 import { VoiceCard } from "./voice/VoiceCard";
+import { TagPills } from "./tags/TagPills";
+import { sameTag, useTagStore } from "./tags/tags";
 
 // Cartes du canvas. Les notes sont complètes (rendu Markdown, cases à cocher, saisie dans la carte,
 // hauteur à la mesure du texte) ; images, vidéos et documents : `media/MediaCards.tsx` (étape 6a) ; liens web :
@@ -49,6 +52,8 @@ interface Props {
 /** Un élément posé sur le canvas, à sa position dans le canvas */
 export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, blocks, editing }: Props) {
   const frame = moving ?? box(item.frame);
+  // Filtre par étiquette : les cartes qui ne l'ont pas sont estompées (jamais les conteneurs)
+  const dimmed = useTagStore((s) => s.filter !== null && item.kind !== "container" && !item.tags?.some((t) => sameTag(t, s.filter!)));
   const color = tint(item.color);
   const style = {
     transform: `translate(${frame.x}px, ${frame.y}px)`,
@@ -71,7 +76,7 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, b
   if (item.kind === "note")
     return (
       <div
-        className={`canvas-item card kind-note ${color ? "tinted" : ""} ${editing ? "editing" : ""}`}
+        className={`canvas-item card kind-note ${color ? "tinted" : ""} ${editing ? "editing" : ""} ${dimmed ? "dimmed" : ""}`}
         style={style}
         data-item-id={item.id}
       >
@@ -80,13 +85,22 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, b
     );
 
   return (
-    <div className={`canvas-item card kind-${item.kind} ${color ? "tinted" : ""}`} style={style} data-item-id={item.id}>
+    <div className={`canvas-item card kind-${item.kind} ${color ? "tinted" : ""} ${dimmed ? "dimmed" : ""}`} style={style} data-item-id={item.id}>
       {item.kind === "image" ? (
-        <ImageCard item={item} />
+        <>
+          <ImageCard item={item} />
+          <TagPills tags={item.tags} overlay />
+        </>
       ) : item.kind === "video" ? (
-        <VideoCard item={item} />
+        <>
+          <VideoCard item={item} />
+          <TagPills tags={item.tags} overlay />
+        </>
       ) : item.kind === "document" ? (
-        <DocumentCard item={item} width={frame.width} />
+        <>
+          <DocumentCard item={item} width={frame.width} />
+          <TagPills tags={item.tags} overlay />
+        </>
       ) : item.kind === "link" ? (
         <LinkCard item={item} height={frame.height} />
       ) : item.kind === "voice" ? (
@@ -100,11 +114,14 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, b
 
 function ContainerHeader({ item, summary, editing }: { item: CanvasItem; summary?: CollapsedSummary; editing: boolean }) {
   const { t } = useTranslation();
+  // Éléments rangés directement dedans (badge à droite, quand le conteneur est développé)
+  const count = useCanvasStore((s) => (s.scene ? (indexScene(s.scene).children.get(item.id)?.length ?? 0) : 0));
   return (
     <div className="container-header">
       <span className="container-chevron" data-collapse={item.id} title={item.collapsed ? t("Développer") : t("Réduire")}>
         <ChevronRight size={11} strokeWidth={3} />
       </span>
+      <span className="container-dot" />
       {editing ? <TitleEditor /> : <span className="container-title">{item.text || t("Sans titre")}</span>}
       {item.sharedID && (
         <span title={t("Conteneur synchronisé avec d'autres canvas")}>
@@ -120,6 +137,7 @@ function ContainerHeader({ item, summary, editing }: { item: CanvasItem; summary
           <span>{summary.count === 1 ? t("1 élément") : t("{{count}} éléments", { count: summary.count })}</span>
         </span>
       )}
+      {!item.collapsed && count > 0 && <span className="container-count">{count}</span>}
     </div>
   );
 }
@@ -130,11 +148,12 @@ function NoteBody({ item, blocks, height }: { item: CanvasItem; blocks?: Markdow
   const content = useRef<HTMLDivElement>(null);
   const progress = taskProgress(blocks);
 
-  // Hauteur dont la note a besoin : texte + marges (14 + 14) + ligne des tâches (24), comme en Swift
+  // Hauteur dont la note a besoin : texte + marges + ligne des tâches (24), comme en Swift
   useEffect(() => {
     const el = content.current;
     if (!el || !blocks) return;
-    const measure = () => useCanvasStore.getState().noteMeasured(item.id, el.offsetHeight + 28 + (progress ? 24 : 0));
+    // Marges de la carte : 12 + 12 (DA de décembre 2026 ; 14 + 14 en Swift)
+    const measure = () => useCanvasStore.getState().noteMeasured(item.id, el.offsetHeight + 24 + (progress ? 24 : 0));
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
@@ -145,7 +164,8 @@ function NoteBody({ item, blocks, height }: { item: CanvasItem; blocks?: Markdow
     <>
       {blocks ? (
         <div ref={content} className="note-content">
-          <MarkdownView blocks={blocks} onToggle={(line) => s().toggleTask(item.id, line)} />
+          <MarkdownView blocks={blocks} baseSize={12} onToggle={(line) => s().toggleTask(item.id, line)} />
+          <TagPills tags={item.tags} />
         </div>
       ) : (
         <p className="card-placeholder">

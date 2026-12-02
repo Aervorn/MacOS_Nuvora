@@ -256,6 +256,12 @@ pub struct CanvasItem {
     pub shared_stamp: Option<String>,
     #[serde(default)]
     pub created_at: Timestamp,
+    /// Étiquettes (décembre 2026, version Tauri seulement : la version Swift les ignore, et les perd si elle
+    /// réenregistre le canvas). Pas sur les conteneurs. Normalisées par `helpers::normalize_tag`.
+    // Absent du JSON quand il est vide : facultatif pour la page
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 impl CanvasItem {
@@ -280,6 +286,7 @@ impl CanvasItem {
             shared_id: None,
             shared_stamp: None,
             created_at: Timestamp::now(),
+            tags: Vec::new(),
         }
     }
 

@@ -5,6 +5,7 @@ import type { CanvasItem } from "../../../bindings/CanvasItem";
 import { assetUrl } from "../media/mediaActions";
 import { openLink, useLinkStore } from "./linkActions";
 import { displayHost } from "./webAddress";
+import { TagPills } from "../tags/TagPills";
 
 // Carte d'un lien web (`LinkContent` en Swift) : l'image de la page en haut s'il y en a une, puis l'icône du site,
 // son nom, un bouton pour l'ouvrir, et le titre (personnalisé, sinon celui de la page, sinon l'adresse).
@@ -17,7 +18,8 @@ export function LinkCard({ item, height }: { item: CanvasItem; height: number })
   const fetching = useLinkStore((s) => s.fetching.has(item.id));
   const image = useLoadable(assetUrl(item.preview?.imageAsset));
   const icon = useLoadable(assetUrl(item.preview?.iconAsset));
-  const imageHeight = Math.max(0, height - TEXT_HEIGHT);
+  // Les étiquettes prennent une ligne de plus sous le titre
+  const imageHeight = Math.max(0, height - TEXT_HEIGHT - (item.tags?.length ? 24 : 0));
 
   const title =
     item.text || item.preview?.title || (fetching ? t("Chargement de l'aperçu…") : (item.url ?? t("Lien web")));
@@ -49,6 +51,7 @@ export function LinkCard({ item, height }: { item: CanvasItem; height: number })
           </button>
         </div>
         <strong className="link-title clamp-2">{title}</strong>
+        <TagPills tags={item.tags} />
       </div>
     </div>
   );

@@ -88,6 +88,20 @@ pub struct LibraryIndex {
     pub folders: Vec<LibraryFolder>,
     #[serde(default)]
     pub canvases: Vec<CanvasEntry>,
+    /// Étiquettes déjà utilisées dans la bibliothèque, avec leur couleur (suggestions, filtre). Une étiquette y
+    /// entre la première fois qu'on la pose ; elle y reste, avec sa couleur, si on la retire partout.
+    // Absent du JSON quand il est vide : facultatif pour la page
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<LibraryTag>>", optional))]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<LibraryTag>,
+}
+
+/// Une étiquette de la bibliothèque et sa couleur
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct LibraryTag {
+    pub name: String,
+    pub color: crate::model::ItemColor,
 }
 
 fn one() -> i64 {
@@ -96,11 +110,40 @@ fn one() -> i64 {
 
 impl Default for LibraryIndex {
     fn default() -> Self {
-        LibraryIndex { version: 1, folders: Vec::new(), canvases: Vec::new() }
+        LibraryIndex { version: 1, folders: Vec::new(), canvases: Vec::new(), tags: Vec::new() }
     }
 }
 
 impl LibraryIndex {
+    /// Inscrit des étiquettes nouvelles, avec leur couleur d'office (renvoie `true` s'il y en avait)
+    pub fn register_tags(&mut self, names: &[String]) -> bool {
+        let mut changed = false;
+        for name in names.iter().filter_map(|n| crate::helpers::normalize_tag(n)) {
+            if !self.tags.iter().any(|t| crate::helpers::same_tag(&t.name, &name)) {
+                let color = crate::helpers::tag_color(&name);
+                self.tags.push(LibraryTag { name, color });
+                changed = true;
+            }
+        }
+        if changed {
+            self.tags.sort_by_key(|t| t.name.to_lowercase());
+        }
+        changed
+    }
+
+    /// Change la couleur d'une étiquette (inscrite au besoin)
+    pub fn set_tag_color(&mut self, name: &str, color: crate::model::ItemColor) -> bool {
+        let Some(name) = crate::helpers::normalize_tag(name) else { return false };
+        let added = self.register_tags(std::slice::from_ref(&name));
+        match self.tags.iter_mut().find(|t| crate::helpers::same_tag(&t.name, &name)) {
+            Some(tag) if tag.color != color => {
+                tag.color = color;
+                true
+            }
+            _ => added,
+        }
+    }
+
     pub fn folder(&self, id: Id) -> Option<&LibraryFolder> {
         self.folders.iter().find(|f| f.id == id)
     }

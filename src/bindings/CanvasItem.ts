@@ -62,4 +62,9 @@ sharedID?: Id,
 /**
  * Version du contenu partagé que cette occurrence a reçue ou envoyée
  */
-sharedStamp?: string, createdAt: Timestamp, };
+sharedStamp?: string, createdAt: Timestamp, 
+/**
+ * Étiquettes (décembre 2026, version Tauri seulement : la version Swift les ignore, et les perd si elle
+ * réenregistre le canvas). Pas sur les conteneurs. Normalisées par `helpers::normalize_tag`.
+ */
+tags?: Array<string>, };

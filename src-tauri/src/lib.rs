@@ -69,6 +69,8 @@ pub fn run() {
             commands::canvas_transcribe,
             commands::open_privacy_settings,
             commands::canvas_asset_bytes,
+            commands::library_register_tags,
+            commands::library_set_tag_color,
             commands::open_path,
             commands::quick_look,
             commands::export_file,

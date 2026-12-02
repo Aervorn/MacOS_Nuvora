@@ -65,7 +65,7 @@ export function Minimap({ raised }: { raised: boolean }) {
       >
         {scene.containers.map((item) => {
           const r = map(box(item.frame));
-          const color = tint(item.color) ?? "var(--text-secondary)";
+          const color = tint(item.color) ?? "var(--text-tertiary)";
           return (
             <rect
               key={item.id}
@@ -89,7 +89,7 @@ export function Minimap({ raised }: { raised: boolean }) {
               width={Math.max(r.width, 2)}
               height={Math.max(r.height, 2)}
               rx={1}
-              fill={tint(item.color) ?? "var(--text-secondary)"}
+              fill={tint(item.color) ?? "var(--text-tertiary)"}
               fillOpacity={0.85}
             />
           );

@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
+import { ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, Info, MoreHorizontal, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { updateSettings, useSettings } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { InlineRename } from "../../ui/InlineRename";
+import { Keys } from "../../ui/Keys";
 import type { CanvasEntry } from "../../bindings/CanvasEntry";
 import type { ContainerRef } from "../../bindings/ContainerRef";
 import type { Id } from "../../bindings/Id";
@@ -20,7 +22,11 @@ import { byName, canvasCountInTree, moveDestinations, parentOf, type LibraryTarg
 type Menu = { x: number; y: number; items: MenuEntry[] } | null;
 
 /** Barre latérale (`LibrarySidebar.swift`) : recherche (palette ⌘K), dossiers imbriqués et canvas, conteneurs.
- *  Glisser un canvas ou un dossier sur un dossier l'y range ; glisser un conteneur sur le canvas l'y ajoute. */
+ *  Glisser un canvas ou un dossier sur un dossier l'y range ; glisser un conteneur sur le canvas l'y ajoute.
+ *
+ *  DA de décembre 2026 : les canvas hors dossier forment la section « Sans dossier », chaque dossier du premier
+ *  niveau une section (titre en capitales, nombre de canvas, menu « ⋯ ») ; les sous-dossiers restent des lignes.
+ *  En bas : réglages, version, et un résumé de la bibliothèque. */
 export function Sidebar() {
   const { t } = useTranslation();
   const index = useAppStore((s) => s.index);
@@ -40,6 +46,8 @@ export function Sidebar() {
   if (collapsed) return <SidebarRail />;
 
   const run = app().run;
+  const rootFolders = index.folders.filter((f) => (f.parentID ?? null) === null).sort(byName);
+  const rootCanvases = index.canvases.filter((c) => (c.folderID ?? null) === null).sort(byName);
   const select = app().select;
   const setRenaming = app().setRenaming;
 
@@ -197,6 +205,50 @@ export function Sidebar() {
     </div>
   );
 
+  /** Titre de section, avec le nombre et des boutons qui apparaissent au survol (« ⋯ » toujours visible) */
+  const folderSection = (folder: LibraryFolder): React.ReactNode => (
+    <div key={folder.id} className="sidebar-section" data-drop-folder={folder.id}>
+      <div
+        className={`sidebar-section-header${dropTarget === folder.id ? " drop-target" : ""}`}
+        onPointerDown={(e) => pressToDrag(e, { kind: "folder", id: folder.id, label: folder.name })}
+        onClick={() => !consumeDragClick() && void run(() => ipc.folderSetExpanded(folder.id, !folder.isExpanded))}
+        onContextMenu={(e) => folderMenu(e, folder)}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          setRenaming({ kind: "folder", id: folder.id });
+        }}
+      >
+        {folder.isExpanded ? <ChevronDown size={11} strokeWidth={2.5} /> : <ChevronRight size={11} strokeWidth={2.5} />}
+        {renaming?.kind === "folder" && renaming.id === folder.id ? (
+          <InlineRename
+            value={folder.name}
+            onDone={(name) => {
+              setRenaming(null);
+              if (name) void run(() => ipc.folderRename(folder.id, name));
+            }}
+          />
+        ) : (
+          <span className="sidebar-section-name">{folder.name}</span>
+        )}
+        <span className="sidebar-section-count">{canvasCountInTree(index, folder.id)}</span>
+        <button
+          className="icon-button sidebar-section-action hover-only"
+          title={t("Nouveau canvas dans ce dossier")}
+          onClick={(e) => {
+            e.stopPropagation();
+            void app().newCanvas(folder.id);
+          }}
+        >
+          <Plus size={12} />
+        </button>
+        <button className="icon-button sidebar-section-action" title={t("Options du dossier")} onClick={(e) => folderMenu(e, folder)}>
+          <MoreHorizontal size={13} />
+        </button>
+      </div>
+      {folder.isExpanded && tree(index, folder.id, 0)}
+    </div>
+  );
+
   const tree = (idx: LibraryIndex, parent: Id | null, depth: number): React.ReactNode => (
     <>
       {idx.folders.filter((f) => (f.parentID ?? null) === parent).sort(byName).map((f) => folderBranch(f, depth))}
@@ -255,44 +307,77 @@ export function Sidebar() {
         </button>
       </div>
 
+      <div className="sidebar-heading">{t("Bibliothèque")}</div>
+
       {/* Ressemble à un champ de recherche ; un clic ouvre la palette (⌘K) */}
       <button className="search-field" title={t("Rechercher un canvas, un contenu ou une commande (⌘K)")} onClick={() => app().setPalette(true)}>
-        <Search size={13} />
+        <Search size={14} />
         <span className="search-field-placeholder">{t("Rechercher…")}</span>
-        <kbd className="keycap">⌘K</kbd>
+        <Keys combo="⌘K" />
       </button>
 
       <nav className={`sidebar-list${dropTarget === "root" ? " drop-target" : ""}`} data-drop-folder="" onContextMenu={rootMenu}>
-        <div className="sidebar-title">{t("Bibliothèque")}</div>
-        {tree(index, null, 0)}
+        {/* Canvas hors dossier (la racine) : section « Sans dossier », qui reçoit aussi les dépôts à la racine */}
+        {(rootCanvases.length > 0 || rootFolders.length === 0) && (
+          <div className="sidebar-section">
+            <div className={`sidebar-section-header root${dropTarget === "root" ? " drop-target" : ""}`}>
+              <span className="sidebar-section-name">{t("Sans dossier")}</span>
+              <span className="sidebar-section-count">{rootCanvases.length}</span>
+              <button className="icon-button sidebar-section-action" title={t("Nouveau canvas") + " (⌘N)"} onClick={() => void app().newCanvas(null)}>
+                <Plus size={13} />
+              </button>
+            </div>
+            {rootCanvases.map((c) => canvasRow(c, 0))}
+          </div>
+        )}
+        {rootFolders.map(folderSection)}
 
         {/* Les conteneurs ne reçoivent rien : un dépôt ici ne range pas à la racine */}
-        <div data-drop-none>
-          <div className="sidebar-title clickable" onClick={() => updateSettings({ showContainers: !showContainers })}>
-            {showContainers ? <ChevronDown size={11} /> : <ChevronRight size={11} />} {t("Conteneurs")}
+        <div className="sidebar-section" data-drop-none>
+          <div className="sidebar-section-header" onClick={() => updateSettings({ showContainers: !showContainers })}>
+            {showContainers ? <ChevronDown size={11} strokeWidth={2.5} /> : <ChevronRight size={11} strokeWidth={2.5} />}
+            <span className="sidebar-section-name">{t("Conteneurs")}</span>
+            <span className="sidebar-section-count">{containers.length}</span>
           </div>
           {showContainers &&
             (containers.length ? containers.map(containerRow) : <div className="sidebar-empty">{t("Aucun conteneur")}</div>)}
         </div>
       </nav>
 
-      {/* Version (les mises à jour arrivent à l'étape 8) et réglages */}
+      {/* Réglages, version (les mises à jour arrivent à l'étape 8), puis le résumé de la bibliothèque */}
       <div className="sidebar-footer">
-        <span className="muted">{info ? t("Version {{version}}", { version: info.version }) : ""}</span>
-        <span className="header-spacer" />
-        <button
-          className={`icon-button ${settingsOpen ? "active" : ""}`}
-          title={t("Réglages") + " (⌘,)"}
-          onClick={() => app().setSettingsOpen(!settingsOpen)}
-        >
+        <button className={`sidebar-row footer-row${settingsOpen ? " selected" : ""}`} onClick={() => app().setSettingsOpen(!settingsOpen)}>
           <Settings size={15} strokeWidth={1.75} />
+          <span className="sidebar-row-name">{t("Réglages")}</span>
+          <Keys combo="⌘," />
         </button>
+        <div className="sidebar-row footer-row static">
+          <Info size={15} strokeWidth={1.75} />
+          <span className="sidebar-row-name">{t("Version")}</span>
+          <span className="sidebar-row-count">{info?.version ?? ""}</span>
+        </div>
+        <div className="sidebar-summary">
+          <span className="sidebar-summary-badge">Nu</span>
+          <span className="sidebar-row-text">
+            <strong>Nuvora</strong>
+            <span className="sidebar-row-detail">
+              {summary(t, index)}
+            </span>
+          </span>
+        </div>
       </div>
 
       <DragGhost />
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </aside>
   );
+}
+
+/** « 3 canvas · 42 cartes » */
+function summary(t: TFunction, index: LibraryIndex): string {
+  const canvases = index.canvases.length;
+  const cards = index.canvases.reduce((sum, c) => sum + (c.cardCount ?? 0), 0);
+  return `${t("{{count}} canvas", { count: canvases })} · ${cards === 1 ? t("1 carte") : t("{{count}} cartes", { count: cards })}`;
 }
 
 /** Barre latérale réduite : une colonne d'icônes (`rail` en Swift) */

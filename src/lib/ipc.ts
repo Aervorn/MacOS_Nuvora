@@ -110,6 +110,9 @@ export const ipc = {
   folderRename: (id: Id, name: string) => invoke<void>("folder_rename", { id, name }),
   folderMove: (id: Id, parentId: Id | null) => invoke<void>("folder_move", { id, parentId }),
   folderSetExpanded: (id: Id, expanded: boolean) => invoke<void>("folder_set_expanded", { id, expanded }),
+  /** Étiquettes posées pour la première fois : inscrites dans la bibliothèque, avec leur couleur d'office */
+  libraryRegisterTags: (names: string[]) => invoke<void>("library_register_tags", { names }),
+  librarySetTagColor: (name: string, color: ItemColor) => invoke<void>("library_set_tag_color", { name, color }),
   folderCanvasCount: (id: Id) => invoke<number>("folder_canvas_count", { id }),
   folderDelete: (id: Id) => invoke<void>("folder_delete", { id }),
 

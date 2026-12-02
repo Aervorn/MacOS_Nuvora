@@ -10,7 +10,9 @@ import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from
 import { copyAddress, openLink, refreshPreview, showEditAddress } from "./links/linkActions";
 import { togglePlayback } from "./voice/playback";
 import { copyTranscript, noteFromTranscript, transcribe, useVoiceStore } from "./voice/voiceActions";
+import { addTags, libraryTags, removeTags, sameTag, taggable, useTagStore } from "./tags/tags";
 import type { ItemColor } from "../../bindings/ItemColor";
+import type { CanvasItem } from "../../bindings/CanvasItem";
 
 // Menus contextuels du canvas (`ItemMenu` et `ConnectionMenu` en Swift) et fenêtre « Libellé du lien ».
 // Les actions d'un menu d'élément visent la sélection si l'élément en fait partie, sinon lui seul.
@@ -108,6 +110,7 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
       label: t("Couleur"),
       submenu: colorMenu(t, colors.size === 1 ? ([...colors][0] ?? null) : null, (color) => s.setColor(targets, color)),
     },
+    ...tagMenu(t, targets.map((tid) => index.byId.get(tid))),
     ...(targets.length === 2
       ? [{ label: t("Relier les deux éléments"), shortcut: "⌘L", action: () => s.connectSelection() }]
       : []),
@@ -119,6 +122,33 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
     { label: t("Arrière-plan"), shortcut: "⇧⌘[", action: () => s.sendToBack(targets) },
     "separator",
     { label: t("Supprimer"), danger: true, action: () => void s.edit({ type: "delete", ids: targets }) },
+  ];
+}
+
+/** Sous-menu « Étiquettes » : celles de la bibliothèque, cochées si toutes les cartes visées les ont ; un clic
+ *  les ajoute à toutes (ou les retire si toutes les avaient). Rien si la cible n'a que des conteneurs. */
+function tagMenu(t: TFunction, items: (CanvasItem | undefined)[]): MenuEntry[] {
+  const cards = taggable(items);
+  if (!cards.length) return [];
+  const ids = cards.map((c) => c.id);
+  const entries: MenuEntry[] = libraryTags().map((tag) => {
+    const all = cards.every((c) => c.tags?.some((x) => sameTag(x, tag.name)));
+    return {
+      label: tag.name,
+      swatch: tint(tag.color) ?? undefined,
+      checked: all,
+      action: () => void (all ? removeTags(ids, [tag.name]) : addTags(ids, [tag.name])),
+    };
+  });
+  return [
+    {
+      label: t("Étiquettes"),
+      submenu: [
+        ...entries,
+        ...(entries.length ? (["separator"] as MenuEntry[]) : []),
+        { label: t("Nouvelle étiquette…"), action: () => useTagStore.setState({ creatingFor: ids }) },
+      ],
+    },
   ];
 }
 

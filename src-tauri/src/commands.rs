@@ -336,6 +336,18 @@ pub fn folder_set_expanded(state: State<LibraryState>, id: Id, expanded: bool) -
     with_library(&state, |lib| lib.set_folder_expanded(id, expanded))
 }
 
+/// Étiquettes posées pour la première fois : inscrites dans la bibliothèque, avec leur couleur d'office
+#[tauri::command]
+pub fn library_register_tags(state: State<LibraryState>, names: Vec<String>) -> CommandResult<()> {
+    with_library(&state, |lib| lib.register_tags(&names))
+}
+
+/// Couleur d'une étiquette, pour toute la bibliothèque
+#[tauri::command]
+pub fn library_set_tag_color(state: State<LibraryState>, name: String, color: ItemColor) -> CommandResult<()> {
+    with_library(&state, |lib| lib.set_tag_color(&name, color))
+}
+
 #[tauri::command]
 pub fn folder_canvas_count(state: State<LibraryState>, id: Id) -> CommandResult<usize> {
     with_library(&state, |lib| Ok(lib.canvas_count_in_tree(id)))

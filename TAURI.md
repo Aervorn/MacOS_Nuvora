@@ -154,6 +154,25 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG et de l'app
 | 7. Notes vocales | Fait : enregistrement (bouton micro, ⌥⌘2 ; niveau du micro, durée, Annuler / Terminer, gardé si on ferme autrement, jeté sous 0,3 s ; micro refusé : message et bouton vers Réglages Système), carte (lire / pause, nom, durée puis avancement, forme d'onde cliquable pour lire à partir de là, transcription estompée en bas, erreur, bouton « Transcrire »), double-clic : lire, une seule lecture à la fois (arrêtée si la note disparaît ou si on change de canvas), forme d'onde et durée des fichiers audio importés, transcription sur le Mac (automatique si le réglage le veut, langue des réglages), menu (lire, transcrire / à nouveau, copier la transcription, créer une note avec) et inspecteur. `CanvasEdit::SetWaveform`, `SetTranscript` (hors historique), `media::import_recording`, commandes `canvas_add_recording`, `canvas_transcribe`, `canvas_asset_bytes`, `open_privacy_settings`. 1 test Rust |
 | 8. Distribution | À faire |
 
+### Nouvelle apparence (décembre 2026, avant l'étape 8)
+
+Direction inspirée de Toxvas : fonds chauds presque blancs ou presque noirs, bordures fines, petits libellés en
+capitales, interface dense. Faite par zones, chacune essayée sur le Mac.
+
+| Zone | État |
+|---|---|
+| 1. Couleurs et typographie | Fait : nouvelles variables dans `tokens.css` (fonds, trois niveaux de texte, tailles 10,5 / 11,5 / 13 / 15, pastille choisie, touches, étiquettes, ombres douces en deux couches) |
+| 2. Barre latérale | Fait : « BIBLIOTHÈQUE », recherche avec ⌘ K dessinés (`ui/Keys.tsx`), sections « Sans dossier » / un dossier du premier niveau / Conteneurs (capitales, nombre, « ⋯ », « + »), ligne choisie en pastille claire, pied (Réglages ⌘,, Version, résumé « N canvas · N cartes ») |
+| 3. En-tête et barres | Fait : nom, compteurs et « ● Enregistré » à gauche ; filtre par étiquette, annuler / rétablir, « Nouvelle note », bascule clair / sombre, détails à droite ; barre flottante et miniature blanches (gris foncé en sombre), outil actif en pastille grise |
+| 4. Cartes, conteneurs, étiquettes | Fait : notes en 12 points avec une première ligne simple en titre gras, conteneurs (pastille de couleur, compteur, tirets plus marqués), liens plus fins, libellés en pastille ; étiquettes |
+| 5. Inspecteur, réglages, fenêtres | Fait : panneau de détails sur le fond de la barre latérale, sections séparées par un filet, titres en capitales, boutons et lignes en surfaces blanches ; menus contextuels (survol à la couleur du thème, rose pour les actions dangereuses) et palette ⌘K (ligne choisie teintée de la couleur du thème) gardés ; fenêtres, éditeur complet, panneau du type de liens et barre Markdown en surfaces arrondies à ombre douce ; réglages en cartes neutres, la teinte ne colorant plus que l'icône du titre |
+
+Étiquettes : sur toutes les cartes sauf les conteneurs (`CanvasItem.tags`, `CanvasEdit::SetTags`), une couleur par
+étiquette pour toute la bibliothèque (`LibraryIndex.tags`, choisie d'après le nom par `tag_color`, modifiable),
+ajoutées dans l'inspecteur (suggestions, Entrée, ⌫) et par le menu contextuel (« Étiquettes », plusieurs cartes à
+la fois, « Nouvelle étiquette… ») ; filtre du canvas dans l'en-tête (les autres cartes s'estompent) ; trouvées par
+la recherche ⌘K (avec ou sans `#`). La version Swift les ignore, et les perd si elle réenregistre un canvas.
+
 ## Tester la fluidité
 
 En développement (`npm run tauri dev`), le bouton en forme de fiole dans la barre latérale crée un canvas

@@ -27,7 +27,7 @@ pub use history::{History, HistoryState};
 pub use inspect::{InspectTarget, Inspection, ItemInspection, ItemRef, LinkInspection, Relation};
 pub use geometry::{CanvasTransform, ConnectionCurve, Point, Rect, Size};
 pub use ids::{Id, Timestamp};
-pub use library::{CanvasEntry, LibraryFolder, LibraryIndex};
+pub use library::{CanvasEntry, LibraryFolder, LibraryIndex, LibraryTag};
 pub use markdown::{MarkdownBlock, NoteMarkdown};
 pub use model::{
     CanvasDocument, CanvasFile, CanvasItem, Connection, ItemColor, ItemKind, LinkDirection, LinkPreview,
