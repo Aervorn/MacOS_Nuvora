@@ -4,22 +4,24 @@
     <title>Nuvora</title>
     <link>https://github.com/Aervorn/MacOS_Nuvora</link>
     <item>
-      <title>Nuvora 0.2.0</title>
-      <pubDate>Wed, 02 Dec 2026 08:52:18 +0000</pubDate>
-      <sparkle:version>2</sparkle:version>
-      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <title>Nuvora 0.3.0</title>
+      <pubDate>Sat, 05 Dec 2026 20:58:16 +0000</pubDate>
+      <sparkle:version>3</sparkle:version>
+      <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<ul><li>Nuvora is rebuilt with Tauri, Rust and React: same features, same files. Your canvases and settings are kept, and a full copy of your library is made the first time it starts.</li>
-<li>New look: a lighter, denser interface, with sections in the sidebar, a header showing the save status with undo, redo and a light/dark switch, and restyled cards, containers and links.</li>
-<li><b>Tags</b> on cards: one color per tag, added from the details panel or the context menu (several cards at once), a filter that fades out the other cards, and ⌘K search finds them.</li>
-<li>Web link previews read directly from the site; voice notes recorded and played inside the app, still transcribed on your Mac.</li>
-<li>Updates now go through Tauri's updater: this is the last version delivered by Sparkle.</li></ul>]]></description>
-      <description xml:lang="fr"><![CDATA[<ul><li>Nuvora est reconstruit avec Tauri, Rust et React : mêmes fonctions, mêmes fichiers. Tes canvas et tes réglages sont conservés, et une copie complète de ta bibliothèque est faite au premier lancement.</li>
-<li>Nouvelle apparence : une interface plus légère et plus dense, avec des sections dans la barre latérale, un en-tête qui montre l'état de l'enregistrement avec annuler, rétablir et la bascule clair / sombre, et des cartes, conteneurs et liens redessinés.</li>
-<li><b>Étiquettes</b> sur les cartes : une couleur par étiquette, ajoutées depuis le panneau de détails ou le menu contextuel (plusieurs cartes à la fois), un filtre qui estompe les autres cartes, et la recherche ⌘K les trouve.</li>
-<li>Aperçus des liens web lus directement sur le site ; notes vocales enregistrées et lues dans l'app, toujours transcrites sur ton Mac.</li>
-<li>Les mises à jour passent désormais par le module de Tauri : c'est la dernière version livrée par Sparkle.</li></ul>]]></description>
-      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.2.0/Nuvora-0.2.0.dmg" type="application/octet-stream" sparkle:edSignature="uGHGeL5DGrJyF9Cdlwq/8piIfKsyoWHYsnOWdbnO0EqVRo1ZZ4UUiMxtEWQ5IMX77bcE9tOaACcIrncVPw+MDA==" length="12844339" />
+      <description><![CDATA[<ul><li><b>Free text and emojis</b> placed straight on the canvas, with no card (⌥⌘6, ⌥⌘7), with a built-in emoji picker.</li>
+<li><b>Quick capture</b> from any app: an idea (⌃⌥⌘N) or the browser tab (⌃⌥⌘S), both into a new <b>Inbox</b> pinned at the top of the sidebar; shortcuts can be changed. Right-click › <b>Send To / Copy To</b> another canvas.</li>
+<li><b>Timeline</b> (⌘Y): every card of the library by day, as thumbnails or as a list with a full preview, filtered by canvas, period and tag.</li>
+<li><b>MCP server</b>: Claude Desktop, Claude Code and other AI apps can search, read, create, edit and link cards, and draw diagrams.</li>
+<li><b>Markdown export and import</b> of a canvas, as a folder readable in Obsidian.</li>
+<li><b>Alignment guides</b> while moving and resizing; the Dock icon follows light and dark mode; links can now be drawn from a selected card.</li></ul>]]></description>
+      <description xml:lang="fr"><![CDATA[<ul><li><b>Texte libre et émojis</b> posés directement sur le canvas, sans carte (⌥⌘6, ⌥⌘7), avec un sélecteur d'émojis intégré.</li>
+<li><b>Capture rapide</b> depuis n'importe quelle app : une idée (⌃⌥⌘N) ou l'onglet du navigateur (⌃⌥⌘S), dans une nouvelle <b>boîte de réception</b> épinglée en haut de la barre latérale ; raccourcis modifiables. Clic droit › <b>Envoyer vers / Copier vers</b> un autre canvas.</li>
+<li><b>Chronologie</b> (⌘Y) : toutes les cartes de la bibliothèque par jour, en miniatures ou en liste avec un aperçu complet, filtrées par canvas, période et étiquette.</li>
+<li><b>Serveur MCP</b> : Claude Desktop, Claude Code et d'autres apps IA peuvent chercher, lire, créer, modifier et relier des cartes, et dessiner des diagrammes.</li>
+<li><b>Export et import Markdown</b> d'un canvas, en dossier lisible dans Obsidian.</li>
+<li><b>Repères d'alignement</b> pendant les déplacements et redimensionnements ; l'icône du Dock suit le mode clair ou sombre ; on peut désormais tirer un lien depuis une carte sélectionnée.</li></ul>]]></description>
+      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.3.0/Nuvora-0.3.0.dmg" type="application/octet-stream" sparkle:edSignature="Nh0IHVplufBopmEBH/kHEA120SUs9tVKt3d782yfv0ohcyr/HV21YqPRtHdQtQH4HZyloE+tRugpYQypw6KqAw==" length="15826193" />
     </item>
   </channel>
 </rss>
