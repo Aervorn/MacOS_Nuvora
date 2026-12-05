@@ -6,6 +6,7 @@ import { box, nearestSide, toWorld, type Box, type Point } from "./geometry";
 import {
   CONTAINER_HEADER_HEIGHT,
   ancestors,
+  descendants,
   center,
   hitItem,
   indexScene,
@@ -17,7 +18,9 @@ import {
   topLevel,
   type ResizeEdge,
 } from "./sceneIndex";
-import { GRID_STEP } from "./geometry";
+import { GRID_STEP, intersects, union, visibleWorld } from "./geometry";
+import { GUIDE_THRESHOLD, NO_GUIDES, alignMove, alignResize } from "./guides";
+import { MINIMUM_SIZE, type SceneIndex } from "./sceneIndex";
 
 // Gestes à la souris et au trackpad sur le canvas (`ItemView.moveGesture`, `ResizeHandles`, `ConnectHandle`,
 // `CanvasView.backgroundDrag` en Swift). Un seul écouteur sur la surface ; ce qui est sous le pointeur est
@@ -59,8 +62,10 @@ type Drag =
       origins: Map<Id, Box> | null;
       roots: Set<Id>;
       delta: Point;
+      /** Voisins visibles pour les repères d'alignement (cadres), relevés au début du glisser */
+      others: Box[];
     }
-  | { kind: "resize"; id: Id; edge: ResizeEdge; start: Point; frame: Box; result: Box | null }
+  | { kind: "resize"; id: Id; edge: ResizeEdge; start: Point; frame: Box; result: Box | null; others: Box[] | null }
   | { kind: "connect"; from: Id; fromSide: LinkSide; start: Point; moved: boolean };
 
 export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
@@ -152,7 +157,7 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
           dx: Number(resize.getAttribute("data-dx")),
           dy: Number(resize.getAttribute("data-dy")),
         } as ResizeEdge;
-        drag = { kind: "resize", id, edge, start: p, frame: box(current.frame), result: null };
+        drag = { kind: "resize", id, edge, start: p, frame: box(current.frame), result: null, others: null };
       } else if (connect) {
         const fromSide = (connect.getAttribute("data-side") ?? "right") as LinkSide;
         drag = { kind: "connect", from: connect.getAttribute("data-connect")!, fromSide, start: p, moved: false };
@@ -169,7 +174,7 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
         } else {
           selectOnly = true;
         }
-        drag = { kind: "move", id, start: p, moved: false, selectOnly, origins: null, roots: new Set(), delta: { x: 0, y: 0 } };
+        drag = { kind: "move", id, start: p, moved: false, selectOnly, origins: null, roots: new Set(), delta: { x: 0, y: 0 }, others: [] };
       } else {
         drag = { kind: "background", start: p, base: extend ? new Set(s.selection) : new Set(), moved: false };
       }
@@ -216,14 +221,24 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
               const i = index.byId.get(id);
               return i ? [[id, box(i.frame)] as [Id, Box]] : [];
             }));
+            drag.others = neighbours(index, new Set([...moving, ...[...drag.roots].flatMap((r) => ancestors(index, r))]));
           }
           if (!drag.origins) return;
           const primary = drag.origins.get(drag.id)!;
           let dx = (p.x - drag.start.x) / zoom;
           let dy = (p.y - drag.start.y) / zoom;
+          let guides = NO_GUIDES;
           if (s.snapToGrid) {
             dx = snapped(primary.x + dx, GRID_STEP) - primary.x;
             dy = snapped(primary.y + dy, GRID_STEP) - primary.y;
+          } else if (s.alignmentGuides && !e.metaKey && drag.others.length) {
+            // Le cadre qui englobe tout ce qui bouge se cale sur les voisins
+            const origins = drag.origins;
+            const bounds = [...drag.roots].flatMap((r) => origins.get(r) ?? []).reduce(union);
+            const aligned = alignMove({ ...bounds, x: bounds.x + dx, y: bounds.y + dy }, drag.others, GUIDE_THRESHOLD / zoom);
+            dx += aligned.dx;
+            dy += aligned.dy;
+            guides = aligned.guides;
           }
           drag.delta = { x: dx, y: dy };
           const frames = new Map<Id, Box>();
@@ -232,15 +247,24 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
           const dropContainer = drag.roots.has(drag.id)
             ? innermostContainer(index, center(frames.get(drag.id)!), new Set(drag.origins.keys()))
             : null;
-          s.setGesture({ frames, dropContainer });
+          s.setGesture({ frames, dropContainer, guides });
           return;
         }
         case "resize": {
           const item = index.byId.get(drag.id);
           if (!item) return;
-          const frame = resizedFrame(item, drag.frame, drag.edge, (p.x - drag.start.x) / zoom, (p.y - drag.start.y) / zoom, s.snapToGrid);
+          let frame = resizedFrame(item, drag.frame, drag.edge, (p.x - drag.start.x) / zoom, (p.y - drag.start.y) / zoom, s.snapToGrid);
+          let guides = NO_GUIDES;
+          // Repères : pas pour ce qui garde ses proportions (images, vidéos, émojis)
+          const keepsRatio = item.kind === "image" || item.kind === "video" || item.kind === "emoji";
+          if (!s.snapToGrid && s.alignmentGuides && !e.metaKey && !keepsRatio) {
+            drag.others ??= neighbours(index, new Set([drag.id, ...descendants(index, drag.id), ...ancestors(index, drag.id)]));
+            const aligned = alignResize(frame, drag.edge, drag.others, GUIDE_THRESHOLD / zoom, MINIMUM_SIZE[item.kind]);
+            frame = aligned.frame;
+            guides = aligned.guides;
+          }
           drag.result = frame;
-          s.setGesture({ frames: new Map([[drag.id, frame]]) });
+          s.setGesture({ frames: new Map([[drag.id, frame]]), guides });
           return;
         }
         case "connect": {
@@ -313,6 +337,16 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
           return;
         }
       }
+    };
+
+    /** Cadres des éléments visibles à l'écran, sauf ceux donnés : les voisins des repères d'alignement */
+    const neighbours = (index: SceneIndex, excluded: Set<Id>): Box[] => {
+      const s = store();
+      const view = visibleWorld(s.viewport, s.viewSize);
+      return [...index.byId.values()].flatMap((i) => {
+        const f = box(i.frame);
+        return !excluded.has(i.id) && intersects(f, view) ? [f] : [];
+      });
     };
 
     /** Élément survolé : ses poignées « + » apparaissent (les poignées elles-mêmes gardent le survol) */

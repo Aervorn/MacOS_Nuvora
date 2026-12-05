@@ -75,6 +75,13 @@ describe("redimensionnement", () => {
     expect(f).toEqual({ x: 100, y: 100, width: 300, height: 150 });
   });
 
+  it("un émoji reste carré, un texte libre ne change que de largeur", () => {
+    const square = { x: 100, y: 100, width: 64, height: 64 };
+    expect(resizedFrame(item("emoji", 100, 100, 64, 64), square, { dx: 1, dy: 1 }, 36, 10, false)).toEqual({ x: 100, y: 100, width: 100, height: 100 });
+    const line = { x: 100, y: 100, width: 200, height: 30 };
+    expect(resizedFrame(item("text", 100, 100, 200, 30), line, { dx: 1, dy: 1 }, 80, 200, false)).toEqual({ x: 100, y: 100, width: 280, height: 30 });
+  });
+
   it("un conteneur réduit garde la hauteur de son en-tête", () => {
     const c = { ...item("container", 100, 100, 200, CONTAINER_HEADER_HEIGHT), collapsed: true };
     expect(resizedFrame(c, start, { dx: 1, dy: 1 }, 50, 300, false).height).toBe(CONTAINER_HEADER_HEIGHT);

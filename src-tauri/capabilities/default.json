@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Ce que la page de la fenêtre principale a le droit d'appeler",
   "windows": [
-    "main"
+    "main",
+    "capture"
   ],
   "permissions": [
     "core:default",

@@ -5,6 +5,7 @@ import type { LinkSide } from "../../bindings/LinkSide";
 import { useCanvasStore } from "./canvasStore";
 import { LINK_SIDES, anchorPoint, anchoredCurve, box, linkShape, maxX, maxY, midX, midY, type Box } from "./geometry";
 import { indexScene } from "./sceneIndex";
+import type { Guides } from "./guides";
 
 // Ce qui se dessine par-dessus les éléments, dans le calque du canvas : cadre de sélection, poignées de
 // taille (`ResizeHandles`), poignées « + » pour tirer un lien (`ConnectHandle`), lien en cours, élément ou
@@ -33,7 +34,7 @@ export function SelectionLayer() {
 
   const index = indexScene(scene);
   const frameOf = (item: CanvasItem): Box => gesture.frames?.get(item.id) ?? box(item.frame);
-  const radius = (item: CanvasItem) => (item.kind === "container" ? 14 : 12);
+  const radius = (item: CanvasItem) => (item.kind === "container" ? 14 : item.kind === "text" || item.kind === "emoji" ? 6 : 12);
   const stroke = 1.5 / zoom;
   const busy = gesture.frames !== null || gesture.marquee !== null;
 
@@ -72,6 +73,7 @@ export function SelectionLayer() {
     <>
       {highlighted.map((item) => outline(item, true))}
       {selected.map((item) => outline(item, false))}
+      {(gesture.guides.lines.length > 0 || gesture.guides.gaps.length > 0) && <AlignmentGuides guides={gesture.guides} zoom={zoom} />}
       {single && <ResizeHandles item={single} frame={frameOf(single)} zoom={zoom} />}
       {source && <ConnectHandles id={source.id} frame={frameOf(source)} zoom={zoom} title={t("Tirer vers un autre élément pour les relier")} />}
       {gesture.pending && gesture.target && index.byId.get(gesture.target) && (
@@ -96,6 +98,26 @@ export function SelectionLayer() {
   );
 }
 
+/** Repères d'alignement : lignes de bord ou de centre, et espacements égaux (segments à embouts) */
+function AlignmentGuides({ guides, zoom }: { guides: Guides; zoom: number }) {
+  const tick = 4 / zoom;
+  const width = 1 / zoom;
+  const segment = (axis: "x" | "y", start: number, end: number, at: number, key: string) =>
+    axis === "x" ? (
+      <path key={key} d={`M${start},${at}H${end}M${start},${at - tick}V${at + tick}M${end},${at - tick}V${at + tick}`} />
+    ) : (
+      <path key={key} d={`M${at},${start}V${end}M${at - tick},${start}H${at + tick}M${at - tick},${end}H${at + tick}`} />
+    );
+  return (
+    <svg className="alignment-guides" width="1" height="1" aria-hidden strokeWidth={width}>
+      {guides.lines.map((l, i) => (
+        <path key={`l${i}`} d={l.axis === "x" ? `M${l.pos},${l.from}V${l.to}` : `M${l.from},${l.pos}H${l.to}`} />
+      ))}
+      {guides.gaps.flatMap((g, i) => g.segments.map((s, j) => segment(g.axis, s.start, s.end, s.at, `g${i}-${j}`)))}
+    </svg>
+  );
+}
+
 /** Quatre coins (ronds visibles) et quatre côtés (bandes le long du bord, marquées en leur milieu) */
 function ResizeHandles({ item, frame, zoom }: { item: CanvasItem; frame: Box; zoom: number }) {
   const dot = 8 / zoom;
@@ -107,6 +129,9 @@ function ResizeHandles({ item, frame, zoom }: { item: CanvasItem; frame: Box; zo
         const corner = dx !== 0 && dy !== 0;
         // Hauteur figée d'un conteneur réduit : pas de poignée verticale
         if (item.kind === "container" && item.collapsed && dx === 0) return null;
+        // Texte libre : sa hauteur suit le texte, seuls les côtés gauche et droit ; émoji : les coins (carré)
+        if (item.kind === "text" && (dx === 0 || dy !== 0)) return null;
+        if (item.kind === "emoji" && !corner) return null;
         const x = dx < 0 ? frame.x : dx > 0 ? maxX(frame) : midX(frame);
         const y = dy < 0 ? frame.y : dy > 0 ? maxY(frame) : midY(frame);
         let w: number;
@@ -120,7 +145,8 @@ function ResizeHandles({ item, frame, zoom }: { item: CanvasItem; frame: Box; zo
         } else {
           // Le long du côté, en laissant les coins libres
           w = dx === 0 ? Math.max(0, frame.width - 28 / zoom) : band;
-          h = dy === 0 ? Math.max(0, frame.height - 28 / zoom) : band;
+          // Un texte libre est bas : sa bande prend toute sa hauteur
+          h = dy === 0 ? (item.kind === "text" ? frame.height : Math.max(0, frame.height - 28 / zoom)) : band;
           cx = x;
           cy = y;
         }
@@ -130,6 +156,9 @@ function ResizeHandles({ item, frame, zoom }: { item: CanvasItem; frame: Box; zo
             className={`resize-handle ${corner ? "corner" : "side"}`}
             data-resize
             data-id={item.id}
+            // Garde le survol de l'élément : sans ça, passer sur une poignée de taille (entre la carte et
+            // ses « + ») effaçait les poignées « + » d'un élément sélectionné avant qu'on les atteigne
+            data-hover-id={item.id}
             data-dx={dx}
             data-dy={dy}
             style={
@@ -140,7 +169,7 @@ function ResizeHandles({ item, frame, zoom }: { item: CanvasItem; frame: Box; zo
                 cursor,
                 "--dot": `${dot}px`,
                 "--mark-w": `${(dx === 0 ? 24 : 3) / zoom}px`,
-                "--mark-h": `${(dy === 0 ? 24 : 3) / zoom}px`,
+                "--mark-h": `${dy === 0 ? Math.min(24 / zoom, frame.height * 0.6) : 3 / zoom}px`,
               } as React.CSSProperties
             }
           />

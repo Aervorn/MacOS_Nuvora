@@ -36,6 +36,7 @@ const DEFAULT_SETTINGS: Settings = {
   autosaveMinutes: 0,
   gridStyle: "dots",
   snapToGrid: false,
+  alignmentGuides: true,
   showMinimap: true,
   linkDirection: "forward",
   linkStyle: "solid",
@@ -48,6 +49,12 @@ const DEFAULT_SETTINGS: Settings = {
   transcriptionLocale: "system",
   fetchLinkPreviews: true,
   checkForUpdates: true,
+  globalCapture: true,
+  alwaysShowInbox: true,
+  captureIdeaShortcut: "control+alt+super+KeyN",
+  captureTabShortcut: "control+alt+super+KeyS",
+  mcpEnabled: false,
+  mcpToken: "",
 };
 
 /** Langue de l'interface : la langue choisie, sinon celle du Mac */

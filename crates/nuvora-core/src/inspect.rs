@@ -89,7 +89,8 @@ impl CanvasItem {
     pub fn display_title(&self) -> Option<String> {
         let non_empty = |s: &str| (!s.is_empty()).then(|| s.to_string());
         match self.kind {
-            ItemKind::Note => non_empty(&NoteMarkdown::title(&self.text)),
+            ItemKind::Note | ItemKind::Text => non_empty(&NoteMarkdown::title(&self.text)),
+            ItemKind::Emoji => non_empty(&self.text),
             ItemKind::Container => non_empty(&self.text),
             ItemKind::Link => non_empty(&self.text)
                 .or_else(|| self.preview.as_ref().and_then(|p| p.title.clone()).filter(|t| !t.is_empty()))
@@ -123,7 +124,7 @@ impl CanvasDocument {
         let mut inspection = ItemInspection {
             item: item.clone(),
             title: item.display_title(),
-            tasks: if item.kind == ItemKind::Note { NoteMarkdown::tasks(&item.text) } else { Vec::new() },
+            tasks: if matches!(item.kind, ItemKind::Note | ItemKind::Text) { NoteMarkdown::tasks(&item.text) } else { Vec::new() },
             content_count: if item.is_container() { self.descendants(id).len() } else { 0 },
             shared_id,
             canvases: Vec::new(),

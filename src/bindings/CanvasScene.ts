@@ -23,6 +23,6 @@ items: Array<CanvasItem>, connections: Array<VisibleConnection>, collapsed: Arra
  */
 bounds: Rect | null, cardCount: number, containerCount: number, 
 /**
- * Rendu des notes visibles qui ont du texte : blocs Markdown (titres, listes, tâches…)
+ * Rendu des notes et textes libres visibles qui ont du texte : blocs Markdown (titres, listes, tâches…)
  */
 notes: { [key in Id]: Array<MarkdownBlock> }, };

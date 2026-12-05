@@ -27,10 +27,14 @@ pub enum ItemKind {
     Document,
     Link,
     Container,
+    /// Texte libre posé sur le canvas, sans carte (Markdown, comme une note)
+    Text,
+    /// Émoji posé sur le canvas, sans carte (dans `text`)
+    Emoji,
 }
 
 impl ItemKind {
-    pub const ALL: [ItemKind; 7] = [
+    pub const ALL: [ItemKind; 9] = [
         ItemKind::Note,
         ItemKind::Voice,
         ItemKind::Image,
@@ -38,7 +42,33 @@ impl ItemKind {
         ItemKind::Document,
         ItemKind::Link,
         ItemKind::Container,
+        ItemKind::Text,
+        ItemKind::Emoji,
     ];
+}
+
+/// Taille des caractères d'un texte libre.
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TextSize {
+    Small,
+    #[default]
+    Medium,
+    Large,
+    Huge,
+}
+
+impl TextSize {
+    /// Corps du texte, en points du canvas
+    pub fn points(self) -> f64 {
+        match self {
+            TextSize::Small => 13.0,
+            TextSize::Medium => 17.0,
+            TextSize::Large => 26.0,
+            TextSize::Huge => 40.0,
+        }
+    }
 }
 
 /// Teinte d'un élément ou d'un lien (traduite en couleur par l'interface).
@@ -262,6 +292,9 @@ pub struct CanvasItem {
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<String>,
+    /// Taille des caractères d'un texte libre (décembre 2026 ; absent : moyenne)
+    #[serde(default, skip_serializing_if = "Option::is_none", deserialize_with = "lenient_opt")]
+    pub text_size: Option<TextSize>,
 }
 
 impl CanvasItem {
@@ -287,6 +320,7 @@ impl CanvasItem {
             shared_stamp: None,
             created_at: Timestamp::now(),
             tags: Vec::new(),
+            text_size: None,
         }
     }
 
@@ -320,12 +354,19 @@ impl CanvasItem {
             ItemKind::Document => Size::new(160.0, 120.0),
             ItemKind::Link => Size::new(200.0, 90.0),
             ItemKind::Container => Size::new(200.0, CONTAINER_HEADER_HEIGHT),
+            ItemKind::Text => Size::new(40.0, 20.0),
+            ItemKind::Emoji => Size::new(24.0, 24.0),
         }
     }
 
-    /// Les images et les vidéos gardent leurs proportions quand on les redimensionne
+    /// Les images, les vidéos et les émojis gardent leurs proportions quand on les redimensionne
     pub fn keeps_aspect_ratio(&self) -> bool {
-        matches!(self.kind, ItemKind::Image | ItemKind::Video)
+        matches!(self.kind, ItemKind::Image | ItemKind::Video | ItemKind::Emoji)
+    }
+
+    /// Éléments sans carte : texte libre et émoji
+    pub fn is_bare(&self) -> bool {
+        matches!(self.kind, ItemKind::Text | ItemKind::Emoji)
     }
 }
 

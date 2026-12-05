@@ -1,6 +1,6 @@
 [package]
 name = "nuvora-storage"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Stockage de Nuvora sur le disque : bibliothèque, canvas, conteneurs partagés (porté de LibraryStore, SharedStore et CanvasStore en Swift)"
 license = "MIT"

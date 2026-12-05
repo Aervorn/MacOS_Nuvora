@@ -469,3 +469,20 @@ fn an_image_chosen_as_icon_is_copied_into_icons() {
     fs::write(&text, b"texte").unwrap();
     assert!(lib.import_canvas_icon(canvas.id, &text).is_err());
 }
+
+#[test]
+fn timeline_lists_every_card_newest_first() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut lib = open(dir.path());
+    let mut doc = CanvasDocument::default();
+    let mut old = note("# Ancienne\nDétail **important**\n- [ ] à faire", 0.0);
+    old.created_at = nuvora_core::Timestamp::from_datetime(chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap());
+    let recent = note("# Récente", 200.0);
+    doc.items = vec![old.clone(), recent.clone(), CanvasItem::new(ItemKind::Container, Rect::new(0.0, 0.0, 10.0, 10.0))];
+    let entry = lib.create_canvas(Some("Chrono".into()), None, doc).unwrap();
+    let cards: Vec<_> = lib.timeline().into_iter().filter(|c| c.canvas_id == entry.id).collect();
+    assert_eq!(cards.len(), 2); // pas le conteneur
+    assert_eq!(cards[0].id, recent.id);
+    assert_eq!(cards[1].title.as_deref(), Some("Ancienne"));
+    assert_eq!(cards[1].excerpt, "Détail important · à faire");
+}

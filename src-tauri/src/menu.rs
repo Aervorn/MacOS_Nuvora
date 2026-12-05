@@ -19,6 +19,9 @@ pub const ITEMS: &[(&str, Option<&str>, &str, &str)] = &[
     ("new-canvas", Some("CmdOrCtrl+N"), "Nouveau canvas", "New Canvas"),
     ("new-folder", Some("CmdOrCtrl+Shift+N"), "Nouveau dossier", "New Folder"),
     ("palette", Some("CmdOrCtrl+K"), "Rechercher et commandes…", "Search and Commands…"),
+    ("capture", None, "Capture rapide (⌃⌥⌘N)…", "Quick Capture (⌃⌥⌘N)…"),
+    ("export-markdown", None, "Exporter en Markdown…", "Export as Markdown…"),
+    ("import-markdown", None, "Importer un dossier Markdown…", "Import a Markdown Folder…"),
     ("save", Some("CmdOrCtrl+S"), "Enregistrer", "Save"),
     // Édition : agissent sur le texte en cours de saisie, sinon sur le canvas
     ("undo", Some("CmdOrCtrl+Z"), "Annuler", "Undo"),
@@ -30,6 +33,8 @@ pub const ITEMS: &[(&str, Option<&str>, &str, &str)] = &[
     ("insert-file", Some("CmdOrCtrl+Alt+3"), "Fichier…", "File…"),
     ("insert-link", Some("CmdOrCtrl+Alt+4"), "Lien web…", "Web Link…"),
     ("insert-container", Some("CmdOrCtrl+Alt+5"), "Conteneur", "Container"),
+    ("insert-text", Some("CmdOrCtrl+Alt+6"), "Texte libre", "Free Text"),
+    ("insert-emoji", Some("CmdOrCtrl+Alt+7"), "Émoji…", "Emoji…"),
     // Canvas
     ("duplicate", Some("CmdOrCtrl+D"), "Dupliquer", "Duplicate"),
     ("group", Some("CmdOrCtrl+G"), "Grouper dans un conteneur", "Group in a Container"),
@@ -42,6 +47,7 @@ pub const ITEMS: &[(&str, Option<&str>, &str, &str)] = &[
     ("zoom-out", Some("CmdOrCtrl+-"), "Zoom arrière", "Zoom Out"),
     ("actual-size", Some("CmdOrCtrl+0"), "Taille réelle", "Actual Size"),
     ("fit-all", Some("CmdOrCtrl+1"), "Tout afficher", "Show All Items"),
+    ("timeline", Some("CmdOrCtrl+Y"), "Chronologie", "Timeline"),
     ("toggle-sidebar", None, "Afficher ou masquer la barre latérale", "Show or Hide Sidebar"),
     ("toggle-inspector", None, "Afficher ou masquer les détails", "Show or Hide Details"),
 ];
@@ -147,6 +153,10 @@ fn build<R: Runtime>(app: &AppHandle<R>, french: bool) -> tauri::Result<Menu<R>>
         .item(&item("new-folder")?)
         .separator()
         .item(&item("palette")?)
+        .item(&item("capture")?)
+        .separator()
+        .item(&item("export-markdown")?)
+        .item(&item("import-markdown")?)
         .separator()
         .item(&item("save")?)
         .close_window_with_text(l.close)
@@ -160,13 +170,15 @@ fn build<R: Runtime>(app: &AppHandle<R>, french: bool) -> tauri::Result<Menu<R>>
         .paste_with_text(l.paste)
         .item(&item("select-all")?)
         .build()?;
-    let insert = submenu(l.insert, &["insert-note", "insert-voice", "insert-file", "insert-link", "insert-container"])?;
+    let insert = submenu(l.insert, &["insert-note", "insert-voice", "insert-file", "insert-link", "insert-container", "insert-text", "insert-emoji"])?;
     let canvas = submenu(l.canvas, &["duplicate", "group", "ungroup", "connect", "-", "bring-to-front", "send-to-back"])?;
     let view = SubmenuBuilder::new(app, l.view)
         .item(&item("zoom-in")?)
         .item(&item("zoom-out")?)
         .item(&item("actual-size")?)
         .item(&item("fit-all")?)
+        .separator()
+        .item(&item("timeline")?)
         .separator()
         .item(&item("toggle-sidebar")?)
         .item(&item("toggle-inspector")?)

@@ -28,7 +28,11 @@ fileManagerPath: string,
 /**
  * 0 : en continu ; -1 : désactivé ; sinon un intervalle en minutes
  */
-autosaveMinutes: number, gridStyle: GridStyle, snapToGrid: boolean, showMinimap: boolean, 
+autosaveMinutes: number, gridStyle: GridStyle, snapToGrid: boolean, 
+/**
+ * Repères d'alignement sur les éléments voisins pendant un déplacement (décembre 2026)
+ */
+alignmentGuides: boolean, showMinimap: boolean, 
 /**
  * Sens, trait et couleur des prochains liens
  */
@@ -40,4 +44,24 @@ transcriptionLocale: string, fetchLinkPreviews: boolean,
 /**
  * Recherche des mises à jour au lancement (étape 8 ; Sparkle : `SUEnableAutomaticChecks`)
  */
-checkForUpdates: boolean, };
+checkForUpdates: boolean, 
+/**
+ * Capture rapide depuis n'importe quelle app : ⌃⌥⌘N (idée), ⌃⌥⌘S (onglet du navigateur) (décembre 2026)
+ */
+globalCapture: boolean, 
+/**
+ * Boîte de réception toujours en haut de la barre latérale, même vide (créée au lancement)
+ */
+alwaysShowInbox: boolean, 
+/**
+ * Raccourcis de capture, au format de `tauri-plugin-global-shortcut` (`control+alt+super+KeyN`)
+ */
+captureIdeaShortcut: string, captureTabShortcut: string, 
+/**
+ * Serveur MCP sur 127.0.0.1 pour Claude Desktop, Claude Code… (décembre 2026)
+ */
+mcpEnabled: boolean, 
+/**
+ * Jeton que les apps MCP envoient (`Authorization: Bearer …`) ; créé par la page à l'activation
+ */
+mcpToken: string, };

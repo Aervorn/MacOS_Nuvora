@@ -1,12 +1,13 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
-import { FolderSync, LayoutDashboard, Settings2, type LucideIcon } from "lucide-react";
+import { Bot, Copy, FolderSync, Inbox, LayoutDashboard, RefreshCw, Settings2, type LucideIcon } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { checkForUpdates, installUpdate, updatesEnabled, useUpdater } from "../../app/updater";
 import { THEMES, THEME_ACCENTS, updateSettings, useSettings, useSettingsStore } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import type { Theme } from "../../bindings/Theme";
+import { displayShortcut, shortcutFromEvent } from "../capture/shortcut";
 import { AUTOSAVE_CHOICES } from "../canvas/canvasStore";
 import { LINK_DIRECTIONS, autosaveLabel, directionLabel } from "../canvas/labels";
 
@@ -57,6 +58,14 @@ export function SettingsScreen() {
           </Panel>
           <Panel title={t("Canvas")} icon={LayoutDashboard} tint="var(--settings-purple)">
             <CanvasSettings />
+          </Panel>
+        </div>
+        <div className="settings-columns">
+          <Panel title={t("Capture rapide")} icon={Inbox} tint="var(--settings-blue)">
+            <CaptureSettings />
+          </Panel>
+          <Panel title={t("Connexion aux apps IA (MCP)")} icon={Bot} tint="var(--settings-purple)">
+            <McpSettings />
           </Panel>
         </div>
         <Panel title={t("Mises à jour")} icon={FolderSync} tint="var(--settings-green)">
@@ -306,6 +315,11 @@ function CanvasSettings() {
           />
         </Row>
         <Toggle label={t("Aligner les éléments sur la grille")} checked={s.snapToGrid} onChange={(v) => updateSettings({ snapToGrid: v })} />
+        <Toggle
+          label={t("Repères d'alignement sur les éléments voisins (⌘ pendant le geste : désactivés)")}
+          checked={s.alignmentGuides}
+          onChange={(v) => updateSettings({ alignmentGuides: v })}
+        />
         <Toggle label={t("Afficher la miniature du canvas")} checked={s.showMinimap} onChange={(v) => updateSettings({ showMinimap: v })} />
         <Row label={t("Sens des nouveaux liens")}>
           <Select
@@ -355,6 +369,191 @@ function CanvasSettings() {
 
 /** Panneau « Mises à jour » (`UpdateSettings` en Swift, avec Sparkle) : recherche automatique, recherche à la
  *  demande, puis installation et relance */
+function CaptureSettings() {
+  const { t } = useTranslation();
+  const enabled = useSettings((s) => s.globalCapture);
+  const idea = useSettings((s) => s.captureIdeaShortcut);
+  const tab = useSettings((s) => s.captureTabShortcut);
+  const alwaysShowInbox = useSettings((s) => s.alwaysShowInbox);
+  const [status, setStatus] = useState<{ ideaError: string | null; tabError: string | null }>({ ideaError: null, tabError: null });
+
+  useEffect(() => {
+    // Les raccourcis sont enregistrés auprès de macOS quand le réglage est sauvé : état relu peu après
+    const timer = setTimeout(() => void ipc.captureStatus().then(setStatus).catch(() => undefined), 300);
+    return () => clearTimeout(timer);
+  }, [enabled, idea, tab]);
+
+  return (
+    <Group
+      footer={t(
+        "Depuis n'importe quelle app : le premier raccourci ouvre une petite fenêtre pour noter une idée, le second ajoute l'onglet affiché dans le navigateur au premier plan. Tout arrive dans le canvas « Boîte de réception ». Safari, Chrome, Vivaldi, Arc, Brave et Edge sont lus par AppleScript (autorisation « Automatisation ») ; Opera, Firefox et Zen par leur barre d'adresse (autorisation « Accessibilité »).",
+      )}
+    >
+      <Toggle
+        label={t("Toujours afficher la boîte de réception, même vide")}
+        checked={alwaysShowInbox}
+        onChange={(v) => {
+          updateSettings({ alwaysShowInbox: v });
+          if (v) void ipc.libraryEnsureInbox().then(() => useAppStore.getState().refresh());
+        }}
+      />
+      <Toggle label={t("Raccourcis de capture dans toutes les apps")} checked={enabled} onChange={(v) => updateSettings({ globalCapture: v })} />
+      {enabled && (
+        <>
+          <Row label={t("Noter une idée")}>
+            <ShortcutField value={idea} fallback="control+alt+super+KeyN" onChange={(v) => updateSettings({ captureIdeaShortcut: v })} />
+          </Row>
+          {status.ideaError && <p className="error-text settings-hint">{status.ideaError}</p>}
+          <Row label={t("Ajouter l'onglet du navigateur")}>
+            <ShortcutField value={tab} fallback="control+alt+super+KeyS" onChange={(v) => updateSettings({ captureTabShortcut: v })} />
+          </Row>
+          {status.tabError && <p className="error-text settings-hint">{status.tabError}</p>}
+        </>
+      )}
+      <div className="settings-inline">
+        <button className="button" onClick={() => void ipc.captureOpen()}>
+          {t("Ouvrir la fenêtre de capture")}
+        </button>
+      </div>
+    </Group>
+  );
+}
+
+/** Champ qui enregistre un raccourci : clic, puis la combinaison voulue (Échap annule, ⌫ efface) */
+function ShortcutField({ value, fallback, onChange }: { value: string; fallback: string; onChange: (v: string) => void }) {
+  const { t } = useTranslation();
+  const [recording, setRecording] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (!recording) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape" && !e.metaKey && !e.ctrlKey && !e.altKey) return setRecording(false);
+    if ((e.key === "Backspace" || e.key === "Delete") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      onChange("");
+      setError(null);
+      return setRecording(false);
+    }
+    const shortcut = shortcutFromEvent(e.nativeEvent);
+    if (!shortcut) return;
+    void ipc
+      .captureCheckShortcut(shortcut)
+      .then((checked) => {
+        setError(null);
+        onChange(checked);
+        setRecording(false);
+      })
+      .catch((err) => setError(String(err)));
+  };
+
+  return (
+    <span className="shortcut-field-wrap">
+      <button
+        className={`shortcut-field ${recording ? "recording" : ""}`}
+        data-recording={recording ? "" : undefined}
+        onClick={() => setRecording(!recording)}
+        onKeyDown={onKeyDown}
+        onBlur={() => setRecording(false)}
+        title={t("Clique, puis tape la combinaison (⌫ : aucun raccourci, Échap : annuler)")}
+      >
+        {recording ? t("Tape le raccourci…") : displayShortcut(value) || t("Aucun")}
+      </button>
+      {value !== fallback && !recording && (
+        <button className="button plain" title={t("Revenir au raccourci par défaut")} onClick={() => onChange(fallback)}>
+          {displayShortcut(fallback)}
+        </button>
+      )}
+      {error && <span className="error-text settings-hint">{error}</span>}
+    </span>
+  );
+}
+
+/** Jeton aléatoire de 32 caractères */
+const newToken = () => crypto.randomUUID().replaceAll("-", "");
+
+function McpSettings() {
+  const { t } = useTranslation();
+  const enabled = useSettings((s) => s.mcpEnabled);
+  const token = useSettings((s) => s.mcpToken);
+  const [status, setStatus] = useState<{ running: boolean; url: string; error: string | null } | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Le serveur démarre quand le réglage est enregistré : état relu peu après
+    const timer = setTimeout(() => void ipc.mcpStatus().then(setStatus).catch(() => undefined), 300);
+    return () => clearTimeout(timer);
+  }, [enabled, token]);
+
+  const url = status?.url ?? "http://127.0.0.1:47110/mcp";
+  const code = `claude mcp add --transport http nuvora ${url} --header "Authorization: Bearer ${token}"`;
+  const desktop = JSON.stringify(
+    { mcpServers: { nuvora: { command: "npx", args: ["-y", "mcp-remote", url, "--header", `Authorization: Bearer ${token}`] } } },
+    null,
+    2,
+  );
+  const copy = (key: string, value: string) => {
+    void navigator.clipboard.writeText(value);
+    setCopied(key);
+    setTimeout(() => setCopied(null), 1500);
+  };
+
+  return (
+    <>
+      <Group
+        footer={t(
+          "Pendant que Nuvora est ouvert, Claude Desktop, Claude Code ou une autre app compatible MCP peut chercher, lire, créer, modifier et supprimer des cartes, et dessiner des diagrammes. Seulement depuis ce Mac, avec le jeton ci-dessous. Ce qui touche le canvas ouvert s'annule avec ⌘Z.",
+        )}
+      >
+        <Toggle
+          label={t("Autoriser les apps IA à utiliser Nuvora")}
+          checked={enabled}
+          onChange={(v) => updateSettings(v && !token ? { mcpEnabled: true, mcpToken: newToken() } : { mcpEnabled: v })}
+        />
+        {enabled && status && (
+          <p className={status.error ? "error-text" : "muted"}>
+            {status.error ? t("Serveur arrêté : {{error}}", { error: status.error }) : status.running ? t("En écoute sur {{url}}", { url }) : t("Démarrage…")}
+          </p>
+        )}
+      </Group>
+      {enabled && token && (
+        <>
+          <Group title={t("Jeton")}>
+            <div className="settings-inline">
+              <code className="mcp-token">{token.slice(0, 6)}…{token.slice(-4)}</code>
+              <button className="button" onClick={() => copy("token", token)}>
+                <Copy size={12} /> {copied === "token" ? t("Copié") : t("Copier")}
+              </button>
+              <button className="button plain" title={t("Les apps déjà configurées devront recevoir le nouveau jeton")} onClick={() => updateSettings({ mcpToken: newToken() })}>
+                <RefreshCw size={12} /> {t("Nouveau jeton")}
+              </button>
+            </div>
+          </Group>
+          <Group title={t("Claude Code (Terminal)")}>
+            <pre className="mcp-snippet">{code}</pre>
+            <div className="settings-inline">
+              <button className="button" onClick={() => copy("code", code)}>
+                <Copy size={12} /> {copied === "code" ? t("Copié") : t("Copier la commande")}
+              </button>
+            </div>
+          </Group>
+          <Group
+            title={t("Claude Desktop")}
+            footer={t("À ajouter dans claude_desktop_config.json (Réglages de Claude › Développeur › Modifier la configuration), puis relancer Claude. Demande Node.js (npx).")}
+          >
+            <pre className="mcp-snippet">{desktop}</pre>
+            <div className="settings-inline">
+              <button className="button" onClick={() => copy("desktop", desktop)}>
+                <Copy size={12} /> {copied === "desktop" ? t("Copié") : t("Copier la configuration")}
+              </button>
+            </div>
+          </Group>
+        </>
+      )}
+    </>
+  );
+}
+
 function UpdateSettings() {
   const { t } = useTranslation();
   const info = useAppStore((s) => s.info);

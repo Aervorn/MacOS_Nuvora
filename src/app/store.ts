@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { open } from "@tauri-apps/plugin-dialog";
 import i18n from "../i18n";
 import { ipc, type LibraryLoaded } from "../lib/ipc";
 import type { ContainerRef } from "../bindings/ContainerRef";
@@ -44,6 +45,8 @@ interface AppState {
   settingsOpen: boolean;
   /** Fenêtre « À propos de Nuvora » (menu de l'app) */
   aboutOpen: boolean;
+  /** Vue chronologique (toutes les cartes par jour) affichée à la place du canvas (⌘Y) */
+  timelineOpen: boolean;
   /** Canvas dont on choisit l'icône */
   iconPicker: Id | null;
   /** Ligne de la barre latérale en cours de renommage (nouveau canvas, nouveau dossier…) */
@@ -56,6 +59,9 @@ interface AppState {
   setPalette: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setAboutOpen: (open: boolean) => void;
+  setTimelineOpen: (open: boolean) => void;
+  /** Ouvre le canvas d'une carte et cadre la vue dessus (vue chronologique, MCP) */
+  revealCard: (canvasId: Id, id: Id) => Promise<void>;
   pickIcon: (id: Id | null) => void;
   setRenaming: (renaming: Renaming) => void;
   /** Nouveau canvas (ouvert, prêt à renommer) ; sans dossier donné, dans celui du canvas affiché */
@@ -66,6 +72,13 @@ interface AppState {
   /** Ajoute un conteneur au canvas ouvert : synchronisé ou copie indépendante, au point donné (canvas) */
   insertContainer: (container: ContainerRef, linked: boolean, at?: { x: number; y: number }) => Promise<void>;
   importSwift: (replace: boolean) => Promise<void>;
+  /** Exporte un canvas (par défaut celui affiché) en dossier Markdown, dans un dossier choisi ; montré ensuite
+      dans le Finder */
+  exportMarkdown: (id?: Id) => Promise<void>;
+  /** Envoie (ou copie) des éléments du canvas affiché dans un autre canvas */
+  sendItems: (ids: Id[], target: Id, copy: boolean) => Promise<void>;
+  /** Importe un dossier Markdown choisi comme nouveau canvas, puis l'ouvre */
+  importMarkdown: (folder?: Id | null) => Promise<void>;
   dismiss: () => void;
 }
 
@@ -81,13 +94,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   paletteOpen: false,
   settingsOpen: false,
   aboutOpen: false,
+  timelineOpen: false,
   iconPicker: null,
   renaming: null,
 
   load: async () => {
     try {
       const loaded = await ipc.libraryLoad(language());
-      const { index, ...info } = loaded;
+      const { index: loadedIndex, ...info } = loaded;
+      // Boîte de réception toujours affichée : créée vide au besoin
+      const index = settingsNow().alwaysShowInbox ? await ipc.libraryEnsureInbox().catch(() => loadedIndex) : loadedIndex;
       const t = i18n.t.bind(i18n);
       const notices: string[] = [];
       if (loaded.report.setAside)
@@ -116,7 +132,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     await canvas.flush();
     canvas.clear();
     // Choisir un canvas referme les réglages (comme en Swift)
-    set({ selectedId: id, opened: null, openError: null, settingsOpen: false });
+    set({ selectedId: id, opened: null, openError: null, settingsOpen: false, timelineOpen: false });
     writeLastCanvas(id);
     if (id) {
       try {
@@ -153,6 +169,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ settingsOpen, paletteOpen: false });
   },
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
+  setTimelineOpen: (timelineOpen) => {
+    if (timelineOpen) void useCanvasStore.getState().endEditing();
+    set({ timelineOpen, settingsOpen: false, paletteOpen: false });
+  },
+  revealCard: async (canvasId, id) => {
+    set({ timelineOpen: false, settingsOpen: false });
+    if (get().selectedId !== canvasId) await get().select(canvasId);
+    const canvas = useCanvasStore.getState();
+    if (canvas.id === canvasId) canvas.focus(id);
+  },
   pickIcon: (iconPicker) => set({ iconPicker }),
   setRenaming: (renaming) => set({ renaming }),
 
@@ -205,6 +231,57 @@ export const useAppStore = create<AppState>((set, get) => ({
       await get().load();
       set({ error: String(e) });
     }
+  },
+
+  exportMarkdown: async (id) => {
+    const target = id ?? get().selectedId;
+    if (!target) return;
+    const canvas = useCanvasStore.getState();
+    if (canvas.id === target) {
+      await canvas.endEditing();
+      await canvas.flush();
+    }
+    const destination = await open({ directory: true, title: i18n.t("Exporter en Markdown dans…") });
+    if (typeof destination !== "string") return;
+    try {
+      const folder = await ipc.canvasExportMarkdown(target, destination);
+      set({ error: null, notice: i18n.t("Canvas exporté dans {{path}}", { path: folder }) });
+      await ipc.revealPath(folder).catch(() => undefined);
+    } catch (e) {
+      set({ error: String(e) });
+    }
+  },
+
+  sendItems: async (ids, target, copy) => {
+    const canvas = useCanvasStore.getState();
+    const source = canvas.id;
+    if (!source || !ids.length) return;
+    await canvas.endEditing();
+    await canvas.flush();
+    try {
+      const count = await ipc.canvasSendItems(source, ids, target, copy);
+      const name = get().index?.canvases.find((c) => c.id === target)?.name ?? "";
+      const message = copy
+        ? count === 1
+          ? i18n.t("1 élément copié dans {{name}}", { name })
+          : i18n.t("{{count}} éléments copiés dans {{name}}", { count, name })
+        : count === 1
+          ? i18n.t("1 élément envoyé dans {{name}}", { name })
+          : i18n.t("{{count}} éléments envoyés dans {{name}}", { count, name });
+      set({ error: null, notice: message });
+    } catch (e) {
+      set({ error: String(e) });
+    }
+    await get().refresh();
+  },
+
+  importMarkdown: async (folder) => {
+    const source = await open({ directory: true, title: i18n.t("Dossier Markdown à importer") });
+    if (typeof source !== "string") return;
+    await get().run(async () => {
+      const entry = await ipc.canvasImportMarkdown(source, folder ?? null);
+      await get().select(entry.id);
+    });
   },
 
   dismiss: () => set({ error: null, notice: null }),

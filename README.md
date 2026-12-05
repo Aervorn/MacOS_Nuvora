@@ -21,7 +21,7 @@
 
 ---
 
-Nuvora gives you **infinite canvases** on macOS to lay out your ideas: text notes, voice notes, images, videos, documents and web links, connected with arrows and grouped in containers you can collapse.
+Nuvora gives you **infinite canvases** on macOS to lay out your ideas: text notes, free text, emojis, voice notes, images, videos, documents and web links, connected with arrows and grouped in containers you can collapse.
 
 It's **100% local**: no account, no cloud, no telemetry. Your canvases live in a folder on your Mac, organized in folders, in a native interface in light or dark mode with several color themes, in English or French.
 
@@ -65,7 +65,7 @@ It's **100% local**: no account, no cloud, no telemetry. Your canvases live in a
 - The header shows the number of cards and containers, whether the canvas is saved, and the colors for the selection.
 - **Hand mode** (H) pans by dragging anywhere, handy with a mouse; V goes back to selecting.
 - A **details panel** on the right shows the selected item: its actions, its tasks, the canvases it appears on, and its **children** (arrows leaving it), **parents** (arrows reaching it) and **siblings** (links without an arrow). Click one to center the view on it.
-- Optional dot or line grid, and snapping to the grid.
+- **Alignment guides**: while you move or resize an item, it snaps to the edges and centers of the items around it, and to equal spacing, with guide lines drawn on the canvas. Hold **⌘** to move freely. Or use the dot or line grid and snap to the grid instead.
 - Full undo and redo (**⌘Z / ⇧⌘Z**).
 
 ### 🔗 Links between items
@@ -89,6 +89,12 @@ Give any card one or more **tags** from the details panel or the context menu, o
 
 Double-click the background to write. Notes are written in **Markdown**: headings, lists, quotes, code blocks, `**bold**`, `*italic*`, `` `code` ``, `[links](https://…)`, and **tasks** (`- [ ] to do`) you tick straight on the canvas, with their progress shown on the note. Notes grow to show all their text. A **formatting bar** appears while you edit (bold, italic, code, heading, lists, tasks, quote, link), and a **full editor** (floating, movable) offers the Markdown code and a rendered preview. Nine colors.
 
+### ✏️ Free text and emojis
+
+- **Free text** (**⌥⌘6**): Markdown written straight on the canvas, with no card around it. Four sizes, from small to extra large; you set its width and its height follows the text. Its color tints the characters.
+- **Emojis** (**⌥⌘7**): pick one in the built-in picker (search by name or keyword, recent emojis, categories) and place it on the canvas, with no card. Resize it from its corners; double-click it to swap it for another.
+- Both behave like cards: links, tags, containers.
+
 ### 🎙️ Voice notes
 
 - Record straight from Nuvora (**⌥⌘2**): live level meter, then the note appears on the canvas.
@@ -111,13 +117,31 @@ Paste an address or use **⌥⌘4**: Nuvora shows a card with the page's **title
 
 As many canvases as you like, sorted in **folders and subfolders** in the sidebar. Drag a canvas or a folder onto a folder to move it, duplicate, rename. Each canvas can have its own **icon**: a tinted symbol, any emoji, or an image of yours. **⌘K** opens a palette that finds canvases by name and by content (notes, transcripts, file names, links, link labels) and runs commands. A **Containers** list gathers the containers of every canvas: click one to jump to it. The sidebar collapses to a bar of icons. Deleted canvases go to the macOS Trash.
 
+### 📥 Quick capture and Inbox
+
+- From **any app**, **⌃⌥⌘N** opens a small window to jot down an idea (Markdown, or a web address), and **⌃⌥⌘S** saves the tab shown in your browser (Safari, Chrome, Vivaldi, Arc, Brave, Edge, Opera, Firefox, Zen…). Both shortcuts can be changed in **Settings**.
+- Everything lands in the **Inbox** canvas, pinned at the top of the sidebar (shown even when empty, if you like).
+- Right-click › **Send To** moves cards to another canvas (**Copy To** copies them), with their content, the links between them and their files.
+
+### 🕒 Timeline
+
+**⌘Y** (or **Timeline** at the top of the sidebar) shows every card of the library by day of creation, as thumbnails or as a list with a full preview: text, images, PDFs, videos, voice notes. Filter by canvas, period and tag; click a card to open it in its canvas.
+
+### 🤖 AI apps (MCP)
+
+Turn on **Settings › AI app connection**: while Nuvora is open, Claude Desktop, Claude Code or any other MCP-compatible app can search, read, create, edit and delete cards, link them and draw diagrams. Only from your Mac, with a token you control; changes to the open canvas can be undone with **⌘Z**. Settings give you the command for Claude Code and the configuration for Claude Desktop.
+
+### 📤 Markdown export and import
+
+**File › Export as Markdown…** writes a canvas as a folder you can open in Obsidian: one `.md` file per card (with its tags), its files, an overview and its full layout. **Import a Markdown Folder…** brings it back as it was, with the changes made elsewhere, or turns any folder of Markdown notes into a canvas.
+
 ### 💾 Saving
 
 Canvases are saved continuously by default. In **Settings** you can save every 1 to 30 minutes instead, or turn autosave off and save with **⌘S**. In every case the canvas is saved when you switch to another one and when you quit.
 
 ### 🎨 Appearance
 
-Light, dark or automatic mode, several **color themes**, and your choice of **fonts** for the interface and for the canvas. Settings open with **⌘,** inside the window. Files are shown in the Finder or in the app that replaces it on your Mac (detected automatically, or chosen in Settings).
+Light, dark or automatic mode (the Dock icon follows it), several **color themes**, and your choice of **fonts** for the interface and for the canvas. Settings open with **⌘,** inside the window. Files are shown in the Finder or in the app that replaces it on your Mac (detected automatically, or chosen in Settings).
 
 ## 🧩 Compatibility
 
@@ -129,6 +153,9 @@ Light, dark or automatic mode, several **color themes**, and your choice of **fo
 |---|---|
 | New canvas / new folder | ⌘N / ⇧⌘N |
 | Note · voice note · file · link · container | ⌥⌘1 · ⌥⌘2 · ⌥⌘3 · ⌥⌘4 · ⌥⌘5 |
+| Free text · emoji | ⌥⌘6 · ⌥⌘7 |
+| Quick capture: idea · browser tab (from any app, can be changed) | ⌃⌥⌘N · ⌃⌥⌘S |
+| Timeline | ⌘Y |
 | Paste onto the canvas (files, image, address, text) | ⌘V |
 | Duplicate · group · ungroup · connect two items | ⌘D · ⌘G · ⇧⌘G · ⌘L |
 | Bring to front · send to back | ⇧⌘] · ⇧⌘[ |
@@ -147,6 +174,8 @@ Light, dark or automatic mode, several **color themes**, and your choice of **fo
 |---|---|---|
 | **Microphone** | Recording voice notes. | The first time you record. |
 | **Speech recognition** | Transcribing voice notes, on your Mac. | The first transcript (can be turned off in Settings). |
+| **Automation** | Reading the browser tab you save with ⌃⌥⌘S (Safari, Chrome, Vivaldi, Arc, Brave, Edge). | The first time for each browser. |
+| **Accessibility** | Reading the address bar of browsers that can't be scripted (Opera, Firefox, Zen). | The first tab saved from one of them. |
 
 If a transcript language isn't available on your Mac yet, download it by turning on Dictation in **System Settings › Keyboard**.
 
@@ -158,6 +187,8 @@ The only network requests are:
 
 - the preview of a web link you add (title, image and icon read from that site, once; can be turned off);
 - updates (this GitHub repository).
+
+The MCP server for AI apps is off by default; once on, it only listens on your Mac (`127.0.0.1`) and asks for a token.
 
 Voice transcripts are made on your Mac: the audio never leaves it.
 
@@ -186,6 +217,14 @@ Nuvora updates itself: it checks for a new version when it starts and offers to 
 > **Coming from 0.1.0?** Version 0.2.0 is a rebuild of Nuvora (Tauri, Rust and React instead of Swift). Version 0.1.0 offers it as a regular update. It keeps your canvases and settings, and makes a full copy of your library the first time it starts, in `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Changelog
+
+### 0.3.0
+- **Free text and emojis** placed straight on the canvas, with no card (⌥⌘6, ⌥⌘7), with a built-in emoji picker.
+- **Quick capture** from any app: an idea (⌃⌥⌘N) or the browser tab (⌃⌥⌘S), both into a new **Inbox** pinned at the top of the sidebar; shortcuts can be changed. Right-click › **Send To / Copy To** another canvas.
+- **Timeline** (⌘Y): every card of the library by day, as thumbnails or as a list with a full preview, filtered by canvas, period and tag.
+- **MCP server**: Claude Desktop, Claude Code and other AI apps can search, read, create, edit and link cards, and draw diagrams.
+- **Markdown export and import** of a canvas, as a folder readable in Obsidian.
+- **Alignment guides** while moving and resizing; the Dock icon follows light and dark mode; links can now be drawn from a selected card.
 
 ### 0.2.0
 - Nuvora is rebuilt with Tauri, Rust and React: same features, same files. Your canvases and settings are kept, and a full copy of your library is made the first time it starts.

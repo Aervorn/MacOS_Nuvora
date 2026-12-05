@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Hand, Link2, Mic, Moon, MousePointer2, PanelRight, Paperclip, Plus, Redo2, Scan, SquareDashed, StickyNote, Sun, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Hand, Link2, Mic, Moon, MousePointer2, PanelRight, Paperclip, Plus, Redo2, Scan, Smile, SquareDashed, StickyNote, Sun, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { AUTOSAVE_CHOICES, useCanvasStore, zoomLabel } from "./canvasStore";
@@ -22,6 +22,8 @@ import { LinkAddressDialog } from "./links/LinkAddressDialog";
 import { showAddLink } from "./links/linkActions";
 import { VoiceRecorder } from "./voice/VoiceRecorder";
 import { openRecorder } from "./voice/voiceActions";
+import { EmojiPicker } from "./emoji/EmojiPicker";
+import { showEmojiPicker } from "./emoji/emojiActions";
 import { TagFilter } from "./tags/TagFilter";
 import { NewTagDialog } from "./tags/TagEditor";
 import { allowTextDrop, dropText, useFileDrop } from "./media/useFileDrop";
@@ -108,6 +110,7 @@ export function CanvasScreen() {
           <CanvasMenus />
           <RenameFileDialog />
           <LinkAddressDialog />
+          <EmojiPicker />
           <VoiceRecorder />
           <NewTagDialog />
           <MediaViewer />
@@ -256,6 +259,12 @@ function FloatingToolbar() {
       </ToolButton>
       <ToolButton title={t("Nouveau conteneur, ou grouper la sélection (⌥⌘5)")} onClick={() => void s().addContainer()}>
         <SquareDashed size={17} strokeWidth={1.75} />
+      </ToolButton>
+      <ToolButton title={t("Texte libre (⌥⌘6)")} onClick={() => void s().addText()}>
+        <Type size={17} strokeWidth={1.75} />
+      </ToolButton>
+      <ToolButton title={t("Émoji (⌥⌘7)")} onClick={() => showEmojiPicker()}>
+        <Smile size={17} strokeWidth={1.75} />
       </ToolButton>
       <span className="toolbar-divider" />
       <LinkOptions />

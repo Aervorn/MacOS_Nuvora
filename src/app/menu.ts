@@ -2,10 +2,12 @@ import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "./store";
 import { updateSettings, useSettingsStore } from "./settings";
 import { checkForUpdates } from "./updater";
+import { ipc } from "../lib/ipc";
 import { useCanvasStore } from "../features/canvas/canvasStore";
 import { chooseFiles } from "../features/canvas/media/mediaActions";
 import { showAddLink } from "../features/canvas/links/linkActions";
 import { openRecorder } from "../features/canvas/voice/voiceActions";
+import { showEmojiPicker } from "../features/canvas/emoji/emojiActions";
 
 // Menus de macOS (`src-tauri/src/menu.rs`) : chaque élément propre à Nuvora arrive ici par son identifiant.
 //
@@ -29,6 +31,8 @@ export const SHORTCUTS: Record<string, string> = {
   "insert-file": "cmd+alt+3",
   "insert-link": "cmd+alt+4",
   "insert-container": "cmd+alt+5",
+  "insert-text": "cmd+alt+6",
+  "insert-emoji": "cmd+alt+7",
   duplicate: "cmd+d",
   group: "cmd+g",
   ungroup: "cmd+shift+g",
@@ -39,6 +43,7 @@ export const SHORTCUTS: Record<string, string> = {
   "zoom-out": "cmd+-",
   "actual-size": "cmd+0",
   "fit-all": "cmd+1",
+  timeline: "cmd+y",
 };
 
 /** Touche physique (indépendante de ⌥, qui change les caractères) : « Digit1 » → « 1 », « KeyN » → « n » */
@@ -115,6 +120,14 @@ function run(id: string) {
       return void app.newFolder(null);
     case "palette":
       return app.setPalette(!app.paletteOpen);
+    case "capture":
+      return void ipc.captureOpen();
+    case "export-markdown":
+      return void app.exportMarkdown();
+    case "import-markdown":
+      return void app.importMarkdown();
+    case "timeline":
+      return app.setTimelineOpen(!app.timelineOpen);
     case "toggle-sidebar":
       return updateSettings({ sidebarCollapsed: !(useSettingsStore.getState().settings?.sidebarCollapsed ?? false) });
     case "undo":
@@ -141,6 +154,10 @@ function run(id: string) {
       return showAddLink();
     case "insert-container":
       return void canvas.addContainer();
+    case "insert-text":
+      return void canvas.addText();
+    case "insert-emoji":
+      return showEmojiPicker();
     case "duplicate":
       return canvas.duplicate();
     case "group":

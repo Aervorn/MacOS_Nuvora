@@ -31,13 +31,13 @@ pub struct Startup(pub Result<Option<std::path::PathBuf>, String>);
 
 /// La bibliothèque ouverte et le canvas ouvert (un seul de chaque, partagés par toutes les commandes)
 #[derive(Default)]
-pub struct LibraryState(Mutex<Workspace>);
+pub struct LibraryState(pub(crate) Mutex<Workspace>);
 
 #[derive(Default)]
 pub struct Workspace {
-    library: Option<Library>,
+    pub(crate) library: Option<Library>,
     /// Canvas ouvert : son document reste ici pendant qu'on l'utilise (étape 3)
-    canvas: Option<CanvasSession>,
+    pub(crate) canvas: Option<CanvasSession>,
 }
 
 type CommandResult<T> = Result<T, String>;
@@ -132,6 +132,75 @@ pub fn library_set_language(state: State<LibraryState>, language: Language) -> C
     })
 }
 
+/// Toutes les cartes de tous les canvas, des plus récentes aux plus anciennes (le canvas ouvert est enregistré
+/// d'abord, pour que ses dernières cartes y soient)
+#[tauri::command]
+pub fn library_timeline(state: State<LibraryState>) -> CommandResult<Vec<nuvora_storage::TimelineCard>> {
+    let mut guard = lock(&state)?;
+    let open = guard.canvas.as_ref().map(|s| s.id());
+    if let Some(id) = open {
+        flush_if_open(&mut guard, &[id])?;
+    }
+    let library = guard.library.as_mut().ok_or("bibliothèque pas encore chargée")?;
+    Ok(library.timeline())
+}
+
+/// Boîte de réception (créée vide si besoin), pour l'afficher toujours dans la barre latérale
+#[tauri::command]
+pub fn library_ensure_inbox(state: State<LibraryState>) -> CommandResult<LibraryIndex> {
+    with_library(&state, |lib| {
+        lib.ensure_inbox()?;
+        Ok(lib.index().clone())
+    })
+}
+
+/// Une carte complète, pour l'aperçu de la vue chronologique
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardDetail {
+    item: nuvora_core::CanvasItem,
+    /// Rendu Markdown d'une note ou d'un texte libre (vide sinon)
+    blocks: Vec<MarkdownBlock>,
+}
+
+#[tauri::command]
+pub fn library_card(app: AppHandle, canvas_id: Id, id: Id) -> CommandResult<Option<CardDetail>> {
+    let mut locked = crate::external::lock(&app)?;
+    let doc = locked.document(canvas_id)?;
+    Ok(doc.item(id).map(|item| CardDetail {
+        blocks: match item.kind {
+            nuvora_core::ItemKind::Note | nuvora_core::ItemKind::Text => NoteMarkdown::blocks(&item.text),
+            _ => Vec::new(),
+        },
+        item: item.clone(),
+    }))
+}
+
+/// Envoie des éléments du canvas `source` dans le canvas `target`, avec leur contenu, les liens entre eux et leurs
+/// fichiers (« Envoyer vers », « Copier vers ») ; `copy` : ils restent aussi dans `source`. Collés sous le contenu
+/// de `target`. Renvoie le nombre d'éléments envoyés (racines).
+#[tauri::command]
+pub fn canvas_send_items(app: AppHandle, source: Id, ids: Vec<Id>, target: Id, copy: bool) -> CommandResult<usize> {
+    if source == target {
+        return Err("c'est déjà ce canvas".into());
+    }
+    let mut locked = crate::external::lock(&app)?;
+    locked.library().index().canvas(target).ok_or("canvas de destination introuvable")?;
+    let content = locked.document(source)?.extract(&ids.iter().copied().collect());
+    if content.items.is_empty() {
+        return Ok(0);
+    }
+    let assets: std::collections::HashSet<String> = content.items.iter().flat_map(|i| i.referenced_assets()).collect();
+    let (from, to) = (locked.library().assets_dir(source), locked.library().assets_dir(target));
+    let _ = std::fs::create_dir_all(&to);
+    nuvora_storage::shared::copy_assets(&assets, &from, &to);
+    let sent = locked.edit(target, &[CanvasEdit::Paste { content }])?.remove(0).select.map(|s| s.len()).unwrap_or(0);
+    if !copy && sent > 0 {
+        locked.edit(source, &[CanvasEdit::Delete { ids }])?;
+    }
+    Ok(sent)
+}
+
 // ── Canvas ───────────────────────────────────────────────────────────────────
 
 #[tauri::command]
@@ -154,6 +223,20 @@ pub fn canvas_move(state: State<LibraryState>, id: Id, folder_id: Option<Id>) ->
 pub fn canvas_duplicate(state: State<LibraryState>, id: Id) -> CommandResult<CanvasEntry> {
     flush_if_open(&mut *lock(&state)?, &[id])?;
     with_library(&state, |lib| lib.duplicate_canvas(id))
+}
+
+/// Exporte un canvas en dossier Markdown dans `destination` (le canvas ouvert est d'abord enregistré).
+/// Renvoie le chemin du dossier créé.
+#[tauri::command]
+pub fn canvas_export_markdown(state: State<LibraryState>, id: Id, destination: String) -> CommandResult<String> {
+    flush_if_open(&mut *lock(&state)?, &[id])?;
+    with_library(&state, |lib| lib.export_markdown(id, std::path::Path::new(&destination)).map(|p| p.display().to_string()))
+}
+
+/// Importe un dossier Markdown comme nouveau canvas
+#[tauri::command]
+pub fn canvas_import_markdown(state: State<LibraryState>, path: String, folder_id: Option<Id>) -> CommandResult<CanvasEntry> {
+    with_library(&state, |lib| lib.import_markdown(std::path::Path::new(&path), folder_id))
 }
 
 #[tauri::command]
@@ -225,6 +308,15 @@ pub fn canvas_save(state: State<LibraryState>, id: Id, viewport: Viewport) -> Co
 pub fn canvas_edit(state: State<LibraryState>, id: Id, edit: CanvasEdit, group: Option<String>) -> CommandResult<Edited> {
     with_canvas(&state, id, |_, session| {
         let outcome = session.apply(&edit, group.as_deref());
+        Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
+    })
+}
+
+/// Scène et historique du canvas ouvert, relus après une modification venue d'ailleurs (capture, MCP)
+#[tauri::command]
+pub fn canvas_refresh(state: State<LibraryState>, id: Id) -> CommandResult<Edited> {
+    with_canvas(&state, id, |_, session| {
+        let outcome = EditOutcome { changed: false, ..Default::default() };
         Ok(Edited { scene: session.scene(), outcome, history: session.history(), undone: None })
     })
 }
@@ -579,6 +671,8 @@ pub fn open_privacy_settings(pane: String) -> CommandResult<()> {
     let anchor = match pane.as_str() {
         "microphone" => "Privacy_Microphone",
         "speech" => "Privacy_SpeechRecognition",
+        "accessibility" => "Privacy_Accessibility",
+        "automation" => "Privacy_Automation",
         _ => return Err(format!("réglage inconnu : {pane}")),
     };
     let url = format!("x-apple.systempreferences:com.apple.preference.security?{anchor}");
@@ -656,7 +750,7 @@ pub async fn media_thumbnail(app: AppHandle, path: String, size: u32) -> Command
 
 /// Réglages en cours (`settings.json`), gardés ici pour les commandes qui en dépendent (afficher un fichier)
 #[derive(Default)]
-pub struct SettingsState(Mutex<Settings>);
+pub struct SettingsState(pub(crate) Mutex<Settings>);
 
 fn settings(state: &State<SettingsState>) -> Settings {
     state.0.lock().map(|s| s.clone()).unwrap_or_default()
@@ -667,6 +761,8 @@ fn settings(state: &State<SettingsState>) -> Settings {
 pub fn settings_load(app: AppHandle, state: State<SettingsState>) -> CommandResult<LoadedSettings> {
     let loaded = Settings::load(&paths::data_dir(&app)?, Some(&paths::swift_prefs(&app)?))?;
     *state.0.lock().map_err(|_| "réglages indisponibles")? = loaded.settings.clone();
+    crate::capture::sync(&app, &loaded.settings);
+    crate::mcp::sync(&app, &loaded.settings);
     Ok(loaded)
 }
 
@@ -674,6 +770,8 @@ pub fn settings_load(app: AppHandle, state: State<SettingsState>) -> CommandResu
 #[tauri::command]
 pub fn settings_save(app: AppHandle, state: State<SettingsState>, settings: Settings) -> CommandResult<()> {
     settings.save(&paths::data_dir(&app)?)?;
+    crate::capture::sync(&app, &settings);
+    crate::mcp::sync(&app, &settings);
     *state.0.lock().map_err(|_| "réglages indisponibles")? = settings;
     Ok(())
 }

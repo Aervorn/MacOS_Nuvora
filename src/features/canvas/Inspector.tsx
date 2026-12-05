@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Check, Copy, CopyPlus, Crosshair, Download, ExternalLink, Eye, FolderOpen, Globe, Pause, Pencil, Play, RefreshCw, SquareDashed, Trash2, AudioLines } from "lucide-react";
+import { Check, Copy, CopyPlus, Crosshair, Download, ExternalLink, Eye, FolderOpen, Globe, Pause, Pencil, Play, RefreshCw, Smile, SquareDashed, Trash2, AudioLines } from "lucide-react";
+import { showReplaceEmoji } from "./emoji/emojiActions";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { Inspection } from "../../bindings/Inspection";
 import type { ItemInspection } from "../../bindings/ItemInspection";
@@ -14,7 +15,7 @@ import { useCanvasStore } from "./canvasStore";
 import { box } from "./geometry";
 import { tint } from "./ItemCard";
 import { LinkSample } from "./LinkOptions";
-import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, fileSize, formatDuration, kindLabel, styleLabel } from "./labels";
+import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, TEXT_SIZES, colorLabel, directionLabel, fileSize, formatDuration, kindLabel, styleLabel, textSizeLabel } from "./labels";
 import { parseInline, plainText } from "./markdown/inline";
 import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
 import { openLink, refreshPreview, showEditAddress } from "./links/linkActions";
@@ -161,6 +162,18 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
           icon: <Pencil size={13} />,
           run: () => s().beginEditing(item.id, "full"),
         }
+      : item.kind === "text"
+      ? {
+          label: t("Modifier"),
+          icon: <Pencil size={13} />,
+          run: () => s().beginEditing(item.id, "card"),
+        }
+      : item.kind === "emoji"
+      ? {
+          label: t("Changer l'émoji…"),
+          icon: <Smile size={13} />,
+          run: () => showReplaceEmoji(item.id),
+        }
       : item.kind === "container"
         ? {
             label: t("Renommer"),
@@ -195,16 +208,34 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
         <button className="quiet" onClick={() => s().duplicate([item.id])}>
           <CopyPlus size={13} /> {t("Dupliquer")}
         </button>
-        {item.kind === "note" && (
+        {(item.kind === "note" || item.kind === "text") && (
           <button className="quiet" title={t("Copier le Markdown")} onClick={() => void navigator.clipboard.writeText(item.text)}>
             <Copy size={13} /> {t("Copier MD")}
           </button>
         )}
       </div>
 
-      <Section title={t("Couleur")}>
-        <ColorDots current={item.color} choose={(color) => s().setColor([item.id], color)} />
-      </Section>
+      {item.kind === "text" && (
+        <Section title={t("Taille du texte")}>
+          <div className="segmented wide">
+            {TEXT_SIZES.map((size) => (
+              <button
+                key={size}
+                className={size === (item.textSize ?? "medium") ? "selected" : ""}
+                onClick={() => s().setTextSize([item.id], size)}
+              >
+                {textSizeLabel(t, size)}
+              </button>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {item.kind !== "emoji" && (
+        <Section title={t("Couleur")}>
+          <ColorDots current={item.color} choose={(color) => s().setColor([item.id], color)} />
+        </Section>
+      )}
 
       {item.kind !== "container" && (
         <Section title={t("Étiquettes")}>

@@ -30,7 +30,7 @@ pub use ids::{Id, Timestamp};
 pub use library::{CanvasEntry, LibraryFolder, LibraryIndex, LibraryTag};
 pub use markdown::{MarkdownBlock, NoteMarkdown};
 pub use model::{
-    CanvasDocument, CanvasFile, CanvasItem, Connection, ItemColor, ItemKind, LinkDirection, LinkPreview,
+    CanvasDocument, CanvasFile, CanvasItem, Connection, ItemColor, ItemKind, LinkDirection, LinkPreview, TextSize,
     LinkSide, LinkStyle, MediaInfo, Viewport, CONTAINER_HEADER_HEIGHT,
 };
 pub use scene::{CanvasScene, CollapsedSummary, VisibleConnection};

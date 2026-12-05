@@ -21,7 +21,7 @@
 
 ---
 
-Nuvora te donne des **canvas infinis** sur macOS pour poser tes idées : notes texte, notes vocales, images, vidéos, documents et liens web, reliés par des flèches et rangés dans des conteneurs que tu peux réduire.
+Nuvora te donne des **canvas infinis** sur macOS pour poser tes idées : notes texte, texte libre, émojis, notes vocales, images, vidéos, documents et liens web, reliés par des flèches et rangés dans des conteneurs que tu peux réduire.
 
 C'est **100 % local** : pas de compte, pas de cloud, pas de télémétrie. Tes canvas vivent dans un dossier de ton Mac, rangés en dossiers, dans une interface native en mode clair ou sombre avec plusieurs thèmes de couleur, en français ou en anglais.
 
@@ -65,7 +65,7 @@ C'est **100 % local** : pas de compte, pas de cloud, pas de télémétrie. Tes c
 - L'en-tête indique le nombre de cartes et de conteneurs, si le canvas est enregistré, et propose les couleurs pour la sélection.
 - Le **mode main** (H) fait défiler en glissant n'importe où, pratique à la souris ; V revient à la sélection.
 - Un **panneau de détails** à droite montre l'élément sélectionné : ses actions, ses tâches, les canvas où il apparaît, et ses **fils** (flèches qui en partent), **parents** (flèches qui y arrivent) et **frères** (liens sans flèche). Un clic centre la vue sur l'un d'eux.
-- Fond à points ou quadrillé au choix, et alignement sur la grille.
+- **Repères d'alignement** : pendant que tu déplaces ou redimensionnes un élément, il se cale sur les bords et les centres de ses voisins, et sur des espacements égaux, avec des lignes de repère. Maintiens **⌘** pour le placer librement. Ou choisis le fond à points ou quadrillé et l'alignement sur la grille.
 - Annuler et rétablir sur tout (**⌘Z / ⇧⌘Z**).
 
 ### 🔗 Liens entre éléments
@@ -89,6 +89,12 @@ Ajoute une ou plusieurs **étiquettes** à n'importe quelle carte, depuis le pan
 
 Double-clique sur le fond pour écrire. Les notes s'écrivent en **Markdown** : titres, listes, citations, blocs de code, `**gras**`, `*italique*`, `` `code` ``, `[liens](https://…)`, et des **tâches** (`- [ ] à faire`) à cocher directement sur le canvas, avec leur avancement affiché sur la note. Les notes s'agrandissent pour montrer tout leur texte. Une **barre de mise en forme** apparaît pendant la modification (gras, italique, code, titre, listes, tâches, citation, lien), et un **éditeur complet** (flottant, déplaçable) propose le code Markdown et un aperçu rendu. Neuf couleurs.
 
+### ✏️ Texte libre et émojis
+
+- **Texte libre** (**⌥⌘6**) : du Markdown écrit directement sur le canvas, sans carte autour. Quatre tailles, de petit à très grand ; tu règles sa largeur, sa hauteur suit le texte. Sa couleur teinte les caractères.
+- **Émojis** (**⌥⌘7**) : choisis-en un dans le sélecteur intégré (recherche par nom ou mot-clé, récents, catégories) et pose-le sur le canvas, sans carte. Il se redimensionne par les coins ; double-clique dessus pour le remplacer.
+- Les deux se comportent comme des cartes : liens, étiquettes, conteneurs.
+
 ### 🎙️ Notes vocales
 
 - Enregistre directement dans Nuvora (**⌥⌘2**) : niveau du micro en direct, puis la note apparaît sur le canvas.
@@ -111,13 +117,31 @@ Colle une adresse ou utilise **⌥⌘4** : Nuvora affiche une carte avec le **ti
 
 Autant de canvas que tu veux, rangés en **dossiers et sous-dossiers** dans la barre latérale. Glisse un canvas ou un dossier sur un dossier pour l'y ranger, duplique, renomme. Chaque canvas peut avoir son **icône** : un symbole teinté, n'importe quel emoji, ou une image à toi. **⌘K** ouvre une palette qui trouve les canvas par leur nom et par leur contenu (notes, transcriptions, noms de fichiers, liens, libellés des liens) et lance les commandes. Une liste **Conteneurs** rassemble les conteneurs de tous les canvas : un clic y conduit. La barre latérale se réduit à une barre d'icônes. Les canvas supprimés vont à la corbeille de macOS.
 
+### 📥 Capture rapide et boîte de réception
+
+- Depuis **n'importe quelle app**, **⌃⌥⌘N** ouvre une petite fenêtre pour noter une idée (en Markdown, ou une adresse web), et **⌃⌥⌘S** enregistre l'onglet affiché dans ton navigateur (Safari, Chrome, Vivaldi, Arc, Brave, Edge, Opera, Firefox, Zen…). Les deux raccourcis se changent dans les **Réglages**.
+- Tout arrive dans le canvas **Boîte de réception**, épinglé en haut de la barre latérale (affiché même vide, si tu veux).
+- Clic droit › **Envoyer vers** déplace des cartes dans un autre canvas (**Copier vers** les copie), avec leur contenu, les liens entre elles et leurs fichiers.
+
+### 🕒 Chronologie
+
+**⌘Y** (ou **Chronologie** en haut de la barre latérale) montre toutes les cartes de la bibliothèque par jour de création, en miniatures ou en liste avec un aperçu complet : texte, images, PDF, vidéos, notes vocales. Filtre par canvas, période et étiquette ; un clic ouvre la carte dans son canvas.
+
+### 🤖 Apps IA (MCP)
+
+Active **Réglages › Connexion aux apps IA** : pendant que Nuvora est ouvert, Claude Desktop, Claude Code ou une autre app compatible MCP peut chercher, lire, créer, modifier et supprimer des cartes, les relier et dessiner des diagrammes. Seulement depuis ton Mac, avec un jeton que tu contrôles ; ce qui touche le canvas ouvert s'annule avec **⌘Z**. Les réglages donnent la commande pour Claude Code et la configuration pour Claude Desktop.
+
+### 📤 Export et import Markdown
+
+**Fichier › Exporter en Markdown…** écrit un canvas dans un dossier lisible dans Obsidian : un fichier `.md` par carte (avec ses étiquettes), ses fichiers, une vue d'ensemble et sa disposition complète. **Importer un dossier Markdown…** le remet tel qu'il était, avec ce qui a été modifié ailleurs, ou transforme n'importe quel dossier de notes Markdown en canvas.
+
 ### 💾 Enregistrement
 
 Les canvas sont enregistrés en continu par défaut. Dans les **Réglages**, tu peux enregistrer toutes les 1 à 30 minutes, ou désactiver l'enregistrement automatique et enregistrer avec **⌘S**. Dans tous les cas, le canvas est enregistré quand tu en changes et quand tu quittes.
 
 ### 🎨 Apparence
 
-Mode clair, sombre ou automatique, plusieurs **thèmes de couleur**, et le choix des **polices** de l'interface et du canvas. Les réglages s'ouvrent avec **⌘,** dans la fenêtre. Les fichiers s'affichent dans le Finder ou dans l'app qui le remplace sur ton Mac (détectée automatiquement, ou choisie dans les réglages).
+Mode clair, sombre ou automatique (l'icône du Dock le suit), plusieurs **thèmes de couleur**, et le choix des **polices** de l'interface et du canvas. Les réglages s'ouvrent avec **⌘,** dans la fenêtre. Les fichiers s'affichent dans le Finder ou dans l'app qui le remplace sur ton Mac (détectée automatiquement, ou choisie dans les réglages).
 
 ## 🧩 Compatibilité
 
@@ -129,6 +153,9 @@ Mode clair, sombre ou automatique, plusieurs **thèmes de couleur**, et le choix
 |---|---|
 | Nouveau canvas / nouveau dossier | ⌘N / ⇧⌘N |
 | Note · note vocale · fichier · lien · conteneur | ⌥⌘1 · ⌥⌘2 · ⌥⌘3 · ⌥⌘4 · ⌥⌘5 |
+| Texte libre · émoji | ⌥⌘6 · ⌥⌘7 |
+| Capture rapide : idée · onglet du navigateur (depuis n'importe quelle app, modifiables) | ⌃⌥⌘N · ⌃⌥⌘S |
+| Chronologie | ⌘Y |
 | Coller sur le canvas (fichiers, image, adresse, texte) | ⌘V |
 | Dupliquer · grouper · dégrouper · relier deux éléments | ⌘D · ⌘G · ⇧⌘G · ⌘L |
 | Premier plan · arrière-plan | ⇧⌘] · ⇧⌘[ |
@@ -147,6 +174,8 @@ Mode clair, sombre ou automatique, plusieurs **thèmes de couleur**, et le choix
 |---|---|---|
 | **Micro** | Enregistrer les notes vocales. | Au premier enregistrement. |
 | **Reconnaissance vocale** | Transcrire les notes vocales, sur ton Mac. | À la première transcription (désactivable dans les Réglages). |
+| **Automatisation** | Lire l'onglet du navigateur enregistré avec ⌃⌥⌘S (Safari, Chrome, Vivaldi, Arc, Brave, Edge). | La première fois pour chaque navigateur. |
+| **Accessibilité** | Lire la barre d'adresse des navigateurs qui ne se pilotent pas (Opera, Firefox, Zen). | Au premier onglet enregistré depuis l'un d'eux. |
 
 Si une langue de transcription n'est pas encore disponible sur ton Mac, télécharge-la en activant la dictée dans **Réglages Système › Clavier**.
 
@@ -158,6 +187,8 @@ Les seules requêtes réseau sont :
 
 - l'aperçu d'un lien web que tu ajoutes (titre, image et icône lus sur ce site, une seule fois ; désactivable) ;
 - les mises à jour (ce dépôt GitHub).
+
+Le serveur MCP pour les apps IA est désactivé par défaut ; une fois activé, il n'écoute que sur ton Mac (`127.0.0.1`) et demande un jeton.
 
 Les transcriptions se font sur ton Mac : l'audio n'en sort jamais.
 
@@ -186,6 +217,14 @@ Nuvora se met à jour tout seul : il cherche une nouvelle version à son lanceme
 > **Tu viens de la 0.1.0 ?** La version 0.2.0 est une reconstruction de Nuvora (Tauri, Rust et React à la place de Swift). La 0.1.0 la propose comme une mise à jour ordinaire. Elle garde tes canvas et tes réglages, et fait une copie complète de ta bibliothèque à son premier lancement, dans `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Historique des versions
+
+### 0.3.0
+- **Texte libre et émojis** posés directement sur le canvas, sans carte (⌥⌘6, ⌥⌘7), avec un sélecteur d'émojis intégré.
+- **Capture rapide** depuis n'importe quelle app : une idée (⌃⌥⌘N) ou l'onglet du navigateur (⌃⌥⌘S), dans une nouvelle **boîte de réception** épinglée en haut de la barre latérale ; raccourcis modifiables. Clic droit › **Envoyer vers / Copier vers** un autre canvas.
+- **Chronologie** (⌘Y) : toutes les cartes de la bibliothèque par jour, en miniatures ou en liste avec un aperçu complet, filtrées par canvas, période et étiquette.
+- **Serveur MCP** : Claude Desktop, Claude Code et d'autres apps IA peuvent chercher, lire, créer, modifier et relier des cartes, et dessiner des diagrammes.
+- **Export et import Markdown** d'un canvas, en dossier lisible dans Obsidian.
+- **Repères d'alignement** pendant les déplacements et redimensionnements ; l'icône du Dock suit le mode clair ou sombre ; on peut désormais tirer un lien depuis une carte sélectionnée.
 
 ### 0.2.0
 - Nuvora est reconstruit avec Tauri, Rust et React : mêmes fonctions, mêmes fichiers. Tes canvas et tes réglages sont conservés, et une copie complète de ta bibliothèque est faite au premier lancement.

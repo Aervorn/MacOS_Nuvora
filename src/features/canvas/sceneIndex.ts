@@ -137,6 +137,8 @@ export const MINIMUM_SIZE: Record<ItemKind, { width: number; height: number }> =
   document: { width: 160, height: 120 },
   link: { width: 200, height: 90 },
   container: { width: 200, height: CONTAINER_HEADER_HEIGHT },
+  text: { width: 40, height: 20 },
+  emoji: { width: 24, height: 24 },
 };
 
 export const snapped = (value: number, step: number) => (step > 0 ? Math.round(value / step) * step : value);
@@ -149,7 +151,8 @@ export interface ResizeEdge {
 
 /**
  * Nouveau cadre pendant un redimensionnement (`resizeItem`) : tailles minimales, grille (bords droit et
- * bas seulement, comme en Swift), proportions des images et vidéos, hauteur fixe d'un conteneur réduit.
+ * bas seulement, comme en Swift), proportions des images, vidéos et émojis, hauteur fixe d'un conteneur réduit
+ * et d'un texte libre.
  * `tx`, `ty` : déplacement du pointeur, en coordonnées du canvas.
  */
 export function resizedFrame(item: CanvasItem, start: Box, edge: ResizeEdge, tx: number, ty: number, snap: boolean): Box {
@@ -162,12 +165,14 @@ export function resizedFrame(item: CanvasItem, start: Box, edge: ResizeEdge, tx:
     if (edge.dx > 0) w = Math.max(minimum.width, snapped(start.x + w, GRID_STEP) - start.x);
     if (edge.dy > 0) h = Math.max(minimum.height, snapped(start.y + h, GRID_STEP) - start.y);
   }
-  if ((item.kind === "image" || item.kind === "video") && start.width > 0 && start.height > 0) {
+  if ((item.kind === "image" || item.kind === "video" || item.kind === "emoji") && start.width > 0 && start.height > 0) {
     const ratio = start.height / start.width;
     if (edge.dx !== 0) h = Math.max(minimum.height, w * ratio);
     else w = Math.max(minimum.width, h / ratio);
   }
   if (item.kind === "container" && item.collapsed) h = CONTAINER_HEADER_HEIGHT;
+  // Texte libre : seule la largeur se règle, la hauteur suit le texte
+  if (item.kind === "text") h = start.height;
   return {
     x: edge.dx < 0 ? maxX(start) - w : start.x,
     y: edge.dy < 0 ? maxY(start) - h : start.y,

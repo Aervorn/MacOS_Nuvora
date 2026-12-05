@@ -1,13 +1,13 @@
 import { memo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, File, Film, Image, Link, ListChecks, Maximize2, Mic, Pencil, RefreshCw, SquareDashed, StickyNote } from "lucide-react";
+import { ChevronRight, File, Film, Image, Link, ListChecks, Maximize2, Mic, Pencil, RefreshCw, Smile, SquareDashed, StickyNote, Type } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { CollapsedSummary } from "../../bindings/CollapsedSummary";
 import type { ItemColor } from "../../bindings/ItemColor";
 import type { ItemKind } from "../../bindings/ItemKind";
 import type { MarkdownBlock } from "../../bindings/MarkdownBlock";
-import { useCanvasStore } from "./canvasStore";
+import { TEXT_SIZE_POINTS, useCanvasStore } from "./canvasStore";
 import { indexScene } from "./sceneIndex";
 import { box, type Box } from "./geometry";
 import { MarkdownView, taskProgress } from "./markdown/MarkdownView";
@@ -20,7 +20,8 @@ import { sameTag, useTagStore } from "./tags/tags";
 
 // Cartes du canvas. Les notes sont complètes (rendu Markdown, cases à cocher, saisie dans la carte,
 // hauteur à la mesure du texte) ; images, vidéos et documents : `media/MediaCards.tsx` (étape 6a) ; liens web :
-// `links/LinkCard.tsx` (étape 6b) ; notes vocales : `voice/VoiceCard.tsx` (étape 7).
+// `links/LinkCard.tsx` (étape 6b) ; notes vocales : `voice/VoiceCard.tsx` (étape 7). Textes libres et émojis
+// (décembre 2026) : posés sur le canvas sans carte ; la couleur d'un texte libre teinte ses caractères.
 // Les cartes sont dessinées à leur taille dans le canvas ; c'est le calque entier qui suit le zoom.
 // Ce qui est cliquable dans une carte porte `data-interactive` : un clic dessus ne la déplace pas.
 
@@ -32,6 +33,8 @@ export const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   document: File,
   link: Link,
   container: SquareDashed,
+  text: Type,
+  emoji: Smile,
 };
 
 /** Variable CSS de la teinte (`null` : neutre) */
@@ -70,6 +73,28 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, b
         data-item-id={item.id}
       >
         <ContainerHeader item={item} summary={summary} editing={!!editing} />
+      </div>
+    );
+
+  if (item.kind === "text")
+    return (
+      <div
+        className={`canvas-item bare kind-text ${color ? "tinted" : ""} ${editing ? "editing" : ""} ${dimmed ? "dimmed" : ""}`}
+        style={{ ...style, "--md-size": `${TEXT_SIZE_POINTS[item.textSize ?? "medium"]}px` } as React.CSSProperties}
+        data-item-id={item.id}
+      >
+        {editing ? <TextEditor id={item.id} /> : <TextBody item={item} blocks={blocks} />}
+      </div>
+    );
+
+  if (item.kind === "emoji")
+    return (
+      <div
+        className={`canvas-item bare kind-emoji ${dimmed ? "dimmed" : ""}`}
+        style={{ ...style, fontSize: frame.height * 0.82 }}
+        data-item-id={item.id}
+      >
+        {item.text}
       </div>
     );
 
@@ -211,6 +236,75 @@ function NoteEditor() {
       onChange={(e) => useCanvasStore.getState().setDraft(e.target.value)}
       onKeyDown={(e) => {
         // Échap ou ⌘↩ : terminer (`endEditing`)
+        if (e.key === "Escape" || (e.key === "Enter" && e.metaKey)) {
+          e.preventDefault();
+          e.stopPropagation();
+          void useCanvasStore.getState().endEditing();
+        }
+      }}
+    />
+  );
+}
+
+/** Texte libre affiché : rendu Markdown sans carte, sa hauteur suit le texte (dans les deux sens) */
+function TextBody({ item, blocks }: { item: CanvasItem; blocks?: MarkdownBlock[] }) {
+  const { t } = useTranslation();
+  const content = useRef<HTMLDivElement>(null);
+  const size = TEXT_SIZE_POINTS[item.textSize ?? "medium"];
+
+  useEffect(() => {
+    const el = content.current;
+    if (!el) return;
+    const measure = () => useCanvasStore.getState().noteMeasured(item.id, el.offsetHeight);
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [item.id, blocks, size]);
+
+  return (
+    <div ref={content} className="text-content">
+      {blocks ? (
+        <MarkdownView blocks={blocks} baseSize={size} onToggle={(line) => useCanvasStore.getState().toggleTask(item.id, line)} />
+      ) : (
+        <p className="card-placeholder">{t("Texte")}</p>
+      )}
+      <TagPills tags={item.tags} />
+    </div>
+  );
+}
+
+/** Saisie d'un texte libre : le champ grandit avec le texte, et le texte libre avec lui */
+function TextEditor({ id }: { id: CanvasItem["id"] }) {
+  const { t } = useTranslation();
+  const draft = useCanvasStore((s) => s.draft);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(el.value.length, el.value.length);
+    return registerTextField(el);
+  }, []);
+  // Hauteur du texte saisi
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "0px";
+    const height = el.scrollHeight;
+    el.style.height = `${height}px`;
+    useCanvasStore.getState().noteMeasured(id, height);
+  }, [draft, id]);
+  return (
+    <textarea
+      ref={ref}
+      className="text-editor"
+      data-interactive
+      rows={1}
+      value={draft}
+      placeholder={t("Texte")}
+      spellCheck
+      onChange={(e) => useCanvasStore.getState().setDraft(e.target.value)}
+      onKeyDown={(e) => {
         if (e.key === "Escape" || (e.key === "Enter" && e.metaKey)) {
           e.preventDefault();
           e.stopPropagation();

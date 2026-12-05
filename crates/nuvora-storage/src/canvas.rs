@@ -3,7 +3,7 @@
 
 use std::fs;
 
-use nuvora_core::{json, CanvasEntry, CanvasFile, Id};
+use nuvora_core::{json, CanvasEdit, CanvasEntry, CanvasFile, EditOutcome, Id};
 use serde::Serialize;
 
 use crate::fsutil::write_atomic;
@@ -99,6 +99,24 @@ impl Library {
             entry
         };
         Ok(OpenedCanvas { entry, file, pruned_assets, pulled_shared: pulled })
+    }
+
+    /// Lit un canvas sur le disque, sans rien modifier (capture, MCP)
+    pub fn read_canvas(&self, id: Id) -> Result<CanvasFile> {
+        self.index.canvas(id).ok_or("canvas introuvable dans la bibliothèque")?;
+        let data = fs::read(self.canvas_file(id)).map_err(|e| format!("lecture du canvas impossible : {e}"))?;
+        json::from_slice(&data).map_err(|e| format!("canvas illisible : {e}"))
+    }
+
+    /// Applique des modifications à un canvas qui n'est pas ouvert (capture rapide, MCP), puis l'enregistre
+    /// s'il a changé. Un canvas illisible n'est pas touché.
+    pub fn edit_closed_canvas(&mut self, id: Id, edits: &[CanvasEdit]) -> Result<Vec<EditOutcome>> {
+        let mut file = self.read_canvas(id)?;
+        let outcomes: Vec<EditOutcome> = edits.iter().map(|e| file.document.apply(e)).collect();
+        if outcomes.iter().any(|o| o.changed) {
+            self.save_canvas(id, file, true)?;
+        }
+        Ok(outcomes)
     }
 
     /// Enregistre un canvas : publie ses conteneurs partagés, écrit `canvas.json` de façon atomique, puis

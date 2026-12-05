@@ -376,6 +376,66 @@ impl CanvasDocument {
         roots.iter().map(|r| mapping[r]).collect()
     }
 
+    /// Une partie du document : les éléments donnés, leur contenu, et les liens entre eux (pour les envoyer dans
+    /// un autre canvas). Les éléments dont le conteneur n'est pas repris sont posés à la racine.
+    pub fn extract(&self, ids: &HashSet<Id>) -> CanvasDocument {
+        let roots = self.top_level(ids);
+        let mut all = roots.clone();
+        for &id in &roots {
+            all.extend(self.descendants(id));
+        }
+        let items = self
+            .items
+            .iter()
+            .filter(|i| all.contains(&i.id))
+            .map(|i| {
+                let mut item = i.clone();
+                item.parent_id = item.parent_id.filter(|p| all.contains(p));
+                item
+            })
+            .collect();
+        let connections = self.connections.iter().filter(|l| all.contains(&l.from) && all.contains(&l.to)).cloned().collect();
+        CanvasDocument { items, connections }
+    }
+
+    /// Colle une partie d'un autre document (`extract`) avec de nouveaux identifiants, au premier plan, en gardant
+    /// sa disposition : son coin haut gauche en (`x`, `y`), sinon sous le contenu existant. Les dates de création
+    /// sont gardées ; un conteneur partagé collé devient une copie indépendante. Renvoie les éléments racines.
+    pub fn paste(&mut self, content: &CanvasDocument, at: Option<(f64, f64)>) -> Vec<Id> {
+        let Some(bounds) = content.bounds(None) else { return Vec::new() };
+        let (x, y) = at.unwrap_or_else(|| match self.bounds(None) {
+            Some(b) => (b.x, b.max_y() + 60.0),
+            None => (0.0, 0.0),
+        });
+        let (dx, dy) = (x - bounds.x, y - bounds.y);
+        let mapping: HashMap<Id, Id> = content.items.iter().map(|i| (i.id, Id::new())).collect();
+        let (top, bottom) = (self.max_z(), content.min_z());
+        let mut roots = Vec::new();
+        for original in &content.items {
+            let mut item = original.clone();
+            item.id = mapping[&original.id];
+            item.frame = original.frame.offset_by(dx, dy);
+            item.parent_id = original.parent_id.and_then(|p| mapping.get(&p).copied());
+            item.z_index = top + 1.0 + original.z_index - bottom;
+            item.shared_id = None;
+            item.shared_stamp = None;
+            if item.parent_id.is_none() {
+                roots.push(item.id);
+            }
+            self.items.push(item);
+        }
+        let links: Vec<Connection> = content
+            .connections
+            .iter()
+            .filter_map(|l| {
+                let (from, to) = (*mapping.get(&l.from)?, *mapping.get(&l.to)?);
+                Some(Connection { id: Id::new(), from, to, ..l.clone() })
+            })
+            .collect();
+        self.connections.extend(links);
+        roots
+    }
+
     pub fn bring_to_front(&mut self, ids: &HashSet<Id>) {
         let mut z = self.max_z();
         for item in self.items.iter_mut().filter(|i| ids.contains(&i.id)) {

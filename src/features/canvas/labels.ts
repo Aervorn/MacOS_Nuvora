@@ -5,12 +5,14 @@ import type { ItemKind } from "../../bindings/ItemKind";
 import type { LinkDirection } from "../../bindings/LinkDirection";
 import type { LinkStyle } from "../../bindings/LinkStyle";
 import type { MarkdownBlock } from "../../bindings/MarkdownBlock";
+import type { TextSize } from "../../bindings/TextSize";
 
 // Noms affichés des types, couleurs et liens (`label` des énumérations en Swift), et titre court d'un élément.
 
 export const ITEM_COLORS: ItemColor[] = ["plain", "yellow", "orange", "red", "pink", "purple", "blue", "teal", "green", "gray"];
 export const LINK_DIRECTIONS: LinkDirection[] = ["none", "forward", "backward", "both"];
 export const LINK_STYLES: LinkStyle[] = ["solid", "dashed", "dotted"];
+export const TEXT_SIZES: TextSize[] = ["small", "medium", "large", "huge"];
 
 export function kindLabel(t: TFunction, kind: ItemKind): string {
   const labels: Record<ItemKind, string> = {
@@ -21,6 +23,8 @@ export function kindLabel(t: TFunction, kind: ItemKind): string {
     document: t("Document"),
     link: t("Lien web"),
     container: t("Conteneur"),
+    text: t("Texte"),
+    emoji: t("Émoji"),
   };
   return labels[kind];
 }
@@ -51,6 +55,11 @@ export function directionLabel(t: TFunction, direction: LinkDirection): string {
   return labels[direction];
 }
 
+export function textSizeLabel(t: TFunction, size: TextSize): string {
+  const labels: Record<TextSize, string> = { small: t("Petit"), medium: t("Moyen"), large: t("Grand"), huge: t("Très grand") };
+  return labels[size];
+}
+
 export function styleLabel(t: TFunction, style: LinkStyle): string {
   const labels: Record<LinkStyle, string> = { solid: t("Plein"), dashed: t("Tirets"), dotted: t("Pointillés") };
   return labels[style];
@@ -73,7 +82,10 @@ export function noteTitle(blocks: MarkdownBlock[] | undefined): string {
 export function displayTitle(t: TFunction, item: CanvasItem, blocks?: MarkdownBlock[]): string {
   switch (item.kind) {
     case "note":
+    case "text":
       return noteTitle(blocks) || kindLabel(t, item.kind);
+    case "emoji":
+      return item.text || kindLabel(t, item.kind);
     case "container":
       return item.text || t("Sans titre");
     case "link": {

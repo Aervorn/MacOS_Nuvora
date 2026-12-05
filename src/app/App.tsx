@@ -9,6 +9,7 @@ import { ImportBanner } from "../features/migration/ImportBanner";
 import { CommandPalette } from "../features/palette/CommandPalette";
 import { IconPicker } from "../features/library/IconPicker";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
+import { TimelineScreen } from "../features/timeline/TimelineScreen";
 import { checkAtLaunch } from "./updater";
 import { AboutDialog } from "../features/about/AboutDialog";
 
@@ -22,6 +23,7 @@ export function App() {
   const info = useAppStore((s) => s.info);
   const opened = useAppStore((s) => s.opened);
   const settingsOpen = useAppStore((s) => s.settingsOpen);
+  const timelineOpen = useAppStore((s) => s.timelineOpen);
 
   useEffect(() => {
     void load();
@@ -33,6 +35,8 @@ export function App() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      // Raccourci en cours d'enregistrement dans les réglages : il est pour le champ
+      if (document.activeElement?.hasAttribute("data-recording")) return;
       const letter = e.key.length === 1 ? e.key.toLowerCase() : "";
       const app = useAppStore.getState();
       if (letter === "k" && !e.shiftKey) app.setPalette(!app.paletteOpen);
@@ -69,13 +73,15 @@ export function App() {
         </div>
         {settingsOpen ? (
           <SettingsScreen />
+        ) : timelineOpen ? (
+          <TimelineScreen />
         ) : opened ? (
           <CanvasScreen />
         ) : (
           <div className="titlebar-space" data-tauri-drag-region />
         )}
-        {!opened && !settingsOpen && <CanvasOverview />}
-        {info && !opened && !settingsOpen && (
+        {!opened && !settingsOpen && !timelineOpen && <CanvasOverview />}
+        {info && !opened && !settingsOpen && !timelineOpen && (
           <footer className="version-footer muted">
             Nuvora {info.version} · nuvora-core {info.coreVersion} · <span className="mono">{info.dataDir}</span>
           </footer>

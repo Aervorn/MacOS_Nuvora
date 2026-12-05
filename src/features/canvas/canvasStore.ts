@@ -10,9 +10,11 @@ import type { LinkDirection } from "../../bindings/LinkDirection";
 import type { LinkSide } from "../../bindings/LinkSide";
 import type { LinkStyle } from "../../bindings/LinkStyle";
 import type { OpenedSession } from "../../bindings/OpenedSession";
+import type { TextSize } from "../../bindings/TextSize";
 import type { Viewport } from "../../bindings/Viewport";
 import { GRID_STEP, box, centeredOn, fitting, toWorld, union, zoomed, type Box, type Point, type Size } from "./geometry";
 import { snapped } from "./sceneIndex";
+import { NO_GUIDES, type Guides } from "./guides";
 import { indexScene } from "./sceneIndex";
 import { updateSettings, useSettingsStore } from "../../app/settings";
 import type { Settings } from "../../bindings/Settings";
@@ -54,9 +56,11 @@ export interface Gesture {
   targetSide: LinkSide | null;
   /** Rectangle de sélection, en coordonnées de l'écran */
   marquee: Box | null;
+  /** Repères d'alignement du déplacement ou du redimensionnement en cours */
+  guides: Guides;
 }
 
-const NO_GESTURE: Gesture = { frames: null, dropContainer: null, pending: null, target: null, targetSide: null, marquee: null };
+const NO_GESTURE: Gesture = { frames: null, dropContainer: null, pending: null, target: null, targetSide: null, marquee: null, guides: NO_GUIDES };
 
 /** Texte en cours de modification (`editingID` / `fullEditorID` en Swift) */
 export interface Editing {
@@ -71,6 +75,12 @@ export interface Editing {
 
 /** Taille d'une nouvelle note (Swift : 240 × 160) */
 export const NEW_NOTE_SIZE = { width: 240, height: 160 };
+/** Nouveau texte libre : sa largeur ; la hauteur suit le texte */
+export const NEW_TEXT_SIZE = { width: 280, height: 30 };
+/** Nouvel émoji (carré) */
+export const NEW_EMOJI_SIZE = 72;
+/** Corps du texte libre selon sa taille (comme `TextSize::points` en Rust) */
+export const TEXT_SIZE_POINTS: Record<TextSize, number> = { small: 13, medium: 17, large: 26, huge: 40 };
 /** Délai avant d'envoyer la saisie à Rust (enregistrement, rendu sur la carte) */
 const TEXT_DELAY = 400;
 
@@ -138,6 +148,8 @@ interface CanvasState {
   gesture: Gesture;
   /** Magnétisme de la grille (réglage « Aligner les éléments sur la grille », désactivé par défaut) */
   snapToGrid: boolean;
+  /** Repères d'alignement sur les éléments voisins (réglage, activé par défaut ; sans effet avec la grille) */
+  alignmentGuides: boolean;
   linkDefaults: LinkDefaults;
 
   open: (opened: OpenedSession) => void;
@@ -183,6 +195,11 @@ interface CanvasState {
   /** Nouvelle note, prête à écrire : au point donné (canvas), sinon au centre de la vue, décalée à chaque fois ;
       `full` : ouverte dans l'éditeur complet */
   addNote: (at?: Point, mode?: "card" | "full", text?: string) => Promise<void>;
+  /** Nouveau texte libre, sans carte, prêt à écrire : au point donné, sinon au centre de la vue */
+  addText: (at?: Point) => Promise<void>;
+  /** Nouvel émoji, sans carte : au point donné, sinon au centre de la vue */
+  addEmoji: (emoji: string, at?: Point) => Promise<void>;
+  setTextSize: (ids: Id[], size: TextSize) => void;
   /** Point où poser ce qui arrive sans position (centre de la vue, décalé de 24 points à chaque fois) */
   nextCenter: () => Point;
   /** Affiche la scène renvoyée par Rust après une modification faite par une commande (import de fichiers…) */
@@ -245,6 +262,11 @@ export const setOnActivateFile = (f: (id: Id) => void) => {
 let onActivateLink: (id: Id) => void = () => undefined;
 export const setOnActivateLink = (f: (id: Id) => void) => {
   onActivateLink = f;
+};
+/** Double-clic sur un émoji (sélecteur ouvert par `emoji/emojiActions.ts`, pour le remplacer) */
+let onActivateEmoji: (id: Id) => void = () => undefined;
+export const setOnActivateEmoji = (f: (id: Id) => void) => {
+  onActivateEmoji = f;
 };
 /** Double-clic sur une note vocale (lue par `voice/voiceActions.ts`) */
 let onActivateVoice: (id: Id) => void = () => undefined;
@@ -410,6 +432,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     hovered: null,
     gesture: NO_GESTURE,
     snapToGrid: false,
+    alignmentGuides: true,
     linkDefaults: DEFAULT_LINK,
 
     open: (opened) => {
@@ -550,9 +573,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       if (editing?.id === id && (!mode || editing.mode === mode)) return;
       if (editing) void get().endEditing();
       const item = scene ? indexScene(scene).byId.get(id) : undefined;
-      if (!item || (item.kind !== "note" && item.kind !== "container")) return;
+      if (!item || (item.kind !== "note" && item.kind !== "text" && item.kind !== "container")) return;
       const resolved = mode ?? (item.kind === "container" ? "title" : "card");
-      if (resolved !== "title" && item.kind !== "note") return;
+      if (resolved !== "title" && item.kind === "container") return;
+      if (resolved === "title" && item.kind !== "container") return;
       groupCounter += 1;
       sentText = item.text;
       set({
@@ -640,11 +664,45 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       }
     },
 
+    addText: async (at) => {
+      await get().endEditing();
+      const { width, height } = NEW_TEXT_SIZE;
+      const center = at ?? get().nextCenter();
+      let origin = { x: center.x - width / 2, y: center.y - height / 2 };
+      if (get().snapToGrid) origin = { x: snapped(origin.x, GRID_STEP), y: snapped(origin.y, GRID_STEP) };
+      const id = get().id;
+      if (!id) return;
+      groupCounter += 1;
+      const group = `new-text-${groupCounter}`;
+      try {
+        const result = await ipc.canvasEdit(id, { type: "addText", frame: [[origin.x, origin.y], [width, height]], text: "", size: null }, group);
+        receive(id, result);
+        const created = result.outcome.createdItem;
+        if (created) get().beginEditing(created, "card", { isNew: true, group });
+      } catch (e) {
+        set({ saveError: String(e) });
+      }
+    },
+
+    addEmoji: async (emoji, at) => {
+      await get().endEditing();
+      const side = NEW_EMOJI_SIZE;
+      const center = at ?? get().nextCenter();
+      let origin = { x: center.x - side / 2, y: center.y - side / 2 };
+      if (get().snapToGrid) origin = { x: snapped(origin.x, GRID_STEP), y: snapped(origin.y, GRID_STEP) };
+      await get().edit({ type: "addEmoji", frame: [[origin.x, origin.y], [side, side]], emoji });
+    },
+
+    setTextSize: (ids, size) => {
+      if (ids.length) void get().edit({ type: "setTextSize", ids, size });
+    },
+
     activate: (id) => {
       const item = get().scene ? indexScene(get().scene!).byId.get(id) : undefined;
       // Notes et conteneurs : saisie ; images, vidéos, documents : aperçu (`media/mediaActions.ts`) ; liens web :
       // ouverts dans le navigateur (`links/linkActions.ts`) ; notes vocales : lues (`voice/voiceActions.ts`).
-      if (item?.kind === "note" || item?.kind === "container") get().beginEditing(id);
+      if (item?.kind === "note" || item?.kind === "text" || item?.kind === "container") get().beginEditing(id);
+      else if (item?.kind === "emoji") onActivateEmoji(id);
       else if (item && ["image", "video", "document"].includes(item.kind)) onActivateFile(id);
       else if (item?.kind === "link") onActivateLink(id);
       else if (item?.kind === "voice") onActivateVoice(id);
@@ -676,7 +734,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 
     noteMeasured: (id, height) => {
       const item = get().scene ? indexScene(get().scene!).byId.get(id) : undefined;
-      if (!item || item.kind !== "note" || height <= box(item.frame).height + 0.5) return;
+      if (!item) return;
+      // Une note ne fait que grandir ; un texte libre prend la hauteur de son texte, dans les deux sens
+      const current = box(item.frame).height;
+      if (item.kind === "note" ? height <= current + 0.5 : item.kind !== "text" || Math.abs(height - current) <= 0.5) return;
       pendingHeights.set(id, height);
       clearTimeout(fitTimer);
       fitTimer = setTimeout(() => {
@@ -823,7 +884,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
 });
 
 /** Petite forme lisible du zoom : « 125 % » */
-export const zoomLabel = (zoom: number) => `${Math.round(zoom * 100)} %`;
+// Espace fine insécable avant « % » (typographie française) : « 100 % » ne se coupe jamais
+export const zoomLabel = (zoom: number) => `${Math.round(zoom * 100)}\u202f%`;
 
 /** Réglages qui concernent le canvas (`settings.json`) : repris ici au lancement et à chaque changement,
  *  qu'il vienne des réglages ou de la barre d'outils du canvas */
@@ -834,6 +896,7 @@ function syncFromSettings(settings: Settings | null) {
   const patch: Partial<CanvasState> = {};
   if (canvas.showInspector !== settings.showInspector) patch.showInspector = settings.showInspector;
   if (canvas.snapToGrid !== settings.snapToGrid) patch.snapToGrid = settings.snapToGrid;
+  if (canvas.alignmentGuides !== settings.alignmentGuides) patch.alignmentGuides = settings.alignmentGuides;
   if (link.direction !== settings.linkDirection || link.style !== settings.linkStyle || link.color !== settings.linkColor)
     patch.linkDefaults = { direction: settings.linkDirection, style: settings.linkStyle, color: settings.linkColor };
   if (Object.keys(patch).length) useCanvasStore.setState(patch);

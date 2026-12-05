@@ -22,6 +22,7 @@
 //! - à l'ouverture d'un canvas, les fichiers d'`assets/` que plus rien n'utilise sont supprimés.
 
 mod canvas;
+pub mod capture;
 pub mod backup;
 pub mod dev;
 pub mod files;
@@ -29,6 +30,8 @@ pub mod fonts;
 pub mod fsutil;
 mod import;
 mod library;
+pub mod markdown_io;
+pub mod mcp;
 pub mod media;
 mod session;
 pub mod settings;
@@ -38,7 +41,7 @@ mod welcome;
 
 pub use canvas::{OpenedCanvas, SavedCanvas, SharedStamp};
 pub use import::{import_from, ImportReport, SourceStatus};
-pub use library::{ContainerInsert, ContainerRef, Language, Library, LoadReport, ICON_EXTENSIONS};
+pub use library::{ContainerInsert, ContainerRef, Language, Library, LoadReport, TimelineCard, ICON_EXTENSIONS};
 pub use session::{CanvasSession, OpenedSession};
 pub use settings::{LoadedSettings, Settings};
 
@@ -84,5 +87,6 @@ mod bindings {
         crate::SavedCanvas::export_all(&config).unwrap();
         crate::SourceStatus::export_all(&config).unwrap();
         crate::ImportReport::export_all(&config).unwrap();
+        crate::TimelineCard::export_all(&config).unwrap();
     }
 }

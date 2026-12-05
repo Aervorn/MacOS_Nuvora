@@ -12,7 +12,7 @@ use crate::markdown::NoteMarkdown;
 use crate::geometry::Size;
 use crate::model::{
     CanvasDocument, CanvasItem, ItemColor, ItemKind, LinkDirection, LinkPreview, LinkSide, LinkStyle, MediaInfo,
-    CONTAINER_HEADER_HEIGHT,
+    TextSize, CONTAINER_HEADER_HEIGHT,
 };
 use crate::helpers::WebAddress;
 use crate::shared::SharedContent;
@@ -80,11 +80,26 @@ pub enum CanvasEdit {
     ToggleCollapse { id: Id },
     /// Nouvelle note (rangée dans le conteneur où elle tombe, tout en haut de la pile)
     AddNote { frame: Rect, text: String },
-    /// Texte d'une note, titre d'un conteneur
+    /// Colle des éléments venus d'un autre canvas (`CanvasDocument::extract`), sous le contenu existant
+    Paste { content: CanvasDocument },
+    /// Nouveau texte libre, sans carte (rangé comme une note)
+    AddText {
+        frame: Rect,
+        text: String,
+        #[serde(default)]
+        size: Option<TextSize>,
+    },
+    /// Nouvel émoji, sans carte (rangé dans le conteneur où il tombe, qui s'agrandit au besoin). Rien n'est
+    /// créé si `emoji` est vide.
+    AddEmoji { frame: Rect, emoji: String },
+    /// Taille des caractères de textes libres
+    SetTextSize { ids: Vec<Id>, size: TextSize },
+    /// Texte d'une note ou d'un texte libre, titre d'un conteneur, émoji (jamais vide)
     SetText { id: Id, text: String },
     /// Coche ou décoche la tâche de la ligne `line` d'une note
     ToggleTask { id: Id, line: usize },
-    /// Les notes s'agrandissent pour montrer tout leur texte (jamais plus de 1 400, jamais en rétrécissant).
+    /// Les notes s'agrandissent pour montrer tout leur texte (jamais plus de 1 400, jamais en rétrécissant) ;
+    /// un texte libre prend exactement la hauteur de son texte.
     /// Hors historique, comme `noteContentMeasured` en Swift.
     FitNotes { heights: Vec<NoteHeight> },
     /// Nouveau conteneur (rangé dans le conteneur où il tombe, qui s'agrandit au besoin)
@@ -204,6 +219,10 @@ impl CanvasEdit {
             CanvasEdit::DeleteConnection { .. } => "deleteConnection",
             CanvasEdit::ToggleCollapse { .. } => "toggleCollapse",
             CanvasEdit::AddNote { .. } => "addNote",
+            CanvasEdit::Paste { .. } => "paste",
+            CanvasEdit::AddText { .. } => "addText",
+            CanvasEdit::AddEmoji { .. } => "addEmoji",
+            CanvasEdit::SetTextSize { .. } => "setTextSize",
             CanvasEdit::SetText { .. } => "setText",
             CanvasEdit::ToggleTask { .. } => "toggleTask",
             CanvasEdit::FitNotes { .. } => "fitNotes",
@@ -289,13 +308,37 @@ impl CanvasDocument {
             }
             CanvasEdit::ToggleCollapse { id } => self.toggle_collapse(*id),
             CanvasEdit::AddNote { frame, text } => outcome.created_item = self.add_note(*frame, text),
+            CanvasEdit::AddText { frame, text, size } => {
+                outcome.created_item = self.add_note(*frame, text);
+                if let Some(item) = outcome.created_item.and_then(|id| self.item_mut(id)) {
+                    item.kind = ItemKind::Text;
+                    item.text_size = size.filter(|s| *s != TextSize::Medium);
+                }
+            }
+            CanvasEdit::AddEmoji { frame, emoji } => outcome.created_item = self.add_emoji(*frame, emoji),
+            CanvasEdit::Paste { content } => {
+                let roots = self.paste(content, None);
+                if !roots.is_empty() {
+                    outcome.select = Some(roots);
+                }
+            }
+            CanvasEdit::SetTextSize { ids, size } => {
+                for item in self.items.iter_mut().filter(|i| i.kind == ItemKind::Text && ids.contains(&i.id)) {
+                    item.text_size = (*size != TextSize::Medium).then_some(*size);
+                }
+            }
             CanvasEdit::SetText { id, text } => {
                 if let Some(item) = self.item_mut(*id) {
-                    item.text = text.clone();
+                    let emoji = text.trim();
+                    if item.kind != ItemKind::Emoji {
+                        item.text = text.clone();
+                    } else if !emoji.is_empty() {
+                        item.text = emoji.to_string();
+                    }
                 }
             }
             CanvasEdit::ToggleTask { id, line } => {
-                if let Some(item) = self.item_mut(*id).filter(|i| i.kind == ItemKind::Note) {
+                if let Some(item) = self.item_mut(*id).filter(|i| matches!(i.kind, ItemKind::Note | ItemKind::Text)) {
                     item.text = NoteMarkdown::toggle_task(&item.text, *line);
                 }
             }
@@ -358,7 +401,12 @@ impl CanvasDocument {
             CanvasEdit::Rename { id, name } => {
                 if let Some(item) = self.item_mut(*id) {
                     match item.kind {
-                        ItemKind::Container | ItemKind::Note | ItemKind::Link => item.text = name.clone(),
+                        ItemKind::Container | ItemKind::Note | ItemKind::Link | ItemKind::Text => item.text = name.clone(),
+                        ItemKind::Emoji => {
+                            if !name.trim().is_empty() {
+                                item.text = name.trim().to_string();
+                            }
+                        }
                         _ => item.original_name = (!name.is_empty()).then(|| name.clone()),
                     }
                 }
@@ -435,6 +483,25 @@ impl CanvasDocument {
         let id = item.id;
         self.items.push(item);
         self.recompute_parents(&HashSet::from([id]));
+        Some(id)
+    }
+
+    /// Nouvel émoji : carré, rangé là où il tombe, conteneurs agrandis
+    fn add_emoji(&mut self, frame: Rect, emoji: &str) -> Option<Id> {
+        let emoji = emoji.trim();
+        if ![frame.x, frame.y, frame.width, frame.height].iter().all(|v| v.is_finite()) || emoji.is_empty() {
+            return None;
+        }
+        let mut item = CanvasItem::new(ItemKind::Emoji, frame);
+        let side = item.frame.width.max(item.frame.height).max(item.minimum_size().width);
+        item.frame.width = side;
+        item.frame.height = side;
+        item.z_index = self.max_z() + 1.0;
+        item.text = emoji.to_string();
+        let id = item.id;
+        self.items.push(item);
+        self.recompute_parents(&HashSet::from([id]));
+        self.grow_containers(id, GROW_PADDING);
         Some(id)
     }
 
@@ -581,8 +648,15 @@ impl CanvasDocument {
                 continue;
             }
             let needed = height.ceil().min(MAX_NOTE_HEIGHT);
-            let Some(item) = self.item_mut(id).filter(|i| i.kind == ItemKind::Note) else { continue };
-            if needed > item.frame.height + 0.5 {
+            let Some(item) = self.item_mut(id).filter(|i| matches!(i.kind, ItemKind::Note | ItemKind::Text)) else { continue };
+            if item.kind == ItemKind::Text {
+                // Texte libre : sa hauteur est celle de son texte, dans les deux sens
+                let fitted = needed.max(item.minimum_size().height);
+                if (fitted - item.frame.height).abs() > 0.5 {
+                    item.frame.height = fitted;
+                    self.grow_containers(id, GROW_PADDING);
+                }
+            } else if needed > item.frame.height + 0.5 {
                 item.frame.height = needed;
                 self.grow_containers(id, GROW_PADDING);
             }
@@ -602,6 +676,11 @@ impl CanvasDocument {
         frame.height = frame.height.max(minimum.height);
         if item.is_container() && item.collapsed {
             frame.height = CONTAINER_HEADER_HEIGHT;
+        }
+        if item.kind == ItemKind::Emoji {
+            let side = frame.width.max(frame.height);
+            frame.width = side;
+            frame.height = side;
         }
         self.items[i].frame = frame;
         self.grow_containers(id, GROW_PADDING);

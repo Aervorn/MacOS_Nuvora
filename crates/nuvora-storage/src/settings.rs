@@ -115,6 +115,9 @@ pub struct Settings {
     pub grid_style: GridStyle,
     #[serde(deserialize_with = "lenient")]
     pub snap_to_grid: bool,
+    /// Repères d'alignement sur les éléments voisins pendant un déplacement (décembre 2026)
+    #[serde(deserialize_with = "lenient_true")]
+    pub alignment_guides: bool,
     #[serde(deserialize_with = "lenient_true")]
     pub show_minimap: bool,
     /// Sens, trait et couleur des prochains liens
@@ -145,6 +148,24 @@ pub struct Settings {
     /// Recherche des mises à jour au lancement (étape 8 ; Sparkle : `SUEnableAutomaticChecks`)
     #[serde(deserialize_with = "lenient_true")]
     pub check_for_updates: bool,
+
+    /// Capture rapide depuis n'importe quelle app : ⌃⌥⌘N (idée), ⌃⌥⌘S (onglet du navigateur) (décembre 2026)
+    #[serde(deserialize_with = "lenient_true")]
+    pub global_capture: bool,
+    /// Boîte de réception toujours en haut de la barre latérale, même vide (créée au lancement)
+    #[serde(deserialize_with = "lenient_true")]
+    pub always_show_inbox: bool,
+    /// Raccourcis de capture, au format de `tauri-plugin-global-shortcut` (`control+alt+super+KeyN`)
+    #[serde(deserialize_with = "lenient_idea_shortcut")]
+    pub capture_idea_shortcut: String,
+    #[serde(deserialize_with = "lenient_tab_shortcut")]
+    pub capture_tab_shortcut: String,
+    /// Serveur MCP sur 127.0.0.1 pour Claude Desktop, Claude Code… (décembre 2026)
+    #[serde(deserialize_with = "lenient")]
+    pub mcp_enabled: bool,
+    /// Jeton que les apps MCP envoient (`Authorization: Bearer …`) ; créé par la page à l'activation
+    #[serde(deserialize_with = "lenient")]
+    pub mcp_token: String,
 }
 
 impl Default for Settings {
@@ -160,6 +181,7 @@ impl Default for Settings {
             autosave_minutes: AUTOSAVE_CONTINUOUS,
             grid_style: GridStyle::Dots,
             snap_to_grid: false,
+            alignment_guides: true,
             show_minimap: true,
             link_direction: LinkDirection::Forward,
             link_style: LinkStyle::Solid,
@@ -172,6 +194,12 @@ impl Default for Settings {
             transcription_locale: "system".into(),
             fetch_link_previews: true,
             check_for_updates: true,
+            global_capture: true,
+            always_show_inbox: true,
+            capture_idea_shortcut: DEFAULT_IDEA_SHORTCUT.into(),
+            capture_tab_shortcut: DEFAULT_TAB_SHORTCUT.into(),
+            mcp_enabled: false,
+            mcp_token: String::new(),
         }
     }
 }
@@ -184,6 +212,21 @@ fn lenient<'de, D: Deserializer<'de>, T: DeserializeOwned + Default>(deserialize
 fn lenient_true<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<bool, D::Error> {
     let value = Value::deserialize(deserializer)?;
     Ok(value.as_bool().unwrap_or(true))
+}
+
+/// Raccourcis de capture par défaut : ⌃⌥⌘N (idée), ⌃⌥⌘S (onglet du navigateur)
+pub const DEFAULT_IDEA_SHORTCUT: &str = "control+alt+super+KeyN";
+pub const DEFAULT_TAB_SHORTCUT: &str = "control+alt+super+KeyS";
+
+/// Raccourci : une chaîne (vide : pas de raccourci), sinon celui par défaut
+fn lenient_idea_shortcut<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<String, D::Error> {
+    let value = Value::deserialize(deserializer)?;
+    Ok(value.as_str().unwrap_or(DEFAULT_IDEA_SHORTCUT).to_string())
+}
+
+fn lenient_tab_shortcut<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<String, D::Error> {
+    let value = Value::deserialize(deserializer)?;
+    Ok(value.as_str().unwrap_or(DEFAULT_TAB_SHORTCUT).to_string())
 }
 
 fn lenient_system<'de, D: Deserializer<'de>>(deserializer: D) -> std::result::Result<String, D::Error> {

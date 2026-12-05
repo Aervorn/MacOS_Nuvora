@@ -18,6 +18,9 @@
 	<!-- Notes vocales (étape 7) : mêmes textes que la version Swift -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Nuvora enregistre tes notes vocales avec le micro. L'audio reste sur ton Mac.</string>
+	<!-- Capture rapide (⌃⌥⌘S) : adresse et titre de l'onglet affiché, lus par AppleScript -->
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Nuvora lit l'adresse et le titre de l'onglet affiché pour l'ajouter à ta boîte de réception.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Nuvora transcrit tes notes vocales sur ton Mac, sans rien envoyer en ligne.</string>
 </dict>

@@ -60,7 +60,7 @@ pub struct CanvasScene {
     pub bounds: Option<Rect>,
     pub card_count: usize,
     pub container_count: usize,
-    /// Rendu des notes visibles qui ont du texte : blocs Markdown (titres, listes, tâches…)
+    /// Rendu des notes et textes libres visibles qui ont du texte : blocs Markdown (titres, listes, tâches…)
     pub notes: BTreeMap<Id, Vec<MarkdownBlock>>,
 }
 
@@ -120,7 +120,7 @@ impl CanvasDocument {
         let notes = order
             .items
             .iter()
-            .filter(|i| i.kind == ItemKind::Note && !i.text.is_empty())
+            .filter(|i| matches!(i.kind, ItemKind::Note | ItemKind::Text) && !i.text.is_empty())
             .map(|i| (i.id, NoteMarkdown::blocks(&i.text)))
             .collect();
         CanvasScene {

@@ -1,7 +1,7 @@
 {
   "name": "nuvora",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
+    "emojibase-data": "^18.0.0",
     "i18next": "^27.2.10",
     "lucide-react": "^1.84.0",
     "react": "^19.3.1",

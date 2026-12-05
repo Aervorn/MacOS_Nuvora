@@ -4,15 +4,17 @@ import type { TFunction } from "i18next";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { useCanvasStore } from "./canvasStore";
 import { tint } from "./ItemCard";
-import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, colorLabel, directionLabel, displayTitle, styleLabel } from "./labels";
+import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, TEXT_SIZES, colorLabel, directionLabel, displayTitle, styleLabel, textSizeLabel } from "./labels";
 import { indexScene } from "./sceneIndex";
 import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
 import { copyAddress, openLink, refreshPreview, showEditAddress } from "./links/linkActions";
 import { togglePlayback } from "./voice/playback";
 import { copyTranscript, noteFromTranscript, transcribe, useVoiceStore } from "./voice/voiceActions";
 import { addTags, libraryTags, removeTags, sameTag, taggable, useTagStore } from "./tags/tags";
+import { showReplaceEmoji } from "./emoji/emojiActions";
 import type { ItemColor } from "../../bindings/ItemColor";
 import type { CanvasItem } from "../../bindings/CanvasItem";
+import { useAppStore } from "../../app/store";
 
 // Menus contextuels du canvas (`ItemMenu` et `ConnectionMenu` en Swift) et fenêtre « Libellé du lien ».
 // Les actions d'un menu d'élément visent la sélection si l'élément en fait partie, sinon lui seul.
@@ -58,6 +60,23 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
       { label: t("Ouvrir l'éditeur complet"), action: () => s.beginEditing(id, "full") },
       { label: t("Copier le Markdown"), action: () => void navigator.clipboard.writeText(item.text) },
     );
+  if (item.kind === "text") {
+    const texts = targets.filter((tid) => index.byId.get(tid)?.kind === "text");
+    const sizes = new Set(texts.map((tid) => index.byId.get(tid)?.textSize ?? "medium"));
+    specific.push(
+      { label: t("Modifier le texte"), action: () => s.beginEditing(id, "card") },
+      {
+        label: t("Taille du texte"),
+        submenu: TEXT_SIZES.map((size) => ({
+          label: textSizeLabel(t, size),
+          checked: sizes.size === 1 && sizes.has(size),
+          action: () => s.setTextSize(texts, size),
+        })),
+      },
+      { label: t("Copier le Markdown"), action: () => void navigator.clipboard.writeText(item.text) },
+    );
+  }
+  if (item.kind === "emoji") specific.push({ label: t("Changer l'émoji…"), action: () => showReplaceEmoji(id) });
   if (item.kind === "image" || item.kind === "video" || item.kind === "document")
     specific.push(
       { label: t("Aperçu rapide"), action: () => preview(id) },
@@ -111,6 +130,7 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
       submenu: colorMenu(t, colors.size === 1 ? ([...colors][0] ?? null) : null, (color) => s.setColor(targets, color)),
     },
     ...tagMenu(t, targets.map((tid) => index.byId.get(tid))),
+    ...sendMenus(t, targets),
     ...(targets.length === 2
       ? [{ label: t("Relier les deux éléments"), shortcut: "⌘L", action: () => s.connectSelection() }]
       : []),
@@ -122,6 +142,25 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
     { label: t("Arrière-plan"), shortcut: "⇧⌘[", action: () => s.sendToBack(targets) },
     "separator",
     { label: t("Supprimer"), danger: true, action: () => void s.edit({ type: "delete", ids: targets }) },
+  ];
+}
+
+/** Sous-menus « Envoyer vers » (déplacer) et « Copier vers » : les autres canvas, boîte de réception d'abord */
+function sendMenus(t: TFunction, ids: string[]): MenuEntry[] {
+  const app = useAppStore.getState();
+  const index = app.index;
+  const current = useCanvasStore.getState().id;
+  if (!index || !current) return [];
+  const folderName = (id: string | null | undefined) => (id ? index.folders.find((f) => f.id === id)?.name : undefined);
+  const others = index.canvases
+    .filter((c) => c.id !== current)
+    .map((c) => ({ id: c.id, label: c.id === index.inboxID ? `📥 ${c.name}` : [folderName(c.folderID), c.name].filter(Boolean).join(" / ") }))
+    .sort((a, b) => (a.id === index.inboxID ? -1 : b.id === index.inboxID ? 1 : a.label.localeCompare(b.label)));
+  if (!others.length) return [];
+  const entries = (copy: boolean): MenuEntry[] => others.map((c) => ({ label: c.label, action: () => void app.sendItems(ids, c.id, copy) }));
+  return [
+    { label: t("Envoyer vers"), submenu: entries(false) },
+    { label: t("Copier vers"), submenu: entries(true) },
   ];
 }
 

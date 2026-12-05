@@ -82,6 +82,80 @@ struct Summary {
     stamp: Timestamp,
     text: String,
     containers: Vec<(Id, String, usize, Option<Id>)>,
+    cards: Vec<TimelineCard>,
+}
+
+/// Une carte dans la vue chronologique (décembre 2026) : toutes les cartes de tous les canvas, par date
+#[derive(Clone, Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TimelineCard {
+    #[serde(rename = "canvasID")]
+    pub canvas_id: Id,
+    pub id: Id,
+    pub kind: nuvora_core::ItemKind,
+    /// Titre court (`None` : le nom du type, traduit par la page)
+    pub title: Option<String>,
+    /// Début du texte, sans le titre (notes, textes libres, transcriptions, adresses)
+    pub excerpt: String,
+    pub tags: Vec<String>,
+    pub color: ItemColor,
+    pub created_at: Timestamp,
+    /// Image à montrer en miniature (fichier d'`assets/` du canvas)
+    pub image: Option<String>,
+}
+
+/// Extrait lisible : les lignes après la première, sans marques Markdown, coupées à 180 caractères
+fn excerpt(text: &str) -> String {
+    let lines: Vec<String> = text
+        .lines()
+        .map(|l| {
+            l.trim()
+                .trim_start_matches('#')
+                .trim_start_matches("- [ ] ")
+                .trim_start_matches("- [x] ")
+                .trim_start_matches("- ")
+                .trim_start_matches("> ")
+                .replace("**", "")
+                .replace('`', "")
+                .trim()
+                .to_string()
+        })
+        .filter(|l| !l.is_empty())
+        .skip(1)
+        .collect();
+    let joined = lines.join(" · ");
+    if joined.chars().count() > 180 {
+        format!("{}…", joined.chars().take(179).collect::<String>().trim_end())
+    } else {
+        joined
+    }
+}
+
+fn timeline_card(canvas_id: Id, item: &nuvora_core::CanvasItem) -> TimelineCard {
+    use nuvora_core::ItemKind;
+    let excerpt = match item.kind {
+        ItemKind::Note | ItemKind::Text => excerpt(&item.text),
+        ItemKind::Voice => item.transcript.as_deref().map(|t| excerpt(&format!("\n{t}"))).unwrap_or_default(),
+        ItemKind::Link => item.url.clone().unwrap_or_default(),
+        _ => String::new(),
+    };
+    let image = match item.kind {
+        ItemKind::Image => item.asset.clone(),
+        ItemKind::Link => item.preview.as_ref().and_then(|p| p.image_asset.clone()),
+        _ => None,
+    };
+    TimelineCard {
+        canvas_id,
+        id: item.id,
+        kind: item.kind,
+        title: item.display_title(),
+        excerpt,
+        tags: item.tags.clone(),
+        color: item.color,
+        created_at: item.created_at,
+        image,
+    }
 }
 
 /// La bibliothèque ouverte. Un seul objet par dossier de données.
@@ -395,10 +469,11 @@ impl Library {
         if let Some(hit) = self.summaries.get(&entry.id).filter(|s| s.stamp == entry.modified_at) {
             return hit.clone();
         }
-        let mut result = Summary { stamp: entry.modified_at, text: String::new(), containers: Vec::new() };
+        let mut result = Summary { stamp: entry.modified_at, text: String::new(), containers: Vec::new(), cards: Vec::new() };
         if let Some(file) = fs::read(self.canvas_file(entry.id)).ok().and_then(|d| json::from_slice::<CanvasFile>(&d).ok()) {
             let doc = &file.document;
             result.text = doc.search_text();
+            result.cards = doc.items.iter().filter(|i| !i.is_container()).map(|i| timeline_card(entry.id, i)).collect();
             result.containers = doc
                 .items
                 .iter()
@@ -424,6 +499,14 @@ impl Library {
             .collect();
         result.sort_by(|a, b| standard_compare(&a.name, &b.name));
         result
+    }
+
+    /// Toutes les cartes de tous les canvas, des plus récentes aux plus anciennes (vue chronologique)
+    pub fn timeline(&mut self) -> Vec<TimelineCard> {
+        let entries = self.index.canvases.clone();
+        let mut cards: Vec<TimelineCard> = entries.iter().flat_map(|e| self.summary(e).cards).collect();
+        cards.sort_by(|a, b| b.created_at.cmp(&a.created_at).then(a.id.cmp(&b.id)));
+        cards
     }
 
     /// Tous les conteneurs de tous les canvas, triés par titre. Un conteneur synchronisé n'apparaît qu'une

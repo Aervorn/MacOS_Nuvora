@@ -3,6 +3,7 @@ import { useCanvasStore } from "./canvasStore";
 import { chooseFiles, paste } from "./media/mediaActions";
 import { showAddLink } from "./links/linkActions";
 import { openRecorder } from "./voice/voiceActions";
+import { showEmojiPicker } from "./emoji/emojiActions";
 
 /** Champ invisible qui reçoit ⌘V quand le canvas a le clavier : WebKit n'envoie l'événement `paste` (avec les
  *  fichiers copiés dans le Finder) qu'à un élément modifiable */
@@ -143,13 +144,16 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
         setTimeout(() => pasteCatcher?.blur(), 300);
         return;
       }
-      // Menu « Insertion » : ⌥⌘1 note, ⌥⌘2 note vocale, ⌥⌘3 fichier, ⌥⌘4 lien web, ⌥⌘5 conteneur (⌥ change les caractères : `e.code`)
+      // Menu « Insertion » : ⌥⌘1 note, ⌥⌘2 note vocale, ⌥⌘3 fichier, ⌥⌘4 lien web, ⌥⌘5 conteneur, ⌥⌘6 texte libre,
+      // ⌥⌘7 émoji (⌥ change les caractères : `e.code`)
       if (e.metaKey && e.altKey && !e.ctrlKey) {
         if (e.code === "Digit1" || e.code === "Numpad1") void s.addNote();
         else if (e.code === "Digit2" || e.code === "Numpad2") openRecorder();
         else if (e.code === "Digit3" || e.code === "Numpad3") void chooseFiles();
         else if (e.code === "Digit4" || e.code === "Numpad4") showAddLink();
         else if (e.code === "Digit5" || e.code === "Numpad5") void s.addContainer();
+        else if (e.code === "Digit6" || e.code === "Numpad6") void s.addText();
+        else if (e.code === "Digit7" || e.code === "Numpad7") showEmojiPicker();
         else return;
         e.preventDefault();
         return;

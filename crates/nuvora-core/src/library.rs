@@ -94,6 +94,10 @@ pub struct LibraryIndex {
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<LibraryTag>>", optional))]
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tags: Vec<LibraryTag>,
+    /// Canvas « Boîte de réception » qui reçoit les captures rapides (décembre 2026)
+    #[cfg_attr(feature = "ts", ts(optional))]
+    #[serde(rename = "inboxID", default, skip_serializing_if = "Option::is_none")]
+    pub inbox_id: Option<crate::ids::Id>,
 }
 
 /// Une étiquette de la bibliothèque et sa couleur
@@ -110,7 +114,7 @@ fn one() -> i64 {
 
 impl Default for LibraryIndex {
     fn default() -> Self {
-        LibraryIndex { version: 1, folders: Vec::new(), canvases: Vec::new(), tags: Vec::new() }
+        LibraryIndex { version: 1, folders: Vec::new(), canvases: Vec::new(), tags: Vec::new(), inbox_id: None }
     }
 }
 

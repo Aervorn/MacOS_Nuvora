@@ -1,7 +1,10 @@
 //! Démarrage de l'app : plugins et liste des commandes Tauri.
 //! Une nouvelle commande doit être ajoutée à `generate_handler!` ci-dessous, et à `src/lib/ipc.ts`.
 
+mod capture;
 mod commands;
+mod external;
+mod mcp;
 mod menu;
 mod paths;
 mod transcribe;
@@ -14,7 +17,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         // Fenêtre rouverte à sa dernière taille et position (`.window-state.json` dans le dossier de
         // configuration de l'app ; ramenée sur un écran présent si le sien a été débranché)
-        .plugin(tauri_plugin_window_state::Builder::default().build())
+        // (pas la fenêtre de capture, toujours au centre)
+        .plugin(tauri_plugin_window_state::Builder::default().with_denylist(&["capture"]).build())
+        .plugin(capture::plugin())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .on_menu_event(|app, event| menu::on_event(app, event.id().as_ref()))
@@ -44,6 +49,10 @@ pub fn run() {
             commands::library_get,
             commands::library_set_language,
             commands::library_search,
+            commands::library_timeline,
+            commands::library_card,
+            commands::library_ensure_inbox,
+            commands::canvas_send_items,
             commands::library_containers,
             commands::library_canvases_sharing,
             commands::canvas_create,
@@ -51,11 +60,14 @@ pub fn run() {
             commands::canvas_move,
             commands::canvas_duplicate,
             commands::canvas_delete,
+            commands::canvas_export_markdown,
+            commands::canvas_import_markdown,
             commands::canvas_set_icon,
             commands::canvas_set_color,
             commands::canvas_open,
             commands::canvas_scene,
             commands::canvas_edit,
+            commands::canvas_refresh,
             commands::canvas_undo,
             commands::canvas_redo,
             commands::canvas_end_group,
@@ -95,6 +107,14 @@ pub fn run() {
             commands::swift_import,
             commands::dev_create_stress_canvas,
             menu::set_menu_language,
+            capture::capture_submit,
+            capture::capture_cancel,
+            capture::capture_open,
+            capture::capture_status,
+            capture::capture_check_shortcut,
+            capture::capture_pending,
+            capture::capture_log,
+            mcp::mcp_status,
         ])
         .build(tauri::generate_context!())
         .expect("impossible de lancer Nuvora")

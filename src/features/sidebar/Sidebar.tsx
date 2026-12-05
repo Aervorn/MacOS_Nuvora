@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, Info, MoreHorizontal, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
+import { CalendarDays, Inbox, ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, Info, MoreHorizontal, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { checkForUpdates, updatesEnabled, useUpdater } from "../../app/updater";
 import { updateSettings, useSettings } from "../../app/settings";
@@ -39,6 +39,8 @@ export function Sidebar() {
   const hasCanvas = useCanvasStore((s) => s.id !== null);
   const dropTarget = useDragStore((s) => (s.target?.type === "folder" ? (s.target.id ?? "root") : null));
   const settingsOpen = useAppStore((s) => s.settingsOpen);
+  const timelineOpen = useAppStore((s) => s.timelineOpen);
+  const alwaysShowInbox = useSettings((s) => s.alwaysShowInbox);
   const showContainers = useSettings((s) => s.showContainers);
   const collapsed = useSettings((s) => s.sidebarCollapsed);
   const [menu, setMenu] = useState<Menu>(null);
@@ -48,7 +50,11 @@ export function Sidebar() {
 
   const run = app().run;
   const rootFolders = index.folders.filter((f) => (f.parentID ?? null) === null).sort(byName);
-  const rootCanvases = index.canvases.filter((c) => (c.folderID ?? null) === null).sort(byName);
+  // La boîte de réception (captures rapides) est épinglée en haut de la liste, hors de son dossier
+  const inboxEntry = index.inboxID ? index.canvases.find((c) => c.id === index.inboxID) : undefined;
+  // Vide, elle ne s'affiche que si le réglage « Toujours afficher la boîte de réception » est actif
+  const inbox = inboxEntry && (alwaysShowInbox || (inboxEntry.cardCount ?? 0) > 0) ? inboxEntry : undefined;
+  const rootCanvases = index.canvases.filter((c) => (c.folderID ?? null) === null && c.id !== inboxEntry?.id).sort(byName);
   const select = app().select;
   const setRenaming = app().setRenaming;
 
@@ -108,6 +114,7 @@ export function Sidebar() {
       { label: t("Dupliquer"), action: () => void run(async () => select((await ipc.canvasDuplicate(entry.id)).id)) },
       { label: t("Choisir une icône…"), action: () => app().pickIcon(entry.id) },
       moveMenu({ kind: "canvas", id: entry.id }),
+      { label: t("Exporter en Markdown…"), action: () => void app().exportMarkdown(entry.id) },
       "separator",
       { label: t("Mettre à la corbeille"), danger: true, action: () => void deleteCanvas(entry) },
     ]);
@@ -116,6 +123,7 @@ export function Sidebar() {
     openMenu(e, [
       { label: t("Nouveau canvas ici"), action: () => void app().newCanvas(folder.id) },
       { label: t("Nouveau sous-dossier"), action: () => void app().newFolder(folder.id) },
+      { label: t("Importer un dossier Markdown…"), action: () => void app().importMarkdown(folder.id) },
       "separator",
       { label: t("Renommer"), action: () => setRenaming({ kind: "folder", id: folder.id }) },
       moveMenu({ kind: "folder", id: folder.id }),
@@ -135,9 +143,11 @@ export function Sidebar() {
     openMenu(e, [
       { label: t("Nouveau canvas"), action: () => void app().newCanvas(null) },
       { label: t("Nouveau dossier"), action: () => void app().newFolder(null) },
+      { label: t("Importer un dossier Markdown…"), action: () => void app().importMarkdown(null) },
     ]);
 
-  const canvasRow = (entry: CanvasEntry, depth: number) => (
+  /** `icon` : à la place de l'icône du canvas (boîte de réception) */
+  const canvasRow = (entry: CanvasEntry, depth: number, icon?: React.ReactNode) => (
     <div
       key={entry.id}
       className={`sidebar-row${entry.id === selectedId ? " selected" : ""}`}
@@ -147,7 +157,7 @@ export function Sidebar() {
       onContextMenu={(e) => canvasMenu(e, entry)}
       onDoubleClick={() => setRenaming({ kind: "canvas", id: entry.id })}
     >
-      <CanvasIcon icon={entry.icon} color={entry.color} />
+      {icon ?? <CanvasIcon icon={entry.icon} color={entry.color} />}
       {renaming?.kind === "canvas" && renaming.id === entry.id ? (
         <InlineRename
           value={entry.name}
@@ -318,6 +328,19 @@ export function Sidebar() {
       </button>
 
       <nav className={`sidebar-list${dropTarget === "root" ? " drop-target" : ""}`} data-drop-folder="" onContextMenu={rootMenu}>
+        {/* En haut : la boîte de réception (captures rapides) et la chronologie de toute la bibliothèque */}
+        <div className="sidebar-inbox">
+          {inbox && canvasRow(inbox, 0, <Inbox size={15} strokeWidth={1.75} className="sidebar-nav-icon" />)}
+          <div
+            className={`sidebar-row${timelineOpen ? " selected" : ""}`}
+            style={{ paddingLeft: 8 }}
+            title={t("Toutes les cartes, par jour de création") + " (⌘Y)"}
+            onClick={() => app().setTimelineOpen(!timelineOpen)}
+          >
+            <CalendarDays size={15} strokeWidth={1.75} className="sidebar-nav-icon" />
+            <span className="sidebar-row-name">{t("Chronologie")}</span>
+          </div>
+        </div>
         {/* Canvas hors dossier (la racine) : section « Sans dossier », qui reçoit aussi les dépôts à la racine */}
         {(rootCanvases.length > 0 || rootFolders.length === 0) && (
           <div className="sidebar-section">

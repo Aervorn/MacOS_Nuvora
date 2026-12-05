@@ -5,6 +5,7 @@ import type { ItemKind } from "./ItemKind";
 import type { LinkPreview } from "./LinkPreview";
 import type { MediaInfo } from "./MediaInfo";
 import type { Rect } from "./Rect";
+import type { TextSize } from "./TextSize";
 import type { Timestamp } from "./Timestamp";
 
 /**
@@ -67,4 +68,8 @@ sharedStamp?: string, createdAt: Timestamp,
  * Étiquettes (décembre 2026, version Tauri seulement : la version Swift les ignore, et les perd si elle
  * réenregistre le canvas). Pas sur les conteneurs. Normalisées par `helpers::normalize_tag`.
  */
-tags?: Array<string>, };
+tags?: Array<string>, 
+/**
+ * Taille des caractères d'un texte libre (décembre 2026 ; absent : moyenne)
+ */
+textSize?: TextSize, };

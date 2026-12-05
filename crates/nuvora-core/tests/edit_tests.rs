@@ -522,3 +522,91 @@ fn the_library_keeps_one_color_per_tag() {
     assert_eq!(serde_json::from_str::<LibraryIndex>(&json).unwrap(), index);
     assert!(!serde_json::to_string(&LibraryIndex::default()).unwrap().contains("tags"));
 }
+
+// ── Décembre 2026 : texte libre et émojis ────────────────────────────────────
+
+#[test]
+fn free_text_fits_its_height_both_ways_and_keeps_its_size() {
+    let (mut doc, bx, ..) = sample();
+    let outcome = doc.apply(&CanvasEdit::AddText {
+        frame: Rect::new(100.0, 100.0, 200.0, 30.0),
+        text: "# Titre".into(),
+        size: Some(TextSize::Large),
+    });
+    let id = outcome.created_item.expect("texte créé");
+    let text = doc.item(id).unwrap();
+    assert_eq!((text.kind, text.parent_id, text.text_size), (ItemKind::Text, Some(bx), Some(TextSize::Large)));
+    assert!(doc.scene().notes.contains_key(&id));
+    let fit = |height| CanvasEdit::FitNotes { heights: vec![NoteHeight { id, height }] };
+    doc.apply(&fit(80.2));
+    assert_eq!(doc.item(id).unwrap().frame.height, 81.0);
+    // Contrairement aux notes, il rétrécit, jamais sous la taille minimale
+    doc.apply(&fit(41.0));
+    assert_eq!(doc.item(id).unwrap().frame.height, 41.0);
+    doc.apply(&fit(2.0));
+    assert_eq!(doc.item(id).unwrap().frame.height, 20.0);
+    // Taille moyenne : rien d'enregistré ; seulement sur les textes libres
+    doc.apply(&CanvasEdit::SetTextSize { ids: vec![id, bx], size: TextSize::Medium });
+    assert_eq!(doc.item(id).unwrap().text_size, None);
+    assert!(!doc.apply(&CanvasEdit::SetTextSize { ids: vec![bx], size: TextSize::Huge }).changed);
+    assert_eq!(doc.item(id).unwrap().display_title().as_deref(), Some("Titre"));
+}
+
+#[test]
+fn emojis_stay_square_and_never_empty() {
+    let (mut doc, ..) = sample();
+    assert!(doc.apply(&CanvasEdit::AddEmoji { frame: Rect::new(0.0, 400.0, 64.0, 64.0), emoji: "  ".into() }).created_item.is_none());
+    let id = doc
+        .apply(&CanvasEdit::AddEmoji { frame: Rect::new(0.0, 400.0, 64.0, 40.0), emoji: " 🚀 ".into() })
+        .created_item
+        .expect("émoji créé");
+    let emoji = doc.item(id).unwrap();
+    assert_eq!((emoji.kind, emoji.text.as_str(), emoji.frame.size()), (ItemKind::Emoji, "🚀", Size::new(64.0, 64.0)));
+    doc.apply(&CanvasEdit::Resize { id, frame: Rect::new(0.0, 400.0, 120.0, 90.0) });
+    assert_eq!(doc.item(id).unwrap().frame.size(), Size::new(120.0, 120.0));
+    // Remplacé par un autre, jamais effacé
+    doc.apply(&CanvasEdit::SetText { id, text: "🌱".into() });
+    assert!(!doc.apply(&CanvasEdit::SetText { id, text: "".into() }).changed);
+    assert_eq!(doc.item(id).unwrap().text, "🌱");
+    assert!(!doc.scene().notes.contains_key(&id));
+}
+
+#[test]
+fn files_without_the_new_fields_still_read() {
+    // Type inconnu d'une future version : une note ; taille inconnue : absente
+    let json = r#"{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","kind":"text","frame":[[0,0],[100,30]],"textSize":"gigantic"}"#;
+    let item: CanvasItem = serde_json::from_str(json).unwrap();
+    assert_eq!((item.kind, item.text_size), (ItemKind::Text, None));
+}
+
+#[test]
+fn cards_sent_to_another_canvas_keep_their_layout_links_and_content() {
+    let (source, bx, inside, outside) = sample();
+    let mut source = source;
+    source.connect(inside, outside, LinkDirection::Forward);
+    // Le conteneur (avec sa note) et la note dehors, reliés
+    let content = source.extract(&[bx, outside].into_iter().collect());
+    assert_eq!(content.items.len(), 3);
+    assert_eq!(content.connections.len(), 1);
+    // Seulement la note du conteneur : elle sort de son conteneur
+    let alone = source.extract(&[inside].into_iter().collect());
+    assert_eq!(alone.items[0].parent_id, None);
+    assert!(alone.connections.is_empty());
+
+    let mut target = CanvasDocument::default();
+    target.items.push(note(0.0, 0.0));
+    let outcome = target.apply(&CanvasEdit::Paste { content: content.clone() });
+    let roots = outcome.select.expect("éléments collés sélectionnés");
+    assert_eq!(roots.len(), 2);
+    assert_eq!(target.items.len(), 4);
+    assert!(target.items.iter().all(|i| i.id != bx && i.id != inside), "nouveaux identifiants");
+    // Sous le contenu existant (note de 60 de haut), même disposition
+    let pasted_box = target.items.iter().find(|i| i.is_container()).unwrap();
+    assert_eq!((pasted_box.frame.x, pasted_box.frame.y), (0.0, 120.0));
+    let pasted_inside = target.items.iter().find(|i| i.parent_id == Some(pasted_box.id)).unwrap();
+    assert_eq!(pasted_inside.frame.x - pasted_box.frame.x, 20.0);
+    assert_eq!(pasted_inside.created_at, source.item(inside).unwrap().created_at);
+    let link = &target.connections[0];
+    assert_eq!(link.from, pasted_inside.id);
+    assert!(!target.apply(&CanvasEdit::Paste { content: CanvasDocument::default() }).changed);
+}

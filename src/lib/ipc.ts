@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { CanvasEntry } from "../bindings/CanvasEntry";
+import type { CanvasItem } from "../bindings/CanvasItem";
 import type { CanvasEdit } from "../bindings/CanvasEdit";
 import type { CanvasScene } from "../bindings/CanvasScene";
 import type { ContainerRef } from "../bindings/ContainerRef";
@@ -22,6 +23,7 @@ import type { OpenedSession } from "../bindings/OpenedSession";
 import type { SavedCanvas } from "../bindings/SavedCanvas";
 import type { SourceStatus } from "../bindings/SourceStatus";
 import type { TextRange } from "../bindings/TextRange";
+import type { TimelineCard } from "../bindings/TimelineCard";
 import type { Viewport } from "../bindings/Viewport";
 
 // Tous les appels au Rust passent par ici (comme `src/lib/ipc.ts` d'Octopus) : une fonction par commande
@@ -53,6 +55,17 @@ export interface SwiftImported {
 }
 
 /** Résultat d'une modification, d'une annulation ou d'un rétablissement */
+/** Contenu de la fenêtre de capture : saisie d'une idée, ou résultat de la capture d'un onglet */
+export type CaptureShow =
+  | { mode: "idea" }
+  | {
+      mode: "tab";
+      status: "added" | "notABrowser" | "automation" | "accessibility" | "failed";
+      title: string | null;
+      inbox: string | null;
+      detail: string | null;
+    };
+
 export interface Edited {
   scene: CanvasScene;
   outcome: EditOutcome;
@@ -71,6 +84,12 @@ export const ipc = {
   libraryGet: () => invoke<LibraryIndex>("library_get"),
   librarySetLanguage: (language: Language) => invoke<void>("library_set_language", { language }),
   librarySearch: (query: string) => invoke<CanvasEntry[]>("library_search", { query }),
+  /** Toutes les cartes de tous les canvas, des plus récentes aux plus anciennes */
+  /** Boîte de réception créée si besoin (réglage « Toujours afficher la boîte de réception ») */
+  libraryEnsureInbox: () => invoke<LibraryIndex>("library_ensure_inbox"),
+  libraryTimeline: () => invoke<TimelineCard[]>("library_timeline"),
+  /** Une carte complète et le rendu de son texte (aperçu de la vue chronologique) */
+  libraryCard: (canvasId: Id, id: Id) => invoke<{ item: CanvasItem; blocks: MarkdownBlock[] } | null>("library_card", { canvasId, id }),
   libraryContainers: (selected: Id | null) => invoke<ContainerRef[]>("library_containers", { selected }),
   libraryCanvasesSharing: (sharedId: Id) => invoke<CanvasEntry[]>("library_canvases_sharing", { sharedId }),
 
@@ -80,6 +99,28 @@ export const ipc = {
   /** Le canvas ouvert est enregistré d'abord, côté Rust */
   canvasDuplicate: (id: Id) => invoke<CanvasEntry>("canvas_duplicate", { id }),
   canvasDelete: (id: Id) => invoke<void>("canvas_delete", { id }),
+  /** Scène et historique relus après une modification venue d'ailleurs (capture, MCP) */
+  canvasRefresh: (id: Id) => invoke<Edited>("canvas_refresh", { id }),
+  /** Envoie (ou copie) des éléments dans un autre canvas, avec leur contenu, leurs liens et leurs fichiers */
+  canvasSendItems: (source: Id, ids: Id[], target: Id, copy: boolean) => invoke<number>("canvas_send_items", { source, ids, target, copy }),
+  /** Capture rapide : idée validée dans la fenêtre de capture (ajoutée à la boîte de réception) */
+  captureSubmit: (text: string) => invoke<void>("capture_submit", { text }),
+  captureCancel: () => invoke<void>("capture_cancel"),
+  /** Ouvre la fenêtre de capture (menu, palette) */
+  captureOpen: () => invoke<void>("capture_open"),
+  /** Raccourcis de capture refusés (déjà pris, illisibles) */
+  captureStatus: () => invoke<{ ideaError: string | null; tabError: string | null }>("capture_status"),
+  /** Vérifie un raccourci ; renvoie sa forme enregistrée (`control+alt+super+KeyN`) */
+  captureCheckShortcut: (shortcut: string) => invoke<string>("capture_check_shortcut", { shortcut }),
+  /** Ce que la fenêtre de capture doit montrer en s'ouvrant */
+  /** Dernières lignes du journal de la capture d'onglet */
+  captureLog: () => invoke<string>("capture_log"),
+  capturePending: () => invoke<CaptureShow | null>("capture_pending"),
+  /** Serveur MCP : en marche ou non, adresse, erreur de démarrage */
+  mcpStatus: () => invoke<{ running: boolean; url: string; error: string | null }>("mcp_status"),
+  /** Dossier Markdown créé dans `destination` ; le canvas ouvert est enregistré d'abord, côté Rust */
+  canvasExportMarkdown: (id: Id, destination: string) => invoke<string>("canvas_export_markdown", { id, destination }),
+  canvasImportMarkdown: (path: string, folderId: Id | null) => invoke<CanvasEntry>("canvas_import_markdown", { path, folderId }),
   canvasSetIcon: (id: Id, icon: string | null) => invoke<void>("canvas_set_icon", { id, icon }),
   canvasSetColor: (id: Id, color: ItemColor | null) => invoke<void>("canvas_set_color", { id, color }),
   /** Image choisie comme icône : copiée dans le dossier des icônes et donnée au canvas ; renvoie son nom */
@@ -133,7 +174,7 @@ export const ipc = {
   /** Fichier du canvas ouvert, en octets (audio à décoder pour la forme d'onde) */
   canvasAssetBytes: (id: Id, asset: string) => invoke<ArrayBuffer>("canvas_asset_bytes", { id, asset }),
   /** Réglages Système : autorisation du micro ou de la reconnaissance vocale */
-  openPrivacySettings: (pane: "microphone" | "speech") => invoke<void>("open_privacy_settings", { pane }),
+  openPrivacySettings: (pane: "microphone" | "speech" | "accessibility" | "automation") => invoke<void>("open_privacy_settings", { pane }),
   /** Texte du presse-papiers, lu par Rust (sans la bulle « Coller » de WebKit) */
   clipboardText: () => invoke<string>("clipboard_text"),
   openPath: (path: string) => invoke<void>("open_path", { path }),
