@@ -79,6 +79,8 @@ export const NEW_NOTE_SIZE = { width: 240, height: 160 };
 export const NEW_TEXT_SIZE = { width: 280, height: 30 };
 /** Nouvel émoji (carré) */
 export const NEW_EMOJI_SIZE = 72;
+/** Nouveau surligneur : de quoi couvrir quelques mots */
+export const NEW_HIGHLIGHT_SIZE = { width: 200, height: 28 };
 /** Corps du texte libre selon sa taille (comme `TextSize::points` en Rust) */
 export const TEXT_SIZE_POINTS: Record<TextSize, number> = { small: 13, medium: 17, large: 26, huge: 40 };
 /** Délai avant d'envoyer la saisie à Rust (enregistrement, rendu sur la carte) */
@@ -199,6 +201,8 @@ interface CanvasState {
   addText: (at?: Point) => Promise<void>;
   /** Nouvel émoji, sans carte : au point donné, sinon au centre de la vue */
   addEmoji: (emoji: string, at?: Point) => Promise<void>;
+  /** Nouveau surligneur : au point donné, sinon au centre de la vue */
+  addHighlight: (at?: Point) => Promise<void>;
   setTextSize: (ids: Id[], size: TextSize) => void;
   /** Point où poser ce qui arrive sans position (centre de la vue, décalé de 24 points à chaque fois) */
   nextCenter: () => Point;
@@ -691,6 +695,15 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       let origin = { x: center.x - side / 2, y: center.y - side / 2 };
       if (get().snapToGrid) origin = { x: snapped(origin.x, GRID_STEP), y: snapped(origin.y, GRID_STEP) };
       await get().edit({ type: "addEmoji", frame: [[origin.x, origin.y], [side, side]], emoji });
+    },
+
+    addHighlight: async (at) => {
+      await get().endEditing();
+      const { width, height } = NEW_HIGHLIGHT_SIZE;
+      const center = at ?? get().nextCenter();
+      let origin = { x: center.x - width / 2, y: center.y - height / 2 };
+      if (get().snapToGrid) origin = { x: snapped(origin.x, GRID_STEP), y: snapped(origin.y, GRID_STEP) };
+      await get().edit({ type: "addHighlight", frame: [[origin.x, origin.y], [width, height]] });
     },
 
     setTextSize: (ids, size) => {

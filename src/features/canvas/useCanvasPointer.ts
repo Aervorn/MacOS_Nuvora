@@ -29,7 +29,7 @@ import { MINIMUM_SIZE, type SceneIndex } from "./sceneIndex";
 //   data-collapse     chevron d'un conteneur   → réduit / développe
 //   data-resize       poignée de taille        → redimensionne (data-id, data-dx, data-dy)
 //   data-connect      poignée « + »            → tire un lien (data-side : côté de départ)
-//   data-item-id      carte ou conteneur       → sélectionne, puis déplace
+//   data-item-id      carte ou conteneur       → sélectionne, puis déplace (surligneur : son bord seul)
 //   (rien)            fond                     → rectangle de sélection, ou désélection au clic
 //   data-interactive  case, lien, bouton, champ → laissé à l'élément (pas de sélection ni de glisser)
 // Double-clic : sur une note, sa saisie ; sur l'en-tête d'un conteneur, son titre ; sur le fond ou dans le
@@ -120,6 +120,8 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
           s.editLinkLabel(linkHit.getAttribute("data-link-id"));
           return;
         }
+        // Bord d'un surligneur : rien à ouvrir, et pas de note dessous
+        if (target.closest(".highlight")) return;
         const point = world(p);
         const index = indexScene(s.scene);
         const hit = hitItem(index, point, new Set());
@@ -231,7 +233,8 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
           if (s.snapToGrid) {
             dx = snapped(primary.x + dx, GRID_STEP) - primary.x;
             dy = snapped(primary.y + dy, GRID_STEP) - primary.y;
-          } else if (s.alignmentGuides && !e.metaKey && drag.others.length) {
+          // Un surligneur se pose librement : pas de repères quand on ne déplace que des surligneurs
+          } else if (s.alignmentGuides && !e.metaKey && drag.others.length && [...drag.roots].some((r) => index.byId.get(r)?.kind !== "highlight")) {
             // Le cadre qui englobe tout ce qui bouge se cale sur les voisins
             const origins = drag.origins;
             const bounds = [...drag.roots].flatMap((r) => origins.get(r) ?? []).reduce(union);
@@ -255,9 +258,9 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
           if (!item) return;
           let frame = resizedFrame(item, drag.frame, drag.edge, (p.x - drag.start.x) / zoom, (p.y - drag.start.y) / zoom, s.snapToGrid);
           let guides = NO_GUIDES;
-          // Repères : pas pour ce qui garde ses proportions (images, vidéos, émojis)
+          // Repères : pas pour ce qui garde ses proportions (images, vidéos, émojis), ni pour un surligneur
           const keepsRatio = item.kind === "image" || item.kind === "video" || item.kind === "emoji";
-          if (!s.snapToGrid && s.alignmentGuides && !e.metaKey && !keepsRatio) {
+          if (!s.snapToGrid && s.alignmentGuides && !e.metaKey && !keepsRatio && item.kind !== "highlight") {
             drag.others ??= neighbours(index, new Set([drag.id, ...descendants(index, drag.id), ...ancestors(index, drag.id)]));
             const aligned = alignResize(frame, drag.edge, drag.others, GUIDE_THRESHOLD / zoom, MINIMUM_SIZE[item.kind]);
             frame = aligned.frame;
@@ -345,7 +348,7 @@ export function useCanvasPointer(surface: RefObject<HTMLDivElement | null>) {
       const view = visibleWorld(s.viewport, s.viewSize);
       return [...index.byId.values()].flatMap((i) => {
         const f = box(i.frame);
-        return !excluded.has(i.id) && intersects(f, view) ? [f] : [];
+        return i.kind !== "highlight" && !excluded.has(i.id) && intersects(f, view) ? [f] : [];
       });
     };
 

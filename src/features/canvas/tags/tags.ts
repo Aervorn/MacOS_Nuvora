@@ -64,7 +64,7 @@ export function setTagColor(name: string, color: ItemColor) {
 
 /** Éléments qui peuvent porter des étiquettes (pas les conteneurs) */
 export const taggable = (items: (CanvasItem | undefined)[]) =>
-  items.filter((i): i is CanvasItem => !!i && i.kind !== "container");
+  items.filter((i): i is CanvasItem => !!i && i.kind !== "container" && i.kind !== "highlight");
 
 // ── Filtre ───────────────────────────────────────────────────────────────────
 

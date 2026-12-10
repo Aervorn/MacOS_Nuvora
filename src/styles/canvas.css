@@ -403,6 +403,78 @@
   user-select: none;
 }
 
+/* ── Surligneur ──────────────────────────────────────────────────────────── */
+
+/* Les clics le traversent ; seul son bord l'attrape. En clair, la couleur multiplie ce qu'elle couvre (le
+   texte reste noir) ; en sombre, elle l'éclaircit (le texte reste clair). */
+.canvas-item.highlight {
+  contain: layout style;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+.highlight-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--tint) 55%, transparent);
+}
+
+.highlight-edge {
+  position: absolute;
+  pointer-events: auto;
+  cursor: move;
+}
+
+/* Le bord déborde un peu plus dehors que dedans : un surligneur fin laisse passer les clics en son milieu */
+.highlight-edge.top,
+.highlight-edge.bottom {
+  left: calc(var(--edge) * -0.6);
+  right: calc(var(--edge) * -0.6);
+  height: var(--edge);
+}
+
+.highlight-edge.left,
+.highlight-edge.right {
+  top: 0;
+  bottom: 0;
+  width: var(--edge);
+}
+
+.highlight-edge.top {
+  top: calc(var(--edge) * -0.6);
+}
+
+.highlight-edge.bottom {
+  bottom: calc(var(--edge) * -0.6);
+}
+
+.highlight-edge.left {
+  left: calc(var(--edge) * -0.6);
+}
+
+.highlight-edge.right {
+  right: calc(var(--edge) * -0.6);
+}
+
+.world.moving .highlight-edge {
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-appearance="light"]) .canvas-item.highlight {
+    mix-blend-mode: screen;
+  }
+}
+
+:root[data-appearance="dark"] .canvas-item.highlight {
+  mix-blend-mode: screen;
+}
+
+:root[data-appearance="dark"] .highlight-fill {
+  background: color-mix(in srgb, var(--tint) 38%, transparent);
+}
+
 /* ── Rendu Markdown (`MarkdownText`) ─────────────────────────────────────── */
 
 .markdown {
@@ -1951,4 +2023,32 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
+}
+
+/* ── Export (PNG, PDF) ───────────────────────────────────────────────────── */
+
+/* Le temps de la capture, la page prend la taille de la copie du canvas et le reste de l'app est caché */
+html.exporting,
+html.exporting body {
+  overflow: visible;
+}
+
+html.exporting #root {
+  visibility: hidden;
+}
+
+.export-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: hidden;
+  background: var(--canvas-bg);
+  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact;
+}
+
+.export-stage .note-actions,
+.export-stage .link-open,
+.export-stage .media-play {
+  display: none;
 }

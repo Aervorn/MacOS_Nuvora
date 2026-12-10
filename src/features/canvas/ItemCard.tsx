@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, File, Film, Image, Link, ListChecks, Maximize2, Mic, Pencil, RefreshCw, Smile, SquareDashed, StickyNote, Type } from "lucide-react";
+import { ChevronRight, File, Film, Highlighter, Image, Link, ListChecks, Maximize2, Mic, Pencil, RefreshCw, Smile, SquareDashed, StickyNote, Type } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { CollapsedSummary } from "../../bindings/CollapsedSummary";
@@ -23,6 +23,7 @@ import { sameTag, useTagStore } from "./tags/tags";
 // `links/LinkCard.tsx` (étape 6b) ; notes vocales : `voice/VoiceCard.tsx` (étape 7). Textes libres et émojis
 // (décembre 2026) : posés sur le canvas sans carte ; la couleur d'un texte libre teinte ses caractères.
 // Les cartes sont dessinées à leur taille dans le canvas ; c'est le calque entier qui suit le zoom.
+// Surligneur : un voile de couleur que les clics traversent ; on l'attrape par son bord (`.highlight-edge`).
 // Ce qui est cliquable dans une carte porte `data-interactive` : un clic dessus ne la déplace pas.
 
 export const KIND_ICONS: Record<ItemKind, LucideIcon> = {
@@ -35,6 +36,7 @@ export const KIND_ICONS: Record<ItemKind, LucideIcon> = {
   container: SquareDashed,
   text: Type,
   emoji: Smile,
+  highlight: Highlighter,
 };
 
 /** Variable CSS de la teinte (`null` : neutre) */
@@ -73,6 +75,16 @@ export const ItemCard = memo(function ItemCard({ item, summary, frame: moving, b
         data-item-id={item.id}
       >
         <ContainerHeader item={item} summary={summary} editing={!!editing} />
+      </div>
+    );
+
+  if (item.kind === "highlight")
+    return (
+      <div className="canvas-item highlight" style={{ ...style, "--tint": color ?? "var(--item-yellow)" } as React.CSSProperties} data-item-id={item.id}>
+        <div className="highlight-fill" />
+        {["top", "bottom", "left", "right"].map((side) => (
+          <div key={side} className={`highlight-edge ${side}`} />
+        ))}
       </div>
     );
 

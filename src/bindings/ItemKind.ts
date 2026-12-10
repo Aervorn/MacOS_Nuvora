@@ -3,4 +3,4 @@
 /**
  * Nature d'un élément posé sur un canvas.
  */
-export type ItemKind = "note" | "voice" | "image" | "video" | "document" | "link" | "container" | "text" | "emoji";
+export type ItemKind = "note" | "voice" | "image" | "video" | "document" | "link" | "container" | "text" | "emoji" | "highlight";

@@ -92,6 +92,8 @@ pub enum CanvasEdit {
     /// Nouvel émoji, sans carte (rangé dans le conteneur où il tombe, qui s'agrandit au besoin). Rien n'est
     /// créé si `emoji` est vide.
     AddEmoji { frame: Rect, emoji: String },
+    /// Nouveau surligneur, jaune (rangé comme une note)
+    AddHighlight { frame: Rect },
     /// Taille des caractères de textes libres
     SetTextSize { ids: Vec<Id>, size: TextSize },
     /// Texte d'une note ou d'un texte libre, titre d'un conteneur, émoji (jamais vide)
@@ -222,6 +224,7 @@ impl CanvasEdit {
             CanvasEdit::Paste { .. } => "paste",
             CanvasEdit::AddText { .. } => "addText",
             CanvasEdit::AddEmoji { .. } => "addEmoji",
+            CanvasEdit::AddHighlight { .. } => "addHighlight",
             CanvasEdit::SetTextSize { .. } => "setTextSize",
             CanvasEdit::SetText { .. } => "setText",
             CanvasEdit::ToggleTask { .. } => "toggleTask",
@@ -316,6 +319,7 @@ impl CanvasDocument {
                 }
             }
             CanvasEdit::AddEmoji { frame, emoji } => outcome.created_item = self.add_emoji(*frame, emoji),
+            CanvasEdit::AddHighlight { frame } => outcome.created_item = self.add_highlight(*frame),
             CanvasEdit::Paste { content } => {
                 let roots = self.paste(content, None);
                 if !roots.is_empty() {
@@ -486,6 +490,23 @@ impl CanvasDocument {
         Some(id)
     }
 
+    /// Nouveau surligneur : jaune, au-dessus de tout, rangé là où il tombe (sans agrandir le conteneur)
+    fn add_highlight(&mut self, frame: Rect) -> Option<Id> {
+        if ![frame.x, frame.y, frame.width, frame.height].iter().all(|v| v.is_finite()) {
+            return None;
+        }
+        let mut item = CanvasItem::new(ItemKind::Highlight, frame);
+        let minimum = item.minimum_size();
+        item.frame.width = item.frame.width.max(minimum.width);
+        item.frame.height = item.frame.height.max(minimum.height);
+        item.z_index = self.max_z() + 1.0;
+        item.color = ItemColor::Yellow;
+        let id = item.id;
+        self.items.push(item);
+        self.recompute_parents(&HashSet::from([id]));
+        Some(id)
+    }
+
     /// Nouvel émoji : carré, rangé là où il tombe, conteneurs agrandis
     fn add_emoji(&mut self, frame: Rect, emoji: &str) -> Option<Id> {
         let emoji = emoji.trim();
@@ -548,7 +569,7 @@ impl CanvasDocument {
         let add: Vec<String> = add.iter().filter_map(|t| crate::helpers::normalize_tag(t)).collect();
         let remove: Vec<String> = remove.iter().filter_map(|t| crate::helpers::normalize_tag(t)).collect();
         for id in ids {
-            let Some(item) = self.item_mut(*id).filter(|i| !i.is_container()) else { continue };
+            let Some(item) = self.item_mut(*id).filter(|i| !i.is_container() && !i.is_highlight()) else { continue };
             item.tags.retain(|t| !remove.iter().any(|r| crate::helpers::same_tag(t, r)));
             for tag in &add {
                 if !item.tags.iter().any(|t| crate::helpers::same_tag(t, tag)) {

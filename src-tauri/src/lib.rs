@@ -3,6 +3,7 @@
 
 mod capture;
 mod commands;
+mod export;
 mod external;
 mod mcp;
 mod menu;
@@ -76,6 +77,7 @@ pub fn run() {
             commands::markdown_apply,
             commands::canvas_close,
             commands::canvas_save,
+            export::canvas_export_image,
             commands::folder_create,
             commands::folder_rename,
             commands::folder_move,

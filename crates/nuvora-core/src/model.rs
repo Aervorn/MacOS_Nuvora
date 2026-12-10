@@ -31,10 +31,12 @@ pub enum ItemKind {
     Text,
     /// Émoji posé sur le canvas, sans carte (dans `text`)
     Emoji,
+    /// Surligneur : rectangle de couleur semi-transparent, libre, dessiné au-dessus de tout, sans lien
+    Highlight,
 }
 
 impl ItemKind {
-    pub const ALL: [ItemKind; 9] = [
+    pub const ALL: [ItemKind; 10] = [
         ItemKind::Note,
         ItemKind::Voice,
         ItemKind::Image,
@@ -44,6 +46,7 @@ impl ItemKind {
         ItemKind::Container,
         ItemKind::Text,
         ItemKind::Emoji,
+        ItemKind::Highlight,
     ];
 }
 
@@ -356,7 +359,12 @@ impl CanvasItem {
             ItemKind::Container => Size::new(200.0, CONTAINER_HEADER_HEIGHT),
             ItemKind::Text => Size::new(40.0, 20.0),
             ItemKind::Emoji => Size::new(24.0, 24.0),
+            ItemKind::Highlight => Size::new(16.0, 10.0),
         }
+    }
+
+    pub fn is_highlight(&self) -> bool {
+        self.kind == ItemKind::Highlight
     }
 
     /// Les images, les vidéos et les émojis gardent leurs proportions quand on les redimensionne

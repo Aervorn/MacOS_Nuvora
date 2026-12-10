@@ -95,6 +95,14 @@ Double-click the background to write. Notes are written in **Markdown**: heading
 - **Emojis** (**⌥⌘7**): pick one in the built-in picker (search by name or keyword, recent emojis, categories) and place it on the canvas, with no card. Resize it from its corners; double-click it to swap it for another.
 - Both behave like cards: links, tags, containers.
 
+### 🖍️ Highlighter
+
+**⌥⌘8** lays a see-through colored strip you move, resize and recolor, over anything on the canvas. Clicks go through it: grab it by its edge. It has no links and doesn't follow what it covers; select both to move them together.
+
+### 📤 Export as PNG or PDF
+
+Export the whole canvas, or just the selection, as a **PNG image** or a **one-page PDF** sized to the content, with a plain background (header button, File menu, context menu or **⌘K**). Very large canvases are scaled down.
+
 ### 🎙️ Voice notes
 
 - Record straight from Nuvora (**⌥⌘2**): live level meter, then the note appears on the canvas.
@@ -153,7 +161,7 @@ Light, dark or automatic mode (the Dock icon follows it), several **color themes
 |---|---|
 | New canvas / new folder | ⌘N / ⇧⌘N |
 | Note · voice note · file · link · container | ⌥⌘1 · ⌥⌘2 · ⌥⌘3 · ⌥⌘4 · ⌥⌘5 |
-| Free text · emoji | ⌥⌘6 · ⌥⌘7 |
+| Free text · emoji · highlighter | ⌥⌘6 · ⌥⌘7 · ⌥⌘8 |
 | Quick capture: idea · browser tab (from any app, can be changed) | ⌃⌥⌘N · ⌃⌥⌘S |
 | Timeline | ⌘Y |
 | Paste onto the canvas (files, image, address, text) | ⌘V |
@@ -217,6 +225,10 @@ Nuvora updates itself: it checks for a new version when it starts and offers to 
 > **Coming from 0.1.0?** Version 0.2.0 is a rebuild of Nuvora (Tauri, Rust and React instead of Swift). Version 0.1.0 offers it as a regular update. It keeps your canvases and settings, and makes a full copy of your library the first time it starts, in `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Changelog
+
+### 0.4.0
+- **Highlighter** (⌥⌘8): a see-through band of color to move, resize and recolor over anything on the canvas; clicks go through it, grab it by its edge.
+- **Export as PNG or PDF**: the whole canvas or just the selection, from the header button, the File menu, the context menu or ⌘K.
 
 ### 0.3.0
 - **Free text and emojis** placed straight on the canvas, with no card (⌥⌘6, ⌥⌘7), with a built-in emoji picker.

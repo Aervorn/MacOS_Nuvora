@@ -34,7 +34,7 @@ export function SelectionLayer() {
 
   const index = indexScene(scene);
   const frameOf = (item: CanvasItem): Box => gesture.frames?.get(item.id) ?? box(item.frame);
-  const radius = (item: CanvasItem) => (item.kind === "container" ? 14 : item.kind === "text" || item.kind === "emoji" ? 6 : 12);
+  const radius = (item: CanvasItem) => (item.kind === "container" ? 14 : item.kind === "highlight" ? 4 : item.kind === "text" || item.kind === "emoji" ? 6 : 12);
   const stroke = 1.5 / zoom;
   const busy = gesture.frames !== null || gesture.marquee !== null;
 
@@ -75,7 +75,7 @@ export function SelectionLayer() {
       {selected.map((item) => outline(item, false))}
       {(gesture.guides.lines.length > 0 || gesture.guides.gaps.length > 0) && <AlignmentGuides guides={gesture.guides} zoom={zoom} />}
       {single && <ResizeHandles item={single} frame={frameOf(single)} zoom={zoom} />}
-      {source && <ConnectHandles id={source.id} frame={frameOf(source)} zoom={zoom} title={t("Tirer vers un autre élément pour les relier")} />}
+      {source && source.kind !== "highlight" && <ConnectHandles id={source.id} frame={frameOf(source)} zoom={zoom} title={t("Tirer vers un autre élément pour les relier")} />}
       {gesture.pending && gesture.target && index.byId.get(gesture.target) && (
         <AnchorPoints frame={frameOf(index.byId.get(gesture.target)!)} active={gesture.targetSide} zoom={zoom} />
       )}
@@ -149,6 +149,11 @@ function ResizeHandles({ item, frame, zoom }: { item: CanvasItem; frame: Box; zo
           h = dy === 0 ? (item.kind === "text" ? frame.height : Math.max(0, frame.height - 28 / zoom)) : band;
           cx = x;
           cy = y;
+          // Surligneur : on le déplace par son bord, la poignée n'en prend que le milieu
+          if (item.kind === "highlight") {
+            if (dx === 0) w = Math.min(w, 28 / zoom);
+            else h = Math.min(h, 28 / zoom, frame.height * 0.6);
+          }
         }
         return (
           <div

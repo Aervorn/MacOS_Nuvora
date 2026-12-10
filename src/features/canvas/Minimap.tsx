@@ -90,7 +90,7 @@ export function Minimap({ raised }: { raised: boolean }) {
               height={Math.max(r.height, 2)}
               rx={1}
               fill={tint(item.color) ?? "var(--text-tertiary)"}
-              fillOpacity={0.85}
+              fillOpacity={item.kind === "highlight" ? 0.4 : 0.85}
             />
           );
         })}

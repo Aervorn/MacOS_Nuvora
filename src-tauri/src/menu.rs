@@ -20,6 +20,8 @@ pub const ITEMS: &[(&str, Option<&str>, &str, &str)] = &[
     ("new-folder", Some("CmdOrCtrl+Shift+N"), "Nouveau dossier", "New Folder"),
     ("palette", Some("CmdOrCtrl+K"), "Rechercher et commandes…", "Search and Commands…"),
     ("capture", None, "Capture rapide (⌃⌥⌘N)…", "Quick Capture (⌃⌥⌘N)…"),
+    ("export-png", None, "Exporter en PNG…", "Export as PNG…"),
+    ("export-pdf", None, "Exporter en PDF…", "Export as PDF…"),
     ("export-markdown", None, "Exporter en Markdown…", "Export as Markdown…"),
     ("import-markdown", None, "Importer un dossier Markdown…", "Import a Markdown Folder…"),
     ("save", Some("CmdOrCtrl+S"), "Enregistrer", "Save"),
@@ -35,6 +37,7 @@ pub const ITEMS: &[(&str, Option<&str>, &str, &str)] = &[
     ("insert-container", Some("CmdOrCtrl+Alt+5"), "Conteneur", "Container"),
     ("insert-text", Some("CmdOrCtrl+Alt+6"), "Texte libre", "Free Text"),
     ("insert-emoji", Some("CmdOrCtrl+Alt+7"), "Émoji…", "Emoji…"),
+    ("insert-highlight", Some("CmdOrCtrl+Alt+8"), "Surligneur", "Highlighter"),
     // Canvas
     ("duplicate", Some("CmdOrCtrl+D"), "Dupliquer", "Duplicate"),
     ("group", Some("CmdOrCtrl+G"), "Grouper dans un conteneur", "Group in a Container"),
@@ -155,6 +158,8 @@ fn build<R: Runtime>(app: &AppHandle<R>, french: bool) -> tauri::Result<Menu<R>>
         .item(&item("palette")?)
         .item(&item("capture")?)
         .separator()
+        .item(&item("export-png")?)
+        .item(&item("export-pdf")?)
         .item(&item("export-markdown")?)
         .item(&item("import-markdown")?)
         .separator()
@@ -170,7 +175,7 @@ fn build<R: Runtime>(app: &AppHandle<R>, french: bool) -> tauri::Result<Menu<R>>
         .paste_with_text(l.paste)
         .item(&item("select-all")?)
         .build()?;
-    let insert = submenu(l.insert, &["insert-note", "insert-voice", "insert-file", "insert-link", "insert-container", "insert-text", "insert-emoji"])?;
+    let insert = submenu(l.insert, &["insert-note", "insert-voice", "insert-file", "insert-link", "insert-container", "insert-text", "insert-emoji", "insert-highlight"])?;
     let canvas = submenu(l.canvas, &["duplicate", "group", "ungroup", "connect", "-", "bring-to-front", "send-to-back"])?;
     let view = SubmenuBuilder::new(app, l.view)
         .item(&item("zoom-in")?)

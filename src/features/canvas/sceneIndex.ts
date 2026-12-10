@@ -101,12 +101,13 @@ export function innermostContainer(index: SceneIndex, point: Point, excluded: Se
 
 const area = (b: Box) => b.width * b.height;
 
-/** Élément le plus haut sous un point du canvas (les cartes avant les conteneurs), hors exclusions */
+/** Élément le plus haut sous un point du canvas (les cartes avant les conteneurs), hors exclusions et hors
+    surligneurs, que les clics traversent */
 export function hitItem(index: SceneIndex, point: Point, excluded: Set<Id>, frames?: Map<Id, Box>): Id | null {
   const frameOf = (i: CanvasItem) => frames?.get(i.id) ?? box(i.frame);
   for (let i = index.ordered.length - 1; i >= 0; i--) {
     const item = index.ordered[i];
-    if (!excluded.has(item.id) && containsPoint(frameOf(item), point)) return item.id;
+    if (item.kind !== "highlight" && !excluded.has(item.id) && containsPoint(frameOf(item), point)) return item.id;
   }
   return null;
 }
@@ -139,6 +140,7 @@ export const MINIMUM_SIZE: Record<ItemKind, { width: number; height: number }> =
   container: { width: 200, height: CONTAINER_HEADER_HEIGHT },
   text: { width: 40, height: 20 },
   emoji: { width: 24, height: 24 },
+  highlight: { width: 16, height: 10 },
 };
 
 export const snapped = (value: number, step: number) => (step > 0 ? Math.round(value / step) * step : value);

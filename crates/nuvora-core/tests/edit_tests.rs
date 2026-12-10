@@ -610,3 +610,39 @@ fn cards_sent_to_another_canvas_keep_their_layout_links_and_content() {
     assert_eq!(link.from, pasted_inside.id);
     assert!(!target.apply(&CanvasEdit::Paste { content: CanvasDocument::default() }).changed);
 }
+
+#[test]
+fn highlight_stays_on_top_without_links_or_tags_and_moves_on_its_own() {
+    let mut doc = CanvasDocument::default();
+    let note = doc.apply(&CanvasEdit::AddNote { frame: Rect::new(0.0, 0.0, 240.0, 160.0), text: "a".into() }).created_item.unwrap();
+    let mark = doc.apply(&CanvasEdit::AddHighlight { frame: Rect::new(10.0, 10.0, 200.0, 28.0) }).created_item.unwrap();
+    assert_eq!(doc.item(mark).unwrap().kind, ItemKind::Highlight);
+    assert_eq!(doc.item(mark).unwrap().color, ItemColor::Yellow);
+
+    // Toujours dessiné au-dessus, même quand la note passe au premier plan
+    doc.apply(&CanvasEdit::BringToFront { ids: vec![note] });
+    assert_eq!(doc.scene().items.last().unwrap().id, mark);
+    assert_eq!(doc.scene().card_count, 1);
+
+    // Ni lien ni étiquette
+    doc.apply(&CanvasEdit::Connect {
+        from: note,
+        to: mark,
+        direction: LinkDirection::Forward,
+        style: LinkStyle::Solid,
+        color: ItemColor::Plain,
+        from_side: None,
+        to_side: None,
+    });
+    assert!(doc.connections.is_empty());
+    doc.apply(&CanvasEdit::SetTags { ids: vec![mark], add: vec!["x".into()], remove: vec![] });
+    assert!(doc.item(mark).unwrap().tags.is_empty());
+
+    // Il reste libre : déplacer la note ne le déplace pas
+    doc.apply(&CanvasEdit::Move { ids: vec![note], dx: 50.0, dy: 0.0 });
+    assert_eq!(doc.item(mark).unwrap().frame, Rect::new(10.0, 10.0, 200.0, 28.0));
+
+    // Relu tel quel depuis le JSON
+    let json = serde_json::to_string(doc.item(mark).unwrap()).unwrap();
+    assert!(json.contains("\"highlight\""));
+}

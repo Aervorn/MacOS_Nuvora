@@ -63,6 +63,7 @@ fn kind_name(kind: ItemKind) -> &'static str {
         ItemKind::Container => "container",
         ItemKind::Text => "text",
         ItemKind::Emoji => "emoji",
+        ItemKind::Highlight => "highlight",
     }
 }
 
@@ -83,6 +84,7 @@ fn card_title(item: &CanvasItem) -> String {
         ItemKind::Link => "Lien".into(),
         ItemKind::Emoji => "Émoji".into(),
         ItemKind::Container => "Conteneur".into(),
+        ItemKind::Highlight => "Surligneur".into(),
     })
 }
 
@@ -128,7 +130,7 @@ pub fn card_markdown(item: &CanvasItem) -> String {
                 out.push_str(&format!("\n\n## Transcription\n\n{transcript}"));
             }
         }
-        ItemKind::Container => {}
+        ItemKind::Container | ItemKind::Highlight => {}
     }
     if !out.ends_with('\n') {
         out.push('\n');
@@ -207,7 +209,7 @@ impl Library {
         // Une carte par fichier
         let mut taken: HashSet<String> = HashSet::new();
         let mut names: HashMap<Id, String> = HashMap::new();
-        let mut ordered: Vec<&CanvasItem> = doc.items.iter().filter(|i| !i.is_container()).collect();
+        let mut ordered: Vec<&CanvasItem> = doc.items.iter().filter(|i| !i.is_container() && !i.is_highlight()).collect();
         ordered.sort_by(|a, b| (a.frame.y, a.frame.x).partial_cmp(&(b.frame.y, b.frame.x)).unwrap_or(std::cmp::Ordering::Equal));
         for item in &ordered {
             let name = unique(file_stem(&card_title(item)), &mut taken);
@@ -227,7 +229,7 @@ impl Library {
         ) {
             let mut children: Vec<&CanvasItem> = doc.items.iter().filter(|i| i.parent_id == parent).collect();
             children.sort_by(|a, b| (a.frame.y, a.frame.x).partial_cmp(&(b.frame.y, b.frame.x)).unwrap_or(std::cmp::Ordering::Equal));
-            let cards: Vec<String> = children.iter().filter(|i| !i.is_container()).filter_map(|i| link(&i.id)).collect();
+            let cards: Vec<String> = children.iter().filter(|i| !i.is_container() && !i.is_highlight()).filter_map(|i| link(&i.id)).collect();
             if !cards.is_empty() {
                 out.push('\n');
                 for card in cards {

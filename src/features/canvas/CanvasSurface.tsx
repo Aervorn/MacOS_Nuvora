@@ -11,6 +11,7 @@ import { useCanvasInput } from "./useCanvasInput";
 import { useCanvasPointer } from "./useCanvasPointer";
 
 // La surface infinie (`CanvasView.swift`) : fond, conteneurs, liens, puis les autres éléments.
+// Les surligneurs sont dessinés en dernier, au-dessus de tout.
 // Un seul calque « monde » reçoit la transformation (décalage + zoom) ; les cartes y sont posées dans les
 // coordonnées du canvas et ne bougent pas quand on fait défiler. Seuls les éléments dans la vue (plus une
 // marge de 200 points d'écran) sont dessinés.
@@ -61,10 +62,11 @@ export function CanvasSurface() {
   const containers = useMemo(() => scene?.containers.filter((i) => intersects(box(i.frame), area)) ?? [], [scene, area]);
   const visibleItems = useMemo(() => scene?.items.filter((i) => intersects(box(i.frame), area)) ?? [], [scene, area]);
   // Pendant un déplacement, les cartes déplacées passent au-dessus des autres (l'ordre enregistré ne change pas)
-  const items = useMemo(
-    () => (frames ? [...visibleItems.filter((i) => !frames.has(i.id)), ...visibleItems.filter((i) => frames.has(i.id))] : visibleItems),
-    [visibleItems, frames],
-  );
+  const items = useMemo(() => {
+    const cards = visibleItems.filter((i) => i.kind !== "highlight");
+    return frames ? [...cards.filter((i) => !frames.has(i.id)), ...cards.filter((i) => frames.has(i.id))] : cards;
+  }, [visibleItems, frames]);
+  const highlights = useMemo(() => visibleItems.filter((i) => i.kind === "highlight"), [visibleItems]);
 
   // Fond : points ou quadrillage dont le pas suit le zoom (`GridBackground`)
   const step = gridScreenStep(zoom);
@@ -111,6 +113,12 @@ export function CanvasSurface() {
               editing={item.id === editingId}
             />
           ))}
+          {/* `--edge` : largeur du bord qui attrape un surligneur, constante à l'écran */}
+          <div style={{ "--edge": `${10 / zoom}px` } as React.CSSProperties}>
+            {highlights.map((item) => (
+              <ItemCard key={item.id} item={item} frame={frames?.get(item.id)} />
+            ))}
+          </div>
           <SelectionLayer />
         </div>
       )}

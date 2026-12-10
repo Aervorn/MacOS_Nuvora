@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import {
@@ -8,6 +8,7 @@ import {
 import type { CanvasItem } from "../../../bindings/CanvasItem";
 import { ipc } from "../../../lib/ipc";
 import { fileSize, formatDuration } from "../labels";
+import { Exporting } from "../export/exportContext";
 import { assetPath, assetUrl, extensionOf, mediaRead, preview } from "./mediaActions";
 
 // Cartes des images, vidéos et documents (`ImageContent`, `VideoContent`, `DocumentContent` en Swift).
@@ -24,6 +25,9 @@ export const showsInPage = (asset: string | undefined | null) => WEB_IMAGES.has(
 
 /** Miniatures Quick Look déjà demandées (chemin du fichier et taille → adresse de l'image) */
 const thumbnails = new Map<string, Promise<string | null>>();
+
+/** Miniatures demandées, pour que l'export attende celles qui arrivent */
+export const pendingThumbnails = () => [...thumbnails.values()];
 
 export function useThumbnail(path: string | null, size: number): string | null {
   const [url, setUrl] = useState<string | null>(null);
@@ -82,9 +86,13 @@ export function VideoCard({ item }: { item: CanvasItem }) {
   const { t } = useTranslation();
   const url = assetUrl(item.asset);
   const duration = item.media?.duration;
+  // Export : WebKit ne dessine pas une vidéo dans un PDF, sa miniature prend la place
+  const exporting = useContext(Exporting);
+  const still = useThumbnail(exporting ? assetPath(item.asset) : null, 1400);
   return (
     <div className="media-card video">
-      {url && (
+      {still && <img src={still} alt="" />}
+      {url && !exporting && (
         // Image prise à une seconde (`#t=1`), comme la version Swift ; la durée et la taille sont lues ici
         <video src={`${url}#t=1`} preload="metadata" muted playsInline onLoadedMetadata={(e) => mediaRead(item, e.currentTarget)} />
       )}

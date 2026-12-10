@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { FolderPlus, Settings, Hand, HardDrive, MousePointer2, PanelRight, RefreshCw, Scan, Search, Smile, SquareDashed, SquarePlus, StickyNote, FilePlus, Type, FolderInput, FileDown, CalendarDays, Inbox } from "lucide-react";
+import { FolderPlus, Settings, Hand, HardDrive, Highlighter, MousePointer2, PanelRight, RefreshCw, Scan, Search, Smile, SquareDashed, SquarePlus, StickyNote, FilePlus, Type, FolderInput, FileDown, CalendarDays, Inbox } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ipc } from "../../lib/ipc";
 import type { CanvasEntry } from "../../bindings/CanvasEntry";
 import { useCanvasStore } from "../canvas/canvasStore";
 import { CanvasIcon } from "../library/canvasIcons";
+import { exportCanvas } from "../canvas/export/exportActions";
 import { showEmojiPicker } from "../canvas/emoji/emojiActions";
 import { folderPath } from "../library/libraryTree";
 import { standardContains } from "./search";
@@ -75,6 +76,7 @@ function Palette() {
         { id: "container", title: t("Nouveau conteneur"), icon: <SquarePlus {...ICON} />, shortcut: "⌥⌘5", run: () => void canvas().addContainer() },
         { id: "text", title: t("Nouveau texte libre"), icon: <Type {...ICON} />, shortcut: "⌥⌘6", run: () => void canvas().addText() },
         { id: "emoji", title: t("Ajouter un émoji"), icon: <Smile {...ICON} />, shortcut: "⌥⌘7", run: () => showEmojiPicker() },
+        { id: "highlight", title: t("Ajouter un surligneur"), icon: <Highlighter {...ICON} />, shortcut: "⌥⌘8", run: () => void canvas().addHighlight() },
       );
     }
     commands.push(
@@ -92,6 +94,8 @@ function Palette() {
           : { id: "hand", title: t("Mode main"), icon: <Hand {...ICON} />, shortcut: "H", run: () => canvas().setHandMode(true) },
         { id: "details", title: t("Afficher ou masquer les détails"), icon: <PanelRight {...ICON} />, run: () => canvas().toggleInspector() },
         { id: "icon", title: t("Choisir l'icône de ce canvas…"), icon: <Smile {...ICON} />, run: () => app().pickIcon(canvasId) },
+        { id: "export-png", title: t("Exporter ce canvas en PNG…"), icon: <FileDown {...ICON} />, run: () => void exportCanvas("png") },
+        { id: "export-pdf", title: t("Exporter ce canvas en PDF…"), icon: <FileDown {...ICON} />, run: () => void exportCanvas("pdf") },
         { id: "export-md", title: t("Exporter ce canvas en Markdown…"), icon: <FileDown {...ICON} />, run: () => void app().exportMarkdown(canvasId) },
       );
     }

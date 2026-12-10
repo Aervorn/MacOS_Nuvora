@@ -102,7 +102,7 @@ impl CanvasDocument {
     /// Résumé d'un conteneur : nombre d'éléments contenus (à toutes les profondeurs) et leurs types.
     pub fn collapsed_summary(&self, id: Id) -> CollapsedSummary {
         let descendants = self.descendants(id);
-        let contents: Vec<&CanvasItem> = self.items.iter().filter(|i| descendants.contains(&i.id)).collect();
+        let contents: Vec<&CanvasItem> = self.items.iter().filter(|i| descendants.contains(&i.id) && !i.is_highlight()).collect();
         let kinds = ItemKind::ALL.into_iter().filter(|k| contents.iter().any(|i| i.kind == *k)).collect();
         CollapsedSummary { container_id: id, count: contents.len(), kinds }
     }

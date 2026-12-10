@@ -145,7 +145,7 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
         return;
       }
       // Menu « Insertion » : ⌥⌘1 note, ⌥⌘2 note vocale, ⌥⌘3 fichier, ⌥⌘4 lien web, ⌥⌘5 conteneur, ⌥⌘6 texte libre,
-      // ⌥⌘7 émoji (⌥ change les caractères : `e.code`)
+      // ⌥⌘7 émoji, ⌥⌘8 surligneur (⌥ change les caractères : `e.code`)
       if (e.metaKey && e.altKey && !e.ctrlKey) {
         if (e.code === "Digit1" || e.code === "Numpad1") void s.addNote();
         else if (e.code === "Digit2" || e.code === "Numpad2") openRecorder();
@@ -154,6 +154,7 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
         else if (e.code === "Digit5" || e.code === "Numpad5") void s.addContainer();
         else if (e.code === "Digit6" || e.code === "Numpad6") void s.addText();
         else if (e.code === "Digit7" || e.code === "Numpad7") showEmojiPicker();
+        else if (e.code === "Digit8" || e.code === "Numpad8") void s.addHighlight();
         else return;
         e.preventDefault();
         return;

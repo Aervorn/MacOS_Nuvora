@@ -95,6 +95,14 @@ Double-clique sur le fond pour écrire. Les notes s'écrivent en **Markdown** : 
 - **Émojis** (**⌥⌘7**) : choisis-en un dans le sélecteur intégré (recherche par nom ou mot-clé, récents, catégories) et pose-le sur le canvas, sans carte. Il se redimensionne par les coins ; double-clique dessus pour le remplacer.
 - Les deux se comportent comme des cartes : liens, étiquettes, conteneurs.
 
+### 🖍️ Surligneur
+
+**⌥⌘8** pose une bande de couleur transparente qu'on déplace, redimensionne et recolore, par-dessus n'importe quoi sur le canvas. Les clics la traversent : on l'attrape par son bord. Elle n'a pas de lien et ne suit pas ce qu'elle couvre ; sélectionne les deux pour les déplacer ensemble.
+
+### 📤 Export en PNG ou PDF
+
+Exporte tout le canvas, ou seulement la sélection, en **image PNG** ou en **PDF d'une page** à la taille du contenu, sur fond uni (bouton de l'en-tête, menu Fichier, menu contextuel ou **⌘K**). Les très grands canvas sont réduits.
+
 ### 🎙️ Notes vocales
 
 - Enregistre directement dans Nuvora (**⌥⌘2**) : niveau du micro en direct, puis la note apparaît sur le canvas.
@@ -153,7 +161,7 @@ Mode clair, sombre ou automatique (l'icône du Dock le suit), plusieurs **thème
 |---|---|
 | Nouveau canvas / nouveau dossier | ⌘N / ⇧⌘N |
 | Note · note vocale · fichier · lien · conteneur | ⌥⌘1 · ⌥⌘2 · ⌥⌘3 · ⌥⌘4 · ⌥⌘5 |
-| Texte libre · émoji | ⌥⌘6 · ⌥⌘7 |
+| Texte libre · émoji · surligneur | ⌥⌘6 · ⌥⌘7 · ⌥⌘8 |
 | Capture rapide : idée · onglet du navigateur (depuis n'importe quelle app, modifiables) | ⌃⌥⌘N · ⌃⌥⌘S |
 | Chronologie | ⌘Y |
 | Coller sur le canvas (fichiers, image, adresse, texte) | ⌘V |
@@ -217,6 +225,10 @@ Nuvora se met à jour tout seul : il cherche une nouvelle version à son lanceme
 > **Tu viens de la 0.1.0 ?** La version 0.2.0 est une reconstruction de Nuvora (Tauri, Rust et React à la place de Swift). La 0.1.0 la propose comme une mise à jour ordinaire. Elle garde tes canvas et tes réglages, et fait une copie complète de ta bibliothèque à son premier lancement, dans `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Historique des versions
+
+### 0.4.0
+- **Surligneur** (⌥⌘8) : une bande de couleur transparente à déplacer, redimensionner et recolorer par-dessus n'importe quoi sur le canvas ; les clics la traversent, on l'attrape par son bord.
+- **Export en PNG ou PDF** : tout le canvas ou seulement la sélection, depuis le bouton de l'en-tête, le menu Fichier, le menu contextuel ou ⌘K.
 
 ### 0.3.0
 - **Texte libre et émojis** posés directement sur le canvas, sans carte (⌥⌘6, ⌥⌘7), avec un sélecteur d'émojis intégré.

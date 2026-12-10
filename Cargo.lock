@@ -2512,7 +2512,7 @@ dependencies = [
 
 [[package]]
 name = "nuvora"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "block2",
  "muda",
@@ -2520,8 +2520,10 @@ dependencies = [
  "nuvora-storage",
  "objc2",
  "objc2-app-kit",
+ "objc2-core-foundation",
  "objc2-foundation",
  "objc2-speech",
+ "objc2-web-kit",
  "serde",
  "serde_json",
  "tauri",

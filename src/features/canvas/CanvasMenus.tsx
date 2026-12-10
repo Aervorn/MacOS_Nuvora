@@ -4,13 +4,14 @@ import type { TFunction } from "i18next";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { useCanvasStore } from "./canvasStore";
 import { tint } from "./ItemCard";
-import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, TEXT_SIZES, colorLabel, directionLabel, displayTitle, styleLabel, textSizeLabel } from "./labels";
+import { HIGHLIGHT_COLORS, ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, TEXT_SIZES, colorLabel, directionLabel, displayTitle, styleLabel, textSizeLabel } from "./labels";
 import { indexScene } from "./sceneIndex";
 import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
 import { copyAddress, openLink, refreshPreview, showEditAddress } from "./links/linkActions";
 import { togglePlayback } from "./voice/playback";
 import { copyTranscript, noteFromTranscript, transcribe, useVoiceStore } from "./voice/voiceActions";
 import { addTags, libraryTags, removeTags, sameTag, taggable, useTagStore } from "./tags/tags";
+import { exportEntries } from "./export/exportActions";
 import { showReplaceEmoji } from "./emoji/emojiActions";
 import type { ItemColor } from "../../bindings/ItemColor";
 import type { CanvasItem } from "../../bindings/CanvasItem";
@@ -35,8 +36,8 @@ export function CanvasMenus() {
 }
 
 /** Sous-menu des couleurs, avec la couleur actuelle cochée */
-function colorMenu(t: TFunction, current: ItemColor | null, apply: (c: ItemColor) => void): MenuEntry[] {
-  return ITEM_COLORS.map((color) => ({
+function colorMenu(t: TFunction, current: ItemColor | null, apply: (c: ItemColor) => void, colors = ITEM_COLORS): MenuEntry[] {
+  return colors.map((color) => ({
     label: colorLabel(t, color),
     swatch: tint(color) ?? "var(--text-secondary)",
     checked: color === current,
@@ -52,6 +53,8 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
   const targets = s.targets(id);
   const colors = new Set(targets.map((tid) => index.byId.get(tid)?.color));
   const isContainer = item.kind === "container";
+  const kinds = targets.map((tid) => index.byId.get(tid)?.kind);
+  const highlightsOnly = kinds.every((k) => k === "highlight");
 
   const specific: MenuEntry[] = [];
   if (item.kind === "note")
@@ -127,11 +130,12 @@ function itemMenu(t: TFunction, id: string): MenuEntry[] {
     ...(specific.length ? ["separator" as const] : []),
     {
       label: t("Couleur"),
-      submenu: colorMenu(t, colors.size === 1 ? ([...colors][0] ?? null) : null, (color) => s.setColor(targets, color)),
+      submenu: colorMenu(t, colors.size === 1 ? ([...colors][0] ?? null) : null, (color) => s.setColor(targets, color), highlightsOnly ? HIGHLIGHT_COLORS : ITEM_COLORS),
     },
     ...tagMenu(t, targets.map((tid) => index.byId.get(tid))),
     ...sendMenus(t, targets),
-    ...(targets.length === 2
+    { label: t("Exporter la sélection"), submenu: exportEntries(t, targets) },
+    ...(targets.length === 2 && !kinds.includes("highlight")
       ? [{ label: t("Relier les deux éléments"), shortcut: "⌘L", action: () => s.connectSelection() }]
       : []),
     ...(!isContainer || targets.length > 1

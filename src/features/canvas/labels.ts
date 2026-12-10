@@ -10,6 +10,8 @@ import type { TextSize } from "../../bindings/TextSize";
 // Noms affichés des types, couleurs et liens (`label` des énumérations en Swift), et titre court d'un élément.
 
 export const ITEM_COLORS: ItemColor[] = ["plain", "yellow", "orange", "red", "pink", "purple", "blue", "teal", "green", "gray"];
+/** Un surligneur a toujours une couleur : pas de « Neutre » */
+export const HIGHLIGHT_COLORS: ItemColor[] = ITEM_COLORS.filter((c) => c !== "plain");
 export const LINK_DIRECTIONS: LinkDirection[] = ["none", "forward", "backward", "both"];
 export const LINK_STYLES: LinkStyle[] = ["solid", "dashed", "dotted"];
 export const TEXT_SIZES: TextSize[] = ["small", "medium", "large", "huge"];
@@ -25,6 +27,7 @@ export function kindLabel(t: TFunction, kind: ItemKind): string {
     container: t("Conteneur"),
     text: t("Texte"),
     emoji: t("Émoji"),
+    highlight: t("Surligneur"),
   };
   return labels[kind];
 }

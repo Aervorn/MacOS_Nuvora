@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Hand, Link2, Mic, Moon, MousePointer2, PanelRight, Paperclip, Plus, Redo2, Scan, Smile, SquareDashed, StickyNote, Sun, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
+import { Download, Hand, Highlighter, Link2, Mic, Moon, MousePointer2, PanelRight, Paperclip, Plus, Redo2, Scan, Smile, SquareDashed, StickyNote, Sun, Type, Undo2, ZoomIn, ZoomOut } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { AUTOSAVE_CHOICES, useCanvasStore, zoomLabel } from "./canvasStore";
@@ -26,6 +26,8 @@ import { EmojiPicker } from "./emoji/EmojiPicker";
 import { showEmojiPicker } from "./emoji/emojiActions";
 import { TagFilter } from "./tags/TagFilter";
 import { NewTagDialog } from "./tags/TagEditor";
+import { ExportStage } from "./export/ExportStage";
+import { exportEntries } from "./export/exportActions";
 import { allowTextDrop, dropText, useFileDrop } from "./media/useFileDrop";
 
 // Un canvas ouvert (`CanvasScreen.swift`) : en-tête, surface, miniature et barre flottante.
@@ -83,6 +85,7 @@ export function CanvasScreen() {
         <span className="header-spacer" data-tauri-drag-region />
         <TagFilter />
         <HistoryButtons />
+        <ExportButton />
         <button
           className="header-button"
           title={t("Nouvelle note, dans l'éditeur complet")}
@@ -114,6 +117,7 @@ export function CanvasScreen() {
           <VoiceRecorder />
           <NewTagDialog />
           <MediaViewer />
+          <ExportStage />
         </div>
         {showInspector && <Inspector />}
       </div>
@@ -158,6 +162,33 @@ function AppearanceButton() {
     >
       {dark ? <Sun size={16} strokeWidth={1.75} /> : <Moon size={16} strokeWidth={1.75} />}
     </button>
+  );
+}
+
+/** Export en PNG ou PDF : tout le canvas, ou la sélection */
+function ExportButton() {
+  const { t } = useTranslation();
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const selection = useCanvasStore((s) => s.selection);
+  const items: MenuEntry[] = [
+    { header: t("Tout le canvas") },
+    ...exportEntries(t),
+    ...(selection.size ? ["separator" as const, { header: t("La sélection") }, ...exportEntries(t, [...selection])] : []),
+  ];
+  return (
+    <>
+      <button
+        className="icon-button header-icon"
+        title={t("Exporter en PNG ou PDF")}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setMenu({ x: r.left, y: r.bottom + 6 });
+        }}
+      >
+        <Download size={16} strokeWidth={1.75} />
+      </button>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={() => setMenu(null)} />}
+    </>
   );
 }
 
@@ -265,6 +296,9 @@ function FloatingToolbar() {
       </ToolButton>
       <ToolButton title={t("Émoji (⌥⌘7)")} onClick={() => showEmojiPicker()}>
         <Smile size={17} strokeWidth={1.75} />
+      </ToolButton>
+      <ToolButton title={t("Surligneur (⌥⌘8)")} onClick={() => void s().addHighlight()}>
+        <Highlighter size={17} strokeWidth={1.75} />
       </ToolButton>
       <span className="toolbar-divider" />
       <LinkOptions />

@@ -8,6 +8,7 @@ import { chooseFiles } from "../features/canvas/media/mediaActions";
 import { showAddLink } from "../features/canvas/links/linkActions";
 import { openRecorder } from "../features/canvas/voice/voiceActions";
 import { showEmojiPicker } from "../features/canvas/emoji/emojiActions";
+import { exportCanvas } from "../features/canvas/export/exportActions";
 
 // Menus de macOS (`src-tauri/src/menu.rs`) : chaque élément propre à Nuvora arrive ici par son identifiant.
 //
@@ -33,6 +34,7 @@ export const SHORTCUTS: Record<string, string> = {
   "insert-container": "cmd+alt+5",
   "insert-text": "cmd+alt+6",
   "insert-emoji": "cmd+alt+7",
+  "insert-highlight": "cmd+alt+8",
   duplicate: "cmd+d",
   group: "cmd+g",
   ungroup: "cmd+shift+g",
@@ -144,6 +146,10 @@ function run(id: string) {
   switch (id) {
     case "save":
       return void canvas.flush();
+    case "export-png":
+      return void exportCanvas("png");
+    case "export-pdf":
+      return void exportCanvas("pdf");
     case "insert-note":
       return void canvas.addNote();
     case "insert-voice":
@@ -158,6 +164,8 @@ function run(id: string) {
       return void canvas.addText();
     case "insert-emoji":
       return showEmojiPicker();
+    case "insert-highlight":
+      return void canvas.addHighlight();
     case "duplicate":
       return canvas.duplicate();
     case "group":

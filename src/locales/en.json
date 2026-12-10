@@ -437,5 +437,18 @@
   "{{count}} éléments copiés dans {{name}}": "{{count}} items copied to {{name}}",
   "{{count}} éléments envoyés dans {{name}}": "{{count}} items sent to {{name}}",
   "Copier le journal": "Copy Log",
-  "Coup d'œil": "Quick Look"
+  "Coup d'œil": "Quick Look",
+  "Surligneur": "Highlighter",
+  "Surligneur (⌥⌘8)": "Highlighter (⌥⌘8)",
+  "Ajouter un surligneur": "Add a Highlighter",
+  "Exporter le canvas": "Export Canvas",
+  "Rien à exporter : le canvas est vide.": "Nothing to export: the canvas is empty.",
+  "Image PNG…": "PNG Image…",
+  "Document PDF…": "PDF Document…",
+  "Tout le canvas": "Whole Canvas",
+  "La sélection": "Selection",
+  "Exporter en PNG ou PDF": "Export as PNG or PDF",
+  "Exporter la sélection": "Export Selection",
+  "Exporter ce canvas en PNG…": "Export This Canvas as PNG…",
+  "Exporter ce canvas en PDF…": "Export This Canvas as PDF…"
 }

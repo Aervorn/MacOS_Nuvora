@@ -131,6 +131,8 @@ export const ipc = {
   canvasOpen: (id: Id) => invoke<OpenedSession>("canvas_open", { id }),
   canvasScene: (id: Id) => invoke<CanvasScene>("canvas_scene", { id }),
   /** Enregistre le canvas ouvert avec cette position de la vue (le contenu seulement s'il a changé) */
+  canvasExportImage: (path: string, png: boolean, width: number, height: number) =>
+    invoke<void>("canvas_export_image", { path, png, width, height }),
   canvasSave: (id: Id, viewport: Viewport) => invoke<SavedCanvas>("canvas_save", { id, viewport }),
   /** Modification du canvas ouvert : renvoie la nouvelle scène. Même `group` : une seule entrée d'historique */
   canvasEdit: (id: Id, edit: CanvasEdit, group?: string) => invoke<Edited>("canvas_edit", { id, edit, group: group ?? null }),

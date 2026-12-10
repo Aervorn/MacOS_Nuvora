@@ -15,7 +15,7 @@ import { useCanvasStore } from "./canvasStore";
 import { box } from "./geometry";
 import { tint } from "./ItemCard";
 import { LinkSample } from "./LinkOptions";
-import { ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, TEXT_SIZES, colorLabel, directionLabel, fileSize, formatDuration, kindLabel, styleLabel, textSizeLabel } from "./labels";
+import { HIGHLIGHT_COLORS, ITEM_COLORS, LINK_DIRECTIONS, LINK_STYLES, TEXT_SIZES, colorLabel, directionLabel, fileSize, formatDuration, kindLabel, styleLabel, textSizeLabel } from "./labels";
 import { parseInline, plainText } from "./markdown/inline";
 import { exportFile, openWithDefaultApp, preview, revealFile, revealLabel } from "./media/mediaActions";
 import { openLink, refreshPreview, showEditAddress } from "./links/linkActions";
@@ -114,11 +114,11 @@ function Section({ title, trailing, children }: { title: string; trailing?: stri
 const refTitle = (t: TFunction, ref: { kind: ItemRef["kind"]; title: string | null }) =>
   ref.title ?? (ref.kind === "container" ? t("Sans titre") : kindLabel(t, ref.kind));
 
-function ColorDots({ current, choose }: { current: CanvasItem["color"] | null; choose: (c: CanvasItem["color"]) => void }) {
+function ColorDots({ current, choose, colors = ITEM_COLORS }: { current: CanvasItem["color"] | null; choose: (c: CanvasItem["color"]) => void; colors?: CanvasItem["color"][] }) {
   const { t } = useTranslation();
   return (
     <div className="inspector-colors">
-      {ITEM_COLORS.map((color) => (
+      {colors.map((color) => (
         <button
           key={color}
           className={`color-dot small ${color === current ? "selected" : ""}`}
@@ -233,11 +233,11 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
 
       {item.kind !== "emoji" && (
         <Section title={t("Couleur")}>
-          <ColorDots current={item.color} choose={(color) => s().setColor([item.id], color)} />
+          <ColorDots current={item.color} choose={(color) => s().setColor([item.id], color)} colors={item.kind === "highlight" ? HIGHLIGHT_COLORS : ITEM_COLORS} />
         </Section>
       )}
 
-      {item.kind !== "container" && (
+      {item.kind !== "container" && item.kind !== "highlight" && (
         <Section title={t("Étiquettes")}>
           <TagEditor item={item} />
         </Section>
@@ -336,9 +336,13 @@ function ItemDetails({ t, details }: { t: TFunction; details: { type: "item" } &
         ))}
       </Section>
 
-      <Relations t={t} title={t("Fils")} relations={details.children} empty={t("Aucune flèche ne part de cet élément.")} />
-      <Relations t={t} title={t("Parents")} relations={details.parents} empty={t("Aucune flèche n'arrive sur cet élément.")} />
-      <Relations t={t} title={t("Frères")} relations={details.siblings} empty={t("Aucun lien sans flèche.")} />
+      {item.kind !== "highlight" && (
+        <>
+          <Relations t={t} title={t("Fils")} relations={details.children} empty={t("Aucune flèche ne part de cet élément.")} />
+          <Relations t={t} title={t("Parents")} relations={details.parents} empty={t("Aucune flèche n'arrive sur cet élément.")} />
+          <Relations t={t} title={t("Frères")} relations={details.siblings} empty={t("Aucun lien sans flèche.")} />
+        </>
+      )}
 
       <Section title={t("Zone de danger")}>
         <div className="inspector-buttons column">

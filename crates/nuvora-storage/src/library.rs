@@ -473,7 +473,7 @@ impl Library {
         if let Some(file) = fs::read(self.canvas_file(entry.id)).ok().and_then(|d| json::from_slice::<CanvasFile>(&d).ok()) {
             let doc = &file.document;
             result.text = doc.search_text();
-            result.cards = doc.items.iter().filter(|i| !i.is_container()).map(|i| timeline_card(entry.id, i)).collect();
+            result.cards = doc.items.iter().filter(|i| !i.is_container() && !i.is_highlight()).map(|i| timeline_card(entry.id, i)).collect();
             result.containers = doc
                 .items
                 .iter()

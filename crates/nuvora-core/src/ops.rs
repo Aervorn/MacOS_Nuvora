@@ -103,7 +103,8 @@ impl CanvasDocument {
             visible.iter().filter(|i| i.is_container()).map(|c| (*c, self.depth(c.id))).collect();
         ranked.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.z_index.total_cmp(&b.0.z_index)));
         let mut others: Vec<&CanvasItem> = visible.into_iter().filter(|i| !i.is_container()).collect();
-        others.sort_by(|a, b| a.z_index.total_cmp(&b.z_index));
+        // Les surligneurs restent au-dessus de tout, entre eux dans leur ordre
+        others.sort_by(|a, b| a.is_highlight().cmp(&b.is_highlight()).then(a.z_index.total_cmp(&b.z_index)));
         RenderOrder {
             containers: ranked.into_iter().map(|(i, _)| i.clone()).collect(),
             items: others.into_iter().cloned().collect(),
@@ -238,7 +239,7 @@ impl CanvasDocument {
 
     /// Nombre de cartes (tous les éléments sauf les conteneurs), affiché dans la barre latérale
     pub fn card_count(&self) -> usize {
-        self.items.len() - self.container_count()
+        self.items.iter().filter(|i| !i.is_container() && !i.is_highlight()).count()
     }
 
     /// Tout le texte du canvas, pour la recherche : notes, titres, transcriptions, noms de fichiers,
@@ -455,7 +456,9 @@ impl CanvasDocument {
     /// Relie deux éléments. Pas de doublon (dans un sens comme dans l'autre) ni de lien d'un élément vers
     /// lui-même. Renvoie le lien créé.
     pub fn connect(&mut self, from: Id, to: Id, direction: LinkDirection) -> Option<Connection> {
-        if from == to || self.item(from).is_none() || self.item(to).is_none() {
+        // Un surligneur n'a pas de lien
+        let linkable = |id| self.item(id).is_some_and(|i| !i.is_highlight());
+        if from == to || !linkable(from) || !linkable(to) {
             return None;
         }
         if self.connections.iter().any(|c| (c.from == from && c.to == to) || (c.from == to && c.to == from)) {
