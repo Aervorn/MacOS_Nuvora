@@ -4,24 +4,16 @@
     <title>Nuvora</title>
     <link>https://github.com/Aervorn/MacOS_Nuvora</link>
     <item>
-      <title>Nuvora 0.3.0</title>
-      <pubDate>Sat, 05 Dec 2026 20:58:16 +0000</pubDate>
-      <sparkle:version>3</sparkle:version>
-      <sparkle:shortVersionString>0.3.0</sparkle:shortVersionString>
+      <title>Nuvora 0.4.0</title>
+      <pubDate>Thu, 10 Dec 2026 14:33:08 +0000</pubDate>
+      <sparkle:version>4</sparkle:version>
+      <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<ul><li><b>Free text and emojis</b> placed straight on the canvas, with no card (⌥⌘6, ⌥⌘7), with a built-in emoji picker.</li>
-<li><b>Quick capture</b> from any app: an idea (⌃⌥⌘N) or the browser tab (⌃⌥⌘S), both into a new <b>Inbox</b> pinned at the top of the sidebar; shortcuts can be changed. Right-click › <b>Send To / Copy To</b> another canvas.</li>
-<li><b>Timeline</b> (⌘Y): every card of the library by day, as thumbnails or as a list with a full preview, filtered by canvas, period and tag.</li>
-<li><b>MCP server</b>: Claude Desktop, Claude Code and other AI apps can search, read, create, edit and link cards, and draw diagrams.</li>
-<li><b>Markdown export and import</b> of a canvas, as a folder readable in Obsidian.</li>
-<li><b>Alignment guides</b> while moving and resizing; the Dock icon follows light and dark mode; links can now be drawn from a selected card.</li></ul>]]></description>
-      <description xml:lang="fr"><![CDATA[<ul><li><b>Texte libre et émojis</b> posés directement sur le canvas, sans carte (⌥⌘6, ⌥⌘7), avec un sélecteur d'émojis intégré.</li>
-<li><b>Capture rapide</b> depuis n'importe quelle app : une idée (⌃⌥⌘N) ou l'onglet du navigateur (⌃⌥⌘S), dans une nouvelle <b>boîte de réception</b> épinglée en haut de la barre latérale ; raccourcis modifiables. Clic droit › <b>Envoyer vers / Copier vers</b> un autre canvas.</li>
-<li><b>Chronologie</b> (⌘Y) : toutes les cartes de la bibliothèque par jour, en miniatures ou en liste avec un aperçu complet, filtrées par canvas, période et étiquette.</li>
-<li><b>Serveur MCP</b> : Claude Desktop, Claude Code et d'autres apps IA peuvent chercher, lire, créer, modifier et relier des cartes, et dessiner des diagrammes.</li>
-<li><b>Export et import Markdown</b> d'un canvas, en dossier lisible dans Obsidian.</li>
-<li><b>Repères d'alignement</b> pendant les déplacements et redimensionnements ; l'icône du Dock suit le mode clair ou sombre ; on peut désormais tirer un lien depuis une carte sélectionnée.</li></ul>]]></description>
-      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.3.0/Nuvora-0.3.0.dmg" type="application/octet-stream" sparkle:edSignature="Nh0IHVplufBopmEBH/kHEA120SUs9tVKt3d782yfv0ohcyr/HV21YqPRtHdQtQH4HZyloE+tRugpYQypw6KqAw==" length="15826193" />
+      <description><![CDATA[<ul><li><b>Highlighter</b> (⌥⌘8): a see-through band of color to move, resize and recolor over anything on the canvas; clicks go through it, grab it by its edge.</li>
+<li><b>Export as PNG or PDF</b>: the whole canvas or just the selection, from the header button, the File menu, the context menu or ⌘K.</li></ul>]]></description>
+      <description xml:lang="fr"><![CDATA[<ul><li><b>Surligneur</b> (⌥⌘8) : une bande de couleur transparente à déplacer, redimensionner et recolorer par-dessus n'importe quoi sur le canvas ; les clics la traversent, on l'attrape par son bord.</li>
+<li><b>Export en PNG ou PDF</b> : tout le canvas ou seulement la sélection, depuis le bouton de l'en-tête, le menu Fichier, le menu contextuel ou ⌘K.</li></ul>]]></description>
+      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.4.0/Nuvora-0.4.0.dmg" type="application/octet-stream" sparkle:edSignature="Ch4h3Q/ejrbQpGzGUDTECvg5QKYVBiGvyJWBccqac0JXwbGJUTKLbo56G/M8VWr3N9AgdqbdIf8X/5tpvEHRBw==" length="15877381" />
     </item>
   </channel>
 </rss>
