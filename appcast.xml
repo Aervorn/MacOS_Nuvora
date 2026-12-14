@@ -4,16 +4,14 @@
     <title>Nuvora</title>
     <link>https://github.com/Aervorn/MacOS_Nuvora</link>
     <item>
-      <title>Nuvora 0.4.0</title>
-      <pubDate>Thu, 10 Dec 2026 14:33:08 +0000</pubDate>
-      <sparkle:version>4</sparkle:version>
-      <sparkle:shortVersionString>0.4.0</sparkle:shortVersionString>
+      <title>Nuvora 0.4.1</title>
+      <pubDate>Mon, 14 Dec 2026 16:01:58 +0000</pubDate>
+      <sparkle:version>5</sparkle:version>
+      <sparkle:shortVersionString>0.4.1</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<ul><li><b>Highlighter</b> (⌥⌘8): a see-through band of color to move, resize and recolor over anything on the canvas; clicks go through it, grab it by its edge.</li>
-<li><b>Export as PNG or PDF</b>: the whole canvas or just the selection, from the header button, the File menu, the context menu or ⌘K.</li></ul>]]></description>
-      <description xml:lang="fr"><![CDATA[<ul><li><b>Surligneur</b> (⌥⌘8) : une bande de couleur transparente à déplacer, redimensionner et recolorer par-dessus n'importe quoi sur le canvas ; les clics la traversent, on l'attrape par son bord.</li>
-<li><b>Export en PNG ou PDF</b> : tout le canvas ou seulement la sélection, depuis le bouton de l'en-tête, le menu Fichier, le menu contextuel ou ⌘K.</li></ul>]]></description>
-      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.4.0/Nuvora-0.4.0.dmg" type="application/octet-stream" sparkle:edSignature="Ch4h3Q/ejrbQpGzGUDTECvg5QKYVBiGvyJWBccqac0JXwbGJUTKLbo56G/M8VWr3N9AgdqbdIf8X/5tpvEHRBw==" length="15877381" />
+      <description><![CDATA[<ul><li>The <b>Inbox</b> is no longer counted as a canvas in the library total (bottom of the sidebar) and in the ⌘K palette; its cards still count.</li></ul>]]></description>
+      <description xml:lang="fr"><![CDATA[<ul><li>La <b>boîte de réception</b> n'est plus comptée comme un canvas dans le total de la bibliothèque (bas de la barre latérale) et dans la palette ⌘K ; ses cartes le restent.</li></ul>]]></description>
+      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.4.1/Nuvora-0.4.1.dmg" type="application/octet-stream" sparkle:edSignature="8TdO0zlmeCPjs9z/HcKfbKiX1CsAzU6u1T0YsNB2SffB6us1UyFac8Qj64LgnBx/7OMNkHYVh6PwOXTUk94OCg==" length="15877380" />
     </item>
   </channel>
 </rss>
