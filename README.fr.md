@@ -226,6 +226,9 @@ Nuvora se met à jour tout seul : il cherche une nouvelle version à son lanceme
 
 ## 📝 Historique des versions
 
+### 0.4.1
+- La **boîte de réception** n'est plus comptée comme un canvas dans le total de la bibliothèque (bas de la barre latérale) et dans la palette ⌘K ; ses cartes le restent.
+
 ### 0.4.0
 - **Surligneur** (⌥⌘8) : une bande de couleur transparente à déplacer, redimensionner et recolorer par-dessus n'importe quoi sur le canvas ; les clics la traversent, on l'attrape par son bord.
 - **Export en PNG ou PDF** : tout le canvas ou seulement la sélection, depuis le bouton de l'en-tête, le menu Fichier, le menu contextuel ou ⌘K.

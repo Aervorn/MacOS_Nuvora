@@ -226,6 +226,9 @@ Nuvora updates itself: it checks for a new version when it starts and offers to 
 
 ## 📝 Changelog
 
+### 0.4.1
+- The **Inbox** is no longer counted as a canvas in the library total (bottom of the sidebar) and in the ⌘K palette; its cards still count.
+
 ### 0.4.0
 - **Highlighter** (⌥⌘8): a see-through band of color to move, resize and recolor over anything on the canvas; clicks go through it, grab it by its edge.
 - **Export as PNG or PDF**: the whole canvas or just the selection, from the header button, the File menu, the context menu or ⌘K.

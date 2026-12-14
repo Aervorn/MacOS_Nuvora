@@ -434,9 +434,10 @@ function UpdateRow({ version }: { version: string }) {
 
 /** « 3 canvas · 42 cartes » */
 function summary(t: TFunction, index: LibraryIndex): string {
-  const canvases = index.canvases.length;
+  // La boîte de réception est affichée à part : elle ne compte pas comme un canvas (ses cartes, si)
+  const canvases = index.canvases.filter((c) => c.id !== index.inboxID).length;
   const cards = index.canvases.reduce((sum, c) => sum + (c.cardCount ?? 0), 0);
-  return `${t("{{count}} canvas", { count: canvases })} · ${cards === 1 ? t("1 carte") : t("{{count}} cartes", { count: cards })}`;
+  return `${canvases === 1 ? t("1 canvas") : t("{{count}} canvas", { count: canvases })} · ${cards === 1 ? t("1 carte") : t("{{count}} cartes", { count: cards })}`;
 }
 
 /** Barre latérale réduite : une colonne d'icônes (`rail` en Swift) */

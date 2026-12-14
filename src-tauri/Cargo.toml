@@ -1,6 +1,6 @@
 [package]
 name = "nuvora"
-version = "0.4.0"
+version = "0.4.1"
 description = "Nuvora : canvas infinis pour poser ses idées"
 authors = ["Aervorn"]
 license = "MIT"

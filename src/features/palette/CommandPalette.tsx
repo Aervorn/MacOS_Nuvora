@@ -151,7 +151,7 @@ function Palette() {
     list.current?.querySelector(".palette-row.highlighted")?.scrollIntoView({ block: "nearest" });
   }, [highlighted, entries]);
 
-  const count = index?.canvases.length ?? 0;
+  const count = index?.canvases.filter((c) => c.id !== index.inboxID).length ?? 0;
 
   return (
     <div className="palette-backdrop" onPointerDown={(e) => e.target === e.currentTarget && close()}>
