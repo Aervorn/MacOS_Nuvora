@@ -226,6 +226,11 @@ Nuvora se met à jour tout seul : il cherche une nouvelle version à son lanceme
 
 ## 📝 Historique des versions
 
+### 0.5.0
+- Un **look commun** avec mes autres apps (Navloom, Flux, Glypho, Vestora) : mêmes boutons, fenêtres, boîte À propos, menus et couleurs, avec des rayons de coins et des tailles de texte cohérents.
+- Les **notes de version** s'affichent maintenant dans la langue de l'app, avec le même format que les autres apps.
+- Le fond des fenêtres est un peu plus sombre et les cartes du canvas ont des coins plus arrondis.
+
 ### 0.4.1
 - La **boîte de réception** n'est plus comptée comme un canvas dans le total de la bibliothèque (bas de la barre latérale) et dans la palette ⌘K ; ses cartes le restent.
 

@@ -226,6 +226,11 @@ Nuvora updates itself: it checks for a new version when it starts and offers to 
 
 ## 📝 Changelog
 
+### 0.5.0
+- A **shared look** with my other apps (Navloom, Flux, Glypho, Vestora): same buttons, windows, About box, menus and colors, with consistent corner radii and text sizes.
+- **Update notes** now show in the language of the app, with the same format as the other apps.
+- Window backdrops are slightly darker, and canvas cards have rounder corners.
+
 ### 0.4.1
 - The **Inbox** is no longer counted as a canvas in the library total (bottom of the sidebar) and in the ⌘K palette; its cards still count.
 
