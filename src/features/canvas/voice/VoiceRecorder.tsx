@@ -7,6 +7,7 @@ import { ipc } from "../../../lib/ipc";
 import { useCanvasStore } from "../canvasStore";
 import { formatDuration } from "../labels";
 import { closeRecorder, enrichNewVoices, useVoiceStore } from "./voiceActions";
+import { errorText } from "../../../errors";
 
 // Fenêtre « Note vocale » (`VoiceRecorderView` en Swift) : l'enregistrement démarre dès l'ouverture, « Terminer »
 // l'ajoute au canvas, « Annuler » le jette. Fermée autrement (clic à côté, Échap), l'enregistrement est gardé.
@@ -87,7 +88,7 @@ async function save(blob: Blob, duration: number) {
     useCanvasStore.getState().receiveEdited(result);
     if (result.outcome.createdItem) enrichNewVoices([result.outcome.createdItem]);
   } catch (e) {
-    useAppStore.setState({ error: String(e) });
+    useAppStore.setState({ error: errorText(e) });
   }
 }
 

@@ -9,6 +9,7 @@ import type { LibraryIndex } from "../bindings/LibraryIndex";
 import type { OpenedSession } from "../bindings/OpenedSession";
 import { setOnContentSaved, useCanvasStore } from "../features/canvas/canvasStore";
 import { settingsNow, updateSettings } from "./settings";
+import { errorText } from "../errors";
 
 // État global de l'app (zustand, comme Octopus).
 // Piège noté pour Octopus : un sélecteur ne doit jamais renvoyer un nouveau tableau ou objet à chaque appel
@@ -110,12 +111,12 @@ export const useAppStore = create<AppState>((set, get) => ({
         notices.push(t("library.json ne se lisait pas : il a été mis de côté sous le nom {{name}}.", { name: loaded.report.setAside }));
       if (loaded.report.missingCanvases.length)
         notices.push(t("Canvas introuvables sur le disque, retirés de la liste : {{names}}", { names: loaded.report.missingCanvases.join(", ") }));
-      set({ info, index, error: null, notice: notices.join(" ") || null });
+      set({ info, index, error: notices.join(" ") || null, notice: null });
       const last = readLastCanvas();
       const start = index.canvases.find((c) => c.id === last)?.id ?? index.canvases[0]?.id ?? null;
       await get().select(start);
     } catch (e) {
-      set({ error: String(e) });
+      set({ error: errorText(e) });
     }
   },
 
@@ -143,7 +144,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           set({ opened });
         }
       } catch (e) {
-        if (get().selectedId === id) set({ openError: String(e) });
+        if (get().selectedId === id) set({ openError: errorText(e) });
       }
     } else {
       await ipc.canvasClose().catch(() => undefined);
@@ -157,7 +158,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       await action();
       set({ error: null });
     } catch (e) {
-      set({ error: String(e) });
+      set({ error: errorText(e) });
     }
     await get().refresh();
   },
@@ -229,7 +230,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } catch (e) {
       // La bibliothèque a été rouverte côté Rust même en cas d'échec : on la relit, puis on montre l'erreur
       await get().load();
-      set({ error: String(e) });
+      set({ error: errorText(e) });
     }
   },
 
@@ -248,7 +249,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       set({ error: null, notice: i18n.t("Canvas exporté dans {{path}}", { path: folder }) });
       await ipc.revealPath(folder).catch(() => undefined);
     } catch (e) {
-      set({ error: String(e) });
+      set({ error: errorText(e) });
     }
   },
 
@@ -270,7 +271,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           : i18n.t("{{count}} éléments envoyés dans {{name}}", { count, name });
       set({ error: null, notice: message });
     } catch (e) {
-      set({ error: String(e) });
+      set({ error: errorText(e) });
     }
     await get().refresh();
   },

@@ -33,7 +33,7 @@ export function AboutDialog() {
         </p>
         <div className="about-local">
           <strong>
-            <LaptopMinimalCheck size={14} /> {t("100 % local")}
+            <LaptopMinimalCheck size={14} /> {t("Tes données restent sur ton Mac")}
           </strong>
           <span>{t("Pas de compte, pas de télémétrie, pas de cloud. Tes canvas restent sur ton Mac.")}</span>
         </div>

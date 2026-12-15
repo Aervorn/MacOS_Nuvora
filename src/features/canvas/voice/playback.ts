@@ -4,6 +4,7 @@ import type { Id } from "../../../bindings/Id";
 import { useCanvasStore } from "../canvasStore";
 import { assetUrl } from "../media/mediaActions";
 import { indexScene } from "../sceneIndex";
+import { errorText } from "../../../errors";
 
 // Lecture des notes vocales (`AudioPlayback` en Swift) : une seule à la fois, dans la page (`<audio>` sur le
 // fichier du canvas). L'avancement est suivi à chaque image tant que la lecture dure.
@@ -25,7 +26,7 @@ let audio: HTMLAudioElement | null = null;
 let knownDuration = 0;
 let frame = 0;
 
-const report = (e: unknown) => useAppStore.setState({ error: String(e) });
+const report = (e: unknown) => useAppStore.setState({ error: errorText(e) });
 
 const itemOf = (id: Id) => {
   const scene = useCanvasStore.getState().scene;

@@ -32,6 +32,7 @@
 
   /* Accent : couleur de macOS par défaut (thème « Couleur de macOS ») */
   --accent: AccentColor;
+  --on-accent: #ffffff;
 
   /* Fonds : tons légèrement chauds, presque blancs en clair, presque noirs en sombre */
   --bg: light-dark(#f7f6f3, #1a1a19);

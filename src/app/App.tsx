@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
+import { Toaster, showToast } from "../toast";
 import { useAppStore } from "./store";
 import { Sidebar } from "../features/sidebar/Sidebar";
 import { CanvasOverview } from "../features/library/CanvasOverview";
@@ -24,6 +25,13 @@ export function App() {
   const opened = useAppStore((s) => s.opened);
   const settingsOpen = useAppStore((s) => s.settingsOpen);
   const timelineOpen = useAppStore((s) => s.timelineOpen);
+
+  // Une confirmation (import terminé, export…) s'affiche en toast ; un problème reste en bandeau jusqu'à sa fermeture.
+  useEffect(() => {
+    if (!notice) return;
+    showToast(notice);
+    useAppStore.setState({ notice: null });
+  }, [notice]);
 
   useEffect(() => {
     void load();
@@ -62,9 +70,9 @@ export function App() {
         {/* Par-dessus le canvas, sous son en-tête */}
         <div className="banner-stack">
           <ImportBanner />
-          {(error || notice) && (
-            <div className={`banner ${error ? "error" : ""}`}>
-              <span>{error ?? notice}</span>
+          {error && (
+            <div className="banner error">
+              <span>{error}</span>
               <button className="icon-button" title={t("Fermer")} onClick={dismiss}>
                 <X size={14} />
               </button>
@@ -90,6 +98,7 @@ export function App() {
       <CommandPalette />
       <IconPicker />
       <AboutDialog />
+      <Toaster />
     </div>
   );
 }

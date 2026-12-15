@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { UpdateNotes } from "./UpdateNotes";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Bot, Copy, FolderSync, Inbox, LayoutDashboard, RefreshCw, Settings2, type LucideIcon } from "lucide-react";
 import { useAppStore } from "../../app/store";
@@ -10,6 +11,7 @@ import type { Theme } from "../../bindings/Theme";
 import { displayShortcut, shortcutFromEvent } from "../capture/shortcut";
 import { AUTOSAVE_CHOICES } from "../canvas/canvasStore";
 import { LINK_DIRECTIONS, autosaveLabel, directionLabel } from "../canvas/labels";
+import { errorText } from "../../errors";
 
 // Réglages de Nuvora (⌘,, `SettingsView.swift`) : affichés à la place du canvas. Chaque choix s'applique et
 // s'enregistre tout de suite (`settings.json`).
@@ -51,26 +53,28 @@ export function SettingsScreen() {
         </button>
       </header>
       <div className="settings-body">
-        {/* Général et Canvas côte à côte quand la place le permet, sinon l'un sous l'autre */}
+        {/* Deux colonnes de hauteurs proches quand la place le permet, sinon l'une sous l'autre */}
         <div className="settings-columns">
-          <Panel title={t("Général")} icon={Settings2} tint="var(--settings-blue)">
-            <GeneralSettings />
-          </Panel>
-          <Panel title={t("Canvas")} icon={LayoutDashboard} tint="var(--settings-purple)">
-            <CanvasSettings />
-          </Panel>
+          <div className="settings-column">
+            <Panel title={t("Général")} icon={Settings2} tint="var(--settings-blue)">
+              <GeneralSettings />
+            </Panel>
+            <Panel title={t("Capture rapide")} icon={Inbox} tint="var(--settings-blue)">
+              <CaptureSettings />
+            </Panel>
+          </div>
+          <div className="settings-column">
+            <Panel title={t("Canvas")} icon={LayoutDashboard} tint="var(--settings-purple)">
+              <CanvasSettings />
+            </Panel>
+            <Panel title={t("Connexion aux apps IA (MCP)")} icon={Bot} tint="var(--settings-purple)">
+              <McpSettings />
+            </Panel>
+            <Panel title={t("Mises à jour")} icon={FolderSync} tint="var(--settings-green)">
+              <UpdateSettings />
+            </Panel>
+          </div>
         </div>
-        <div className="settings-columns">
-          <Panel title={t("Capture rapide")} icon={Inbox} tint="var(--settings-blue)">
-            <CaptureSettings />
-          </Panel>
-          <Panel title={t("Connexion aux apps IA (MCP)")} icon={Bot} tint="var(--settings-purple)">
-            <McpSettings />
-          </Panel>
-        </div>
-        <Panel title={t("Mises à jour")} icon={FolderSync} tint="var(--settings-green)">
-          <UpdateSettings />
-        </Panel>
       </div>
     </div>
   );
@@ -444,7 +448,7 @@ function ShortcutField({ value, fallback, onChange }: { value: string; fallback:
         onChange(checked);
         setRecording(false);
       })
-      .catch((err) => setError(String(err)));
+      .catch((err) => setError(errorText(err)));
   };
 
   return (
@@ -555,7 +559,7 @@ function McpSettings() {
 }
 
 function UpdateSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const info = useAppStore((s) => s.info);
   const automatic = useSettings((s) => s.checkForUpdates);
   const { status, version, notes, progress, error, lastCheck } = useUpdater();
@@ -595,7 +599,7 @@ function UpdateSettings() {
       <div className="settings-group">
         {info && <p className="muted">{t("Version {{version}}", { version: info.version })}</p>}
         {state && <p className={status === "error" ? "error-text" : status === "available" ? "" : "muted"}>{state}</p>}
-        {status === "available" && notes && <pre className="update-notes">{notes}</pre>}
+        {status === "available" && <UpdateNotes notes={notes} lang={i18n.language} title={t("Nouveautés")} />}
         <div className="settings-inline">
           {status === "available" ? (
             <button className="button primary" onClick={() => void installUpdate()}>

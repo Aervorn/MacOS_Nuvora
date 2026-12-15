@@ -4,6 +4,7 @@ import type { TFunction } from "i18next";
 import { listen } from "@tauri-apps/api/event";
 import { CheckCircle2, Inbox, TriangleAlert } from "lucide-react";
 import { ipc, type CaptureShow } from "../../lib/ipc";
+import { errorText } from "../../errors";
 
 // Fenêtre de capture rapide (raccourci réglable, depuis n'importe quelle app) :
 // - une idée en Markdown, ou une adresse web, qui part dans la boîte de réception (↩ valide, ⇧↩ va à la ligne,
@@ -81,7 +82,7 @@ export function CaptureWindow() {
       await ipc.captureSubmit(text);
       setText("");
     } catch (e) {
-      setError(String(e));
+      setError(errorText(e));
     } finally {
       setBusy(false);
     }

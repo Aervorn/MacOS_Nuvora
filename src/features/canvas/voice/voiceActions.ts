@@ -8,6 +8,7 @@ import type { Id } from "../../../bindings/Id";
 import { setOnActivateVoice, useCanvasStore } from "../canvasStore";
 import { indexScene } from "../sceneIndex";
 import { togglePlayback } from "./playback";
+import { errorText } from "../../../errors";
 
 // Notes vocales (étape 7, parties « Notes vocales » de `CanvasStore.swift`) : enregistrement (`VoiceRecorder.tsx`),
 // lecture (`playback.ts`), forme d'onde et transcription. La forme d'onde vient de l'audio décodé par la page
@@ -30,7 +31,7 @@ export const openRecorder = () => {
 };
 export const closeRecorder = () => useVoiceStore.setState({ recorderOpen: false });
 
-const report = (e: unknown) => useAppStore.setState({ error: String(e) });
+const report = (e: unknown) => useAppStore.setState({ error: errorText(e) });
 
 const itemOf = (id: Id): CanvasItem | undefined => {
   const scene = useCanvasStore.getState().scene;
@@ -67,7 +68,7 @@ export function transcribe(item: Id) {
     .then((result) => {
       if (result && useCanvasStore.getState().id === canvas) useCanvasStore.getState().receiveEdited(result);
     })
-    .catch((e) => useVoiceStore.setState({ errors: new Map(useVoiceStore.getState().errors).set(item, transcriptionMessage(String(e))) }))
+    .catch((e) => useVoiceStore.setState({ errors: new Map(useVoiceStore.getState().errors).set(item, transcriptionMessage(errorText(e))) }))
     .finally(() => {
       const now = new Set(useVoiceStore.getState().transcribing);
       now.delete(item);

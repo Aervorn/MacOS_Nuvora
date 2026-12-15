@@ -18,6 +18,7 @@ import { NO_GUIDES, type Guides } from "./guides";
 import { indexScene } from "./sceneIndex";
 import { updateSettings, useSettingsStore } from "../../app/settings";
 import type { Settings } from "../../bindings/Settings";
+import { errorText } from "../../errors";
 
 // État du canvas ouvert, côté page (`CanvasStore.swift` sans le document) : la scène à dessiner, la vue,
 // la sélection et le geste en cours. Le document reste dans Rust : un geste s'anime ici (`gesture`), puis
@@ -320,7 +321,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       if (refresh) onContentSaved();
     } catch (e) {
       // Canvas supprimé ou fermé entre-temps : rien à faire de plus
-      if (get().id === id) set({ saveError: String(e) });
+      if (get().id === id) set({ saveError: errorText(e) });
     }
   };
 
@@ -528,7 +529,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       try {
         receive(id, await ipc.canvasEdit(id, edit, group));
       } catch (e) {
-        set({ saveError: String(e) });
+        set({ saveError: errorText(e) });
       }
     },
 
@@ -538,7 +539,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       try {
         receive(id, await ipc.canvasUndo(id));
       } catch (e) {
-        set({ saveError: String(e) });
+        set({ saveError: errorText(e) });
       }
     },
 
@@ -548,7 +549,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       try {
         receive(id, await ipc.canvasRedo(id));
       } catch (e) {
-        set({ saveError: String(e) });
+        set({ saveError: errorText(e) });
       }
     },
 
@@ -664,7 +665,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         // Note collée (texte déjà là) : rien à saisir ; sinon, prête à écrire
         if (created && !text) get().beginEditing(created, mode, { isNew: true, group });
       } catch (e) {
-        set({ saveError: String(e) });
+        set({ saveError: errorText(e) });
       }
     },
 
@@ -684,7 +685,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         const created = result.outcome.createdItem;
         if (created) get().beginEditing(created, "card", { isNew: true, group });
       } catch (e) {
-        set({ saveError: String(e) });
+        set({ saveError: errorText(e) });
       }
     },
 

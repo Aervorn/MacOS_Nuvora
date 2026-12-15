@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
-import { CalendarDays, Inbox, ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, Info, MoreHorizontal, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
+import { CalendarDays, Inbox, ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, MoreHorizontal, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
 import { checkForUpdates, updatesEnabled, useUpdater } from "../../app/updater";
 import { updateSettings, useSettings } from "../../app/settings";
@@ -403,7 +403,7 @@ function UpdateRow({ version }: { version: string }) {
   if (!updatesEnabled)
     return (
       <div className="sidebar-row footer-row static">
-        <Info size={15} strokeWidth={1.75} />
+        <RefreshCw size={15} strokeWidth={1.75} />
         <span className="sidebar-row-name">{t("Version")}</span>
         <span className="sidebar-row-count">{version}</span>
       </div>
@@ -415,7 +415,7 @@ function UpdateRow({ version }: { version: string }) {
       ? t("Recherche…")
       : status === "upToDate"
         ? t("Nuvora est à jour")
-        : t("Rechercher les mises à jour");
+        : t("Mises à jour");
   return (
     <button
       className={`sidebar-row footer-row${available ? " update" : ""}`}

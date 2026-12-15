@@ -180,7 +180,7 @@
   border: 1px solid var(--card-border);
   box-shadow: var(--shadow-card);
   overflow: hidden;
-  font-size: 13px;
+  font-size: var(--text-m);
   line-height: 1.35;
   color: var(--text);
 }
@@ -308,7 +308,7 @@
   color: var(--text);
   font: inherit;
   font-family: var(--font-canvas);
-  font-size: 13px;
+  font-size: var(--text-m);
   line-height: 1.45;
 }
 
@@ -322,7 +322,7 @@
   height: 26px;
   padding: 0 6px;
   border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   outline: none;
   background: var(--card);
   color: var(--text);
@@ -390,7 +390,7 @@
 }
 
 .kind-text.editing {
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
@@ -561,7 +561,7 @@
   margin: 0;
   padding: 10px;
   border: 1px solid var(--card-border);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: color-mix(in srgb, var(--canvas-bg) 70%, transparent);
   font-family: var(--font-mono);
   font-size: calc(var(--md-size) - 1.5px);
@@ -611,7 +611,7 @@
   width: 26px;
   height: 24px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   background: none;
   color: var(--text-secondary);
 }
@@ -670,7 +670,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   color: var(--text-secondary);
 }
 
@@ -694,7 +694,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
 }
 
@@ -741,7 +741,7 @@
   background: transparent;
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-m);
   line-height: 1.5;
 }
 
@@ -1113,7 +1113,7 @@
   height: 34px;
   padding: 0 8px;
   border: none;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: none;
   color: var(--text-secondary);
 }
@@ -1140,7 +1140,7 @@
   border-radius: 14px;
   background: var(--bg-elevated);
   box-shadow: var(--shadow-menu);
-  font-size: 13px;
+  font-size: var(--text-m);
 }
 
 .link-options-panel strong {
@@ -1149,7 +1149,7 @@
 
 .link-options-label {
   margin-top: 8px;
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   color: var(--text-secondary);
 }
 
@@ -1198,14 +1198,14 @@
   height: 24px;
   padding: 0 10px;
   border: 1px solid var(--separator);
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   background: var(--card);
   font-size: 12px;
 }
 
 .link-options-hint {
   margin: 0;
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   line-height: 1.4;
 }
 
@@ -1272,7 +1272,7 @@
 }
 
 .inspector-title.small {
-  font-size: 15px;
+  font-size: var(--text-l);
 }
 
 .inspector-small {
@@ -1572,7 +1572,7 @@
 }
 
 .document-text .muted {
-  font-size: 10.5px;
+  font-size: var(--text-xs);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1584,7 +1584,7 @@
   position: absolute;
   inset: 6px;
   border: 2px dashed var(--accent);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   background: color-mix(in srgb, var(--accent) 6%, transparent);
   pointer-events: none;
 }
@@ -1639,7 +1639,7 @@
   flex: 0 1 auto;
   max-height: calc(100% - 50px);
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
 }
 
@@ -1647,7 +1647,7 @@
   flex: 1;
   width: min(1000px, 100%);
   border: none;
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   background: #fff;
 }
 
@@ -1724,7 +1724,7 @@
 }
 
 .link-title {
-  font-size: 13px;
+  font-size: var(--text-m);
   font-weight: 600;
 }
 
@@ -1783,7 +1783,7 @@
 }
 
 .voice-lines strong {
-  font-size: 13px;
+  font-size: var(--text-m);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1846,7 +1846,7 @@
   height: 22px;
   padding: 0 10px;
   border: 1px solid var(--card-border);
-  border-radius: 6px;
+  border-radius: var(--radius-s);
   background: var(--card);
   color: var(--text);
   font-size: 11px;

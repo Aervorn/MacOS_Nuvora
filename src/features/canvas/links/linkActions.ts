@@ -8,6 +8,7 @@ import { setOnActivateLink, useCanvasStore } from "../canvasStore";
 import { GRID_STEP, type Point } from "../geometry";
 import { indexScene, snapped } from "../sceneIndex";
 import { parseWebAddress } from "./webAddress";
+import { errorText } from "../../../errors";
 
 // Liens web (étape 6b, partie « Liens web » de `CanvasStore.swift`) : ajout, nouvelle adresse, aperçu, ouverture.
 // L'aperçu (titre, image, icône) est lu par Rust (`nuvora-storage/src/web.rs`) et posé sur le lien hors
@@ -25,7 +26,7 @@ interface LinkState {
 
 export const useLinkStore = create<LinkState>(() => ({ fetching: new Set(), dialog: null }));
 
-const report = (e: unknown) => useAppStore.setState({ error: String(e) });
+const report = (e: unknown) => useAppStore.setState({ error: errorText(e) });
 const fetchesPreviews = () => useSettingsStore.getState().settings?.fetchLinkPreviews ?? true;
 
 const urlOf = (id: Id): string | undefined => {
