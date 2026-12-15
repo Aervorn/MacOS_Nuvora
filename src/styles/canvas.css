@@ -416,7 +416,7 @@
 .highlight-fill {
   position: absolute;
   inset: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--tint) 55%, transparent);
 }
 
@@ -526,7 +526,7 @@
   height: var(--md-size);
   padding: 0;
   border: 1.5px solid var(--text-secondary);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: none;
   transform: translateY(2px);
 }
@@ -571,7 +571,7 @@
 
 .md-inline-code {
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--text-secondary) 14%, transparent);
   font-family: var(--font-mono);
   font-size: 0.92em;
@@ -1137,7 +1137,7 @@
   gap: 5px;
   padding: 16px;
   border: none;
-  border-radius: 14px;
+  border-radius: var(--radius-container);
   background: var(--bg-elevated);
   box-shadow: var(--shadow-menu);
   font-size: var(--text-m);
@@ -1442,7 +1442,7 @@
 /* Image et vidéo : sans teinte (`.card(.plain, radius: 10)`), le média remplit la carte */
 .card.kind-image,
 .card.kind-video {
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--card);
   border-color: var(--card-border);
 }
@@ -1620,7 +1620,7 @@
   gap: 4px;
   max-width: 100%;
   padding: 4px 6px 4px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-card);
   background: var(--bg-elevated);
   box-shadow: var(--shadow-menu);
 }
