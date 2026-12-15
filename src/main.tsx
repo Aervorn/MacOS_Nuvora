@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import "./i18n";
 import "./styles/tokens.css";
+import "aervorn-ui/base.css";
 import "./styles/app.css";
 import "./styles/canvas.css";
 import { App } from "./app/App";
