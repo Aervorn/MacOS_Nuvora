@@ -4,14 +4,18 @@
     <title>Nuvora</title>
     <link>https://github.com/Aervorn/MacOS_Nuvora</link>
     <item>
-      <title>Nuvora 0.4.1</title>
-      <pubDate>Mon, 14 Dec 2026 16:01:58 +0000</pubDate>
-      <sparkle:version>5</sparkle:version>
-      <sparkle:shortVersionString>0.4.1</sparkle:shortVersionString>
+      <title>Nuvora 0.5.0</title>
+      <pubDate>Tue, 15 Dec 2026 12:54:20 +0000</pubDate>
+      <sparkle:version>6</sparkle:version>
+      <sparkle:shortVersionString>0.5.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<ul><li>The <b>Inbox</b> is no longer counted as a canvas in the library total (bottom of the sidebar) and in the ⌘K palette; its cards still count.</li></ul>]]></description>
-      <description xml:lang="fr"><![CDATA[<ul><li>La <b>boîte de réception</b> n'est plus comptée comme un canvas dans le total de la bibliothèque (bas de la barre latérale) et dans la palette ⌘K ; ses cartes le restent.</li></ul>]]></description>
-      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.4.1/Nuvora-0.4.1.dmg" type="application/octet-stream" sparkle:edSignature="8TdO0zlmeCPjs9z/HcKfbKiX1CsAzU6u1T0YsNB2SffB6us1UyFac8Qj64LgnBx/7OMNkHYVh6PwOXTUk94OCg==" length="15877380" />
+      <description><![CDATA[<ul><li>A <b>shared look</b> with my other apps (Navloom, Flux, Glypho, Vestora): same buttons, windows, About box, menus and colors, with consistent corner radii and text sizes.</li>
+<li><b>Update notes</b> now show in the language of the app, with the same format as the other apps.</li>
+<li>Window backdrops are slightly darker, and canvas cards have rounder corners.</li></ul>]]></description>
+      <description xml:lang="fr"><![CDATA[<ul><li>Un <b>look commun</b> avec mes autres apps (Navloom, Flux, Glypho, Vestora) : mêmes boutons, fenêtres, boîte À propos, menus et couleurs, avec des rayons de coins et des tailles de texte cohérents.</li>
+<li>Les <b>notes de version</b> s'affichent maintenant dans la langue de l'app, avec le même format que les autres apps.</li>
+<li>Le fond des fenêtres est un peu plus sombre et les cartes du canvas ont des coins plus arrondis.</li></ul>]]></description>
+      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.5.0/Nuvora-0.5.0.dmg" type="application/octet-stream" sparkle:edSignature="OOJYst6G98vlV9oRwjhx1reo52LRx82uf2SSZMqJOycyywTQ40UVcQ3e5YNRzEiDFF1eBBOEnqKLFEfFHxEEAQ==" length="15882071" />
     </item>
   </channel>
 </rss>
