@@ -19,6 +19,7 @@
   /* Points et lignes de la grille, liens sans couleur */
   --grid-dot: light-dark(rgba(0, 0, 0, 0.14), rgba(255, 255, 255, 0.1));
   --grid-line: light-dark(rgba(0, 0, 0, 0.045), rgba(255, 255, 255, 0.04));
+  --link-options: light-dark(#e5367a, #ff5c9a);
   --link-plain: light-dark(rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.35));
   --shadow-minimap: var(--shadow-float);
 }

@@ -958,7 +958,7 @@
   overflow: visible;
   pointer-events: none;
   fill: none;
-  stroke: light-dark(#e5367a, #ff5c9a);
+  stroke: var(--link-options);
 }
 
 /* Points d'accroche de la carte visée par un lien en cours */
@@ -1640,7 +1640,7 @@
   max-height: calc(100% - 50px);
   object-fit: contain;
   border-radius: var(--radius-s);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--shadow-panel);
 }
 
 .viewer-pdf {
