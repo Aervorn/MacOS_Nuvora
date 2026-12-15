@@ -4,7 +4,7 @@ import type { Id } from "../../../bindings/Id";
 import { useCanvasStore } from "../canvasStore";
 import { assetUrl } from "../media/mediaActions";
 import { indexScene } from "../sceneIndex";
-import { errorText } from "../../../errors";
+import { errorText } from "aervorn-ui";
 
 // Lecture des notes vocales (`AudioPlayback` en Swift) : une seule à la fois, dans la page (`<audio>` sur le
 // fichier du canvas). L'avancement est suivi à chaque image tant que la lecture dure.

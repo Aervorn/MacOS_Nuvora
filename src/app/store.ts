@@ -9,7 +9,7 @@ import type { LibraryIndex } from "../bindings/LibraryIndex";
 import type { OpenedSession } from "../bindings/OpenedSession";
 import { setOnContentSaved, useCanvasStore } from "../features/canvas/canvasStore";
 import { settingsNow, updateSettings } from "./settings";
-import { errorText } from "../errors";
+import { errorText } from "aervorn-ui";
 
 // État global de l'app (zustand, comme Octopus).
 // Piège noté pour Octopus : un sélecteur ne doit jamais renvoyer un nouveau tableau ou objet à chaque appel

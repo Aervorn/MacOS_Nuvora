@@ -9,7 +9,7 @@ import { updateSettings, useSettings } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { InlineRename } from "../../ui/InlineRename";
-import { Keys } from "../../ui/Keys";
+import { Keys } from "aervorn-ui";
 import type { CanvasEntry } from "../../bindings/CanvasEntry";
 import type { ContainerRef } from "../../bindings/ContainerRef";
 import type { Id } from "../../bindings/Id";

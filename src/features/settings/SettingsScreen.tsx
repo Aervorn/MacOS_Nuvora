@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { UpdateNotes } from "./UpdateNotes";
+import { UpdateNotes } from "aervorn-ui";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Bot, Copy, FolderSync, Inbox, LayoutDashboard, RefreshCw, Settings2, type LucideIcon } from "lucide-react";
 import { useAppStore } from "../../app/store";
@@ -11,7 +11,7 @@ import type { Theme } from "../../bindings/Theme";
 import { displayShortcut, shortcutFromEvent } from "../capture/shortcut";
 import { AUTOSAVE_CHOICES } from "../canvas/canvasStore";
 import { LINK_DIRECTIONS, autosaveLabel, directionLabel } from "../canvas/labels";
-import { errorText } from "../../errors";
+import { errorText } from "aervorn-ui";
 
 // Réglages de Nuvora (⌘,, `SettingsView.swift`) : affichés à la place du canvas. Chaque choix s'applique et
 // s'enregistre tout de suite (`settings.json`).

@@ -7,7 +7,7 @@ import { ipc } from "../../../lib/ipc";
 import { useCanvasStore } from "../canvasStore";
 import { formatDuration } from "../labels";
 import { closeRecorder, enrichNewVoices, useVoiceStore } from "./voiceActions";
-import { errorText } from "../../../errors";
+import { errorText } from "aervorn-ui";
 
 // Fenêtre « Note vocale » (`VoiceRecorderView` en Swift) : l'enregistrement démarre dès l'ouverture, « Terminer »
 // l'ajoute au canvas, « Annuler » le jette. Fermée autrement (clic à côté, Échap), l'enregistrement est gardé.

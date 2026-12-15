@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useSettingsStore } from "./settings";
-import { errorText } from "../errors";
+import { errorText } from "aervorn-ui";
 
 // Mises à jour (étape 8, `AppUpdater.swift` avec Sparkle dans la version Swift) : plugin `updater` de Tauri, comme
 // Flux et Octopus. La release publie `latest.json` (signé avec la clé partagée `~/.tauri/flux-updater.key`) ;

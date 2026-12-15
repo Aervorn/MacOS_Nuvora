@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
-import { Toaster, showToast } from "../toast";
+import { Toaster, showToast } from "aervorn-ui";
 import { useAppStore } from "./store";
 import { Sidebar } from "../features/sidebar/Sidebar";
 import { CanvasOverview } from "../features/library/CanvasOverview";

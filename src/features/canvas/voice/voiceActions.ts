@@ -8,7 +8,7 @@ import type { Id } from "../../../bindings/Id";
 import { setOnActivateVoice, useCanvasStore } from "../canvasStore";
 import { indexScene } from "../sceneIndex";
 import { togglePlayback } from "./playback";
-import { errorText } from "../../../errors";
+import { errorText } from "aervorn-ui";
 
 // Notes vocales (étape 7, parties « Notes vocales » de `CanvasStore.swift`) : enregistrement (`VoiceRecorder.tsx`),
 // lecture (`playback.ts`), forme d'onde et transcription. La forme d'onde vient de l'audio décodé par la page

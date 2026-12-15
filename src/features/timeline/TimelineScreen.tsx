@@ -17,7 +17,7 @@ import { MarkdownView } from "../canvas/markdown/MarkdownView";
 import { TagPills } from "../canvas/tags/TagPills";
 import { CanvasIcon } from "../library/canvasIcons";
 import { dayKey, filterCards, groupByDay, tagCounts, type Period, type TimelineFilter } from "./timeline";
-import { errorText } from "../../errors";
+import { errorText } from "aervorn-ui";
 
 // Vue chronologique (⌘Y) : toutes les cartes de la bibliothèque, par jour de création. Deux présentations :
 // miniatures (grille), ou liste (colonne des cartes à gauche, aperçu complet de la carte choisie à droite ;

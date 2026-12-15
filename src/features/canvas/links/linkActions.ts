@@ -8,7 +8,7 @@ import { setOnActivateLink, useCanvasStore } from "../canvasStore";
 import { GRID_STEP, type Point } from "../geometry";
 import { indexScene, snapped } from "../sceneIndex";
 import { parseWebAddress } from "./webAddress";
-import { errorText } from "../../../errors";
+import { errorText } from "aervorn-ui";
 
 // Liens web (étape 6b, partie « Liens web » de `CanvasStore.swift`) : ajout, nouvelle adresse, aperçu, ouverture.
 // L'aperçu (titre, image, icône) est lu par Rust (`nuvora-storage/src/web.rs`) et posé sur le lien hors

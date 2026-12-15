@@ -18,7 +18,7 @@ import { NO_GUIDES, type Guides } from "./guides";
 import { indexScene } from "./sceneIndex";
 import { updateSettings, useSettingsStore } from "../../app/settings";
 import type { Settings } from "../../bindings/Settings";
-import { errorText } from "../../errors";
+import { errorText } from "aervorn-ui";
 
 // État du canvas ouvert, côté page (`CanvasStore.swift` sans le document) : la scène à dessiner, la vue,
 // la sélection et le geste en cours. Le document reste dans Rust : un geste s'anime ici (`gesture`), puis
