@@ -29,7 +29,13 @@ export function themeLabel(t: (key: string) => string, theme: Theme): string {
 
 export function SettingsScreen() {
   const { t } = useTranslation();
+  const mcpEnabled = useSettings((s) => s.mcpEnabled);
   const close = () => useAppStore.getState().setSettingsOpen(false);
+  const updates = (
+    <Panel title={t("Mises à jour")} icon={FolderSync} tint="var(--settings-green)">
+      <UpdateSettings />
+    </Panel>
+  );
 
   // Échap ferme les réglages (sauf dans une liste déroulante ouverte)
   useEffect(() => {
@@ -52,7 +58,8 @@ export function SettingsScreen() {
         </button>
       </header>
       <div className="settings-body">
-        {/* Deux colonnes de hauteurs proches quand la place le permet, sinon l'une sous l'autre */}
+        {/* Deux colonnes de hauteurs proches quand la place le permet, sinon l'une sous l'autre. Le panneau MCP est
+            trois fois plus haut une fois activé : « Mises à jour » passe alors dans la colonne de gauche. */}
         <div className="settings-columns">
           <div className="settings-column">
             <Panel title={t("Général")} icon={Settings2} tint="var(--settings-blue)">
@@ -61,6 +68,7 @@ export function SettingsScreen() {
             <Panel title={t("Capture rapide")} icon={Inbox} tint="var(--settings-blue)">
               <CaptureSettings />
             </Panel>
+            {mcpEnabled && updates}
           </div>
           <div className="settings-column">
             <Panel title={t("Canvas")} icon={LayoutDashboard} tint="var(--settings-purple)">
@@ -69,9 +77,7 @@ export function SettingsScreen() {
             <Panel title={t("Connexion aux apps IA (MCP)")} icon={Bot} tint="var(--settings-purple)">
               <McpSettings />
             </Panel>
-            <Panel title={t("Mises à jour")} icon={FolderSync} tint="var(--settings-green)">
-              <UpdateSettings />
-            </Panel>
+            {!mcpEnabled && updates}
           </div>
         </div>
       </div>
@@ -499,6 +505,7 @@ function McpSettings() {
   const token = useSettings((s) => s.mcpToken);
   const [status, setStatus] = useState<{ running: boolean; url: string; error: string | null } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [app, setApp] = useState<"code" | "desktop">("code");
 
   useEffect(() => {
     // Le serveur démarre quand le réglage est enregistré : état relu peu après
@@ -550,22 +557,25 @@ function McpSettings() {
               </button>
             </div>
           </Group>
-          <Group title={t("Claude Code (Terminal)")}>
-            <pre className="mcp-snippet">{code}</pre>
-            <div className="settings-inline">
-              <button className="button" onClick={() => copy("code", code)}>
-                <Copy size={12} /> {copied === "code" ? t("Copié") : t("Copier la commande")}
-              </button>
-            </div>
-          </Group>
           <Group
-            title={t("Claude Desktop")}
-            footer={t("À ajouter dans claude_desktop_config.json (Réglages de Claude › Développeur › Modifier la configuration), puis relancer Claude. Demande Node.js (npx).")}
+            title={t("Connecter une app")}
+            footer={app === "code" ? t("À lancer une fois dans le Terminal.") : t("À ajouter dans claude_desktop_config.json (Réglages de Claude › Développeur › Modifier la configuration), puis relancer Claude. Demande Node.js (npx).")}
           >
-            <pre className="mcp-snippet">{desktop}</pre>
+            <Row label={t("App")}>
+              <Segmented
+                label={t("Connecter une app")}
+                value={app}
+                options={[
+                  ["code", "Claude Code"],
+                  ["desktop", "Claude Desktop"],
+                ]}
+                onChange={setApp}
+              />
+            </Row>
+            <pre className="mcp-snippet">{app === "code" ? code : desktop}</pre>
             <div className="settings-inline">
-              <button className="button" onClick={() => copy("desktop", desktop)}>
-                <Copy size={12} /> {copied === "desktop" ? t("Copié") : t("Copier la configuration")}
+              <button className="button" onClick={() => copy(app, app === "code" ? code : desktop)}>
+                <Copy size={12} /> {copied === app ? t("Copié") : app === "code" ? t("Copier la commande") : t("Copier la configuration")}
               </button>
             </div>
           </Group>

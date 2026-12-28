@@ -226,6 +226,10 @@ Nuvora se met à jour tout seul : il cherche une nouvelle version à son lanceme
 
 ## 📝 Historique des versions
 
+### 0.5.3
+- Amélioration : les deux colonnes des **Réglages** ont maintenant une hauteur proche, même quand la connexion aux apps IA est activée.
+- Amélioration : dans **Connexion aux apps IA**, choisis **Claude Code** ou **Claude Desktop** pour n'afficher que ce qu'il faut copier.
+
 ### 0.5.2
 - Nouveau : une mise à jour s'ouvre dans une **fenêtre**, avec ses nouveautés, comme dans mes autres apps. Clique sur « Mise à jour » en bas de la barre latérale, ou passe par **Nuvora › Rechercher les mises à jour…** : tu n'es plus envoyé dans les Réglages.
 - Nouveau : la progression du téléchargement s'affiche dans cette fenêtre, que tu peux fermer sans l'interrompre.

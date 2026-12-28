@@ -226,6 +226,10 @@ Nuvora updates itself: it checks for a new version when it starts and announces 
 
 ## 📝 Changelog
 
+### 0.5.3
+- Improved: the two columns in **Settings** now have a similar height, even when the AI app connection is on.
+- Improved: in **AI App Connection**, pick **Claude Code** or **Claude Desktop** to show only what you need to copy.
+
 ### 0.5.2
 - New: an update opens in a **window** with its release notes, like in my other apps. Click “Update” at the bottom of the sidebar, or use **Nuvora › Check for Updates…**: you are no longer sent to Settings.
 - New: that window shows the download progress, and you can close it without stopping the download.

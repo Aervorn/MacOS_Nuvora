@@ -374,8 +374,6 @@
   "Canvas exporté dans {{path}}": "Canvas exported to {{path}}",
   "Capture rapide": "Quick Capture",
   "Chronologie": "Timeline",
-  "Claude Code (Terminal)": "Claude Code (Terminal)",
-  "Claude Desktop": "Claude Desktop",
   "Connexion aux apps IA (MCP)": "AI App Connection (MCP)",
   "Copier": "Copy",
   "Copier la commande": "Copy Command",
@@ -503,5 +501,8 @@
   "Nuvora {{version}} est disponible — tu as la {{current}}.": "Nuvora {{version}} is available — you have {{current}}.",
   "Afficher la mise à jour": "Show Update",
   "Continuer en arrière-plan": "Continue in Background",
-  "Mises à jour désactivées dans les versions de développement.": "Updates are disabled in development builds."
+  "Mises à jour désactivées dans les versions de développement.": "Updates are disabled in development builds.",
+  "Connecter une app": "Connect an App",
+  "App": "App",
+  "À lancer une fois dans le Terminal.": "Run it once in Terminal."
 }
