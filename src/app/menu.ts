@@ -114,8 +114,7 @@ function run(id: string) {
     case "about":
       return app.setAboutOpen(true);
     case "check-updates":
-      app.setSettingsOpen(true);
-      return void checkForUpdates();
+      return void checkForUpdates("menu");
     case "settings":
       app.setPalette(false);
       return app.setSettingsOpen(!app.settingsOpen);

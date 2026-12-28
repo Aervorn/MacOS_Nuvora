@@ -219,12 +219,19 @@ Voice transcripts are made on your Mac: the audio never leaves it.
 
 ## 🔄 Updating
 
-Nuvora updates itself: it checks for a new version when it starts and offers to install it, with its release notes, at the bottom of the sidebar and in **Settings** (or use **Nuvora › Check for Updates…**). Updates are signed, and Nuvora refuses any file that wasn't signed by the author. Automatic checking can be turned off in **Settings**. Your canvases and settings are kept.
+Nuvora updates itself: it checks for a new version when it starts and announces it at the bottom of the sidebar. A click opens a window with what's new and the button to install it (you can also use **Nuvora › Check for Updates…** or **Settings**). Updates are signed, and Nuvora refuses any file that wasn't signed by the author. Automatic checking can be turned off in **Settings**. Your canvases and settings are kept.
 
 > [!NOTE]
 > **Coming from 0.1.0?** Version 0.2.0 is a rebuild of Nuvora (Tauri, Rust and React instead of Swift). Version 0.1.0 offers it as a regular update. It keeps your canvases and settings, and makes a full copy of your library the first time it starts, in `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Changelog
+
+### 0.5.2
+- New: an update opens in a **window** with its release notes, like in my other apps. Click “Update” at the bottom of the sidebar, or use **Nuvora › Check for Updates…**: you are no longer sent to Settings.
+- New: that window shows the download progress, and you can close it without stopping the download.
+- Improved: before relaunching, Nuvora finishes and saves what you are writing or recording. If it can't (full disk…), it doesn't relaunch and tells you why.
+- Fixed: a failed check from the sidebar now shows the reason.
+- Note: updating to this version still goes through Settings; the window appears from the next one.
 
 ### 0.5.1
 - New: in Settings, **Appearance** and **Language** are now a single click. The first choice is called **System** in both: it follows macOS (French, otherwise English for the language).

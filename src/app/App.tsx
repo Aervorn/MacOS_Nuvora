@@ -13,6 +13,7 @@ import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { TimelineScreen } from "../features/timeline/TimelineScreen";
 import { checkAtLaunch } from "./updater";
 import { AboutDialog } from "../features/about/AboutDialog";
+import { UpdateDialog } from "../features/updates/UpdateDialog";
 
 /** Coque de l'app : barre latérale + zone principale (le canvas ouvert, ou un état vide / illisible). */
 export function App() {
@@ -98,6 +99,7 @@ export function App() {
       <CommandPalette />
       <IconPicker />
       <AboutDialog />
+      <UpdateDialog />
       <Toaster />
     </div>
   );

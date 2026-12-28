@@ -219,12 +219,19 @@ Les transcriptions se font sur ton Mac : l'audio n'en sort jamais.
 
 ## 🔄 Mettre à jour
 
-Nuvora se met à jour tout seul : il cherche une nouvelle version à son lancement et propose de l'installer, avec ses notes de version, en bas de la barre latérale et dans les **Réglages** (ou passe par **Nuvora › Rechercher les mises à jour…**). Les mises à jour sont signées, et Nuvora refuse tout fichier qui n'a pas été signé par l'auteur. La recherche automatique se désactive dans les **Réglages**. Tes canvas et tes réglages sont conservés.
+Nuvora se met à jour tout seul : il cherche une nouvelle version à son lancement et l'annonce en bas de la barre latérale. Un clic ouvre une fenêtre avec les nouveautés et le bouton pour l'installer (tu peux aussi passer par **Nuvora › Rechercher les mises à jour…** ou par les **Réglages**). Les mises à jour sont signées, et Nuvora refuse tout fichier qui n'a pas été signé par l'auteur. La recherche automatique se désactive dans les **Réglages**. Tes canvas et tes réglages sont conservés.
 
 > [!NOTE]
 > **Tu viens de la 0.1.0 ?** La version 0.2.0 est une reconstruction de Nuvora (Tauri, Rust et React à la place de Swift). La 0.1.0 la propose comme une mise à jour ordinaire. Elle garde tes canvas et tes réglages, et fait une copie complète de ta bibliothèque à son premier lancement, dans `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Historique des versions
+
+### 0.5.2
+- Nouveau : une mise à jour s'ouvre dans une **fenêtre**, avec ses nouveautés, comme dans mes autres apps. Clique sur « Mise à jour » en bas de la barre latérale, ou passe par **Nuvora › Rechercher les mises à jour…** : tu n'es plus envoyé dans les Réglages.
+- Nouveau : la progression du téléchargement s'affiche dans cette fenêtre, que tu peux fermer sans l'interrompre.
+- Amélioration : avant de se relancer, Nuvora termine et enregistre ce que tu es en train d'écrire ou d'enregistrer. S'il n'y arrive pas (disque plein…), il ne se relance pas et te dit pourquoi.
+- Correction : une recherche ratée depuis la barre latérale affiche maintenant la raison.
+- À savoir : la mise à jour vers cette version passe encore par les Réglages ; la fenêtre apparaîtra à la suivante.
 
 ### 0.5.1
 - Nouveau : dans les Réglages, l'**Apparence** et la **Langue** se choisissent d'un clic. Le premier choix s'appelle **Système** dans les deux : il suit macOS (français, sinon anglais pour la langue).

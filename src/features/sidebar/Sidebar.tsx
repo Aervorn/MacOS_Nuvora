@@ -4,7 +4,7 @@ import type { TFunction } from "i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { CalendarDays, Inbox, ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, MoreHorizontal, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
-import { checkForUpdates, updatesEnabled, useUpdater } from "../../app/updater";
+import { checkForUpdates, setUpdateDialogOpen, updateOffered, updatesEnabled, useUpdater } from "../../app/updater";
 import { updateSettings, useSettings } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
@@ -396,12 +396,12 @@ export function Sidebar() {
 }
 
 /** Version, puis « Rechercher les mises à jour » (app publiée) ; une mise à jour trouvée s'annonce ici, et un
- *  clic ouvre le panneau « Mises à jour » des réglages pour l'installer */
+ *  clic ouvre la fenêtre « Mise à jour disponible » */
 function UpdateRow({ version }: { version: string }) {
   const { t } = useTranslation();
   const status = useUpdater((s) => s.status);
   const next = useUpdater((s) => s.version);
-  const app = useAppStore.getState;
+  const available = useUpdater(updateOffered);
   if (!updatesEnabled)
     return (
       <div className="sidebar-row footer-row static">
@@ -410,7 +410,6 @@ function UpdateRow({ version }: { version: string }) {
         <span className="sidebar-row-count">{version}</span>
       </div>
     );
-  const available = status === "available" || status === "downloading" || status === "installing";
   const label = available
     ? t("Mise à jour {{version}}", { version: next })
     : status === "checking"
@@ -423,13 +422,13 @@ function UpdateRow({ version }: { version: string }) {
       className={`sidebar-row footer-row${available ? " update" : ""}`}
       title={t("Version {{version}}", { version })}
       onClick={() => {
-        if (available) app().setSettingsOpen(true);
-        else void checkForUpdates();
+        if (available) setUpdateDialogOpen(true);
+        else void checkForUpdates("sidebar");
       }}
     >
       {available ? <span className="update-dot" /> : <RefreshCw size={15} strokeWidth={1.75} />}
       <span className="sidebar-row-name">{label}</span>
-      <span className="sidebar-row-count">{version}</span>
+      {!available && <span className="sidebar-row-count">{version}</span>}
     </button>
   );
 }

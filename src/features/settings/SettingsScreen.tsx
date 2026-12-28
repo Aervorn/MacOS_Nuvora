@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { UpdateNotes } from "aervorn-ui";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Bot, Copy, FolderSync, Inbox, LayoutDashboard, RefreshCw, Settings2, type LucideIcon } from "lucide-react";
 import { useAppStore } from "../../app/store";
-import { checkForUpdates, installUpdate, updatesEnabled, useUpdater } from "../../app/updater";
+import { checkForUpdates, setUpdateDialogOpen, updateOffered, updatesEnabled, useUpdater } from "../../app/updater";
 import { THEMES, THEME_ACCENTS, updateSettings, useSettings, useSettingsStore } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import type { Theme } from "../../bindings/Theme";
@@ -577,12 +576,13 @@ function McpSettings() {
 }
 
 /** Panneau « Mises à jour » (`UpdateSettings` en Swift, avec Sparkle) : recherche automatique, recherche à la
- *  demande, puis installation et relance */
+ *  demande ; la fenêtre « Mise à jour disponible » montre les nouveautés et installe */
 function UpdateSettings() {
   const { t, i18n } = useTranslation();
   const info = useAppStore((s) => s.info);
   const automatic = useSettings((s) => s.checkForUpdates);
-  const { status, version, notes, progress, error, failed, lastCheck } = useUpdater();
+  const { status, version, progress, error, failed, lastCheck } = useUpdater();
+  const offered = useUpdater(updateOffered);
 
   if (!updatesEnabled)
     return (
@@ -621,18 +621,13 @@ function UpdateSettings() {
       <div className="settings-group">
         {info && <p className="muted">{t("Version {{version}}", { version: info.version })}</p>}
         {state && <p className={status === "error" ? "error-text" : status === "available" ? "" : "muted"}>{state}</p>}
-        {status === "available" && <UpdateNotes notes={notes} lang={i18n.language} title={t("Nouveautés")} />}
         <div className="settings-inline">
-          {status === "available" ? (
-            <button className="button primary" onClick={() => void installUpdate()}>
-              {t("Installer et relancer")}
+          {offered ? (
+            <button className="button primary" onClick={() => setUpdateDialogOpen(true)}>
+              {t("Afficher la mise à jour")}
             </button>
           ) : (
-            <button
-              className="button"
-              disabled={status === "checking" || status === "downloading" || status === "installing"}
-              onClick={() => void checkForUpdates()}
-            >
+            <button className="button" disabled={status === "checking"} onClick={() => void checkForUpdates("settings")}>
               {t("Rechercher maintenant")}
             </button>
           )}
