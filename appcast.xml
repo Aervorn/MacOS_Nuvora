@@ -4,34 +4,22 @@
     <title>Nuvora</title>
     <link>https://github.com/Aervorn/MacOS_Nuvora</link>
     <item>
-      <title>Nuvora 0.5.1</title>
-      <pubDate>Mon, 28 Dec 2026 08:39:36 +0000</pubDate>
-      <sparkle:version>7</sparkle:version>
-      <sparkle:shortVersionString>0.5.1</sparkle:shortVersionString>
+      <title>Nuvora 0.5.2</title>
+      <pubDate>Mon, 28 Dec 2026 08:53:36 +0000</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>0.5.2</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<ul><li>New: in Settings, <b>Appearance</b> and <b>Language</b> are now a single click. The first choice is called <b>System</b> in both: it follows macOS (French, otherwise English for the language).</li>
-<li>Important fix: duplicating a <b>synced container</b> could empty the original when the canvas was reopened. The copy is now independent.</li>
-<li>Fixed: after a failed save (full disk…), <b>⌘S</b> really tries again, and switching canvases no longer loses your changes.</li>
-<li>Fixed: a <b>voice note</b> being recorded is kept if you switch canvases, and recording no longer restarts by itself when you come back from Settings. Esc and ↩ work without clicking in the window.</li>
-<li>Fixed: undoing a change with ⌘Z no longer removes a transcript or link preview that arrived in the meantime, and clicking the open canvas again no longer clears its history.</li>
-<li>Fixed: closing the window quits Nuvora even after a <b>quick capture</b>; the capture window follows your language and theme, and keeps an idea you started if you click elsewhere.</li>
-<li>Fixed: <b>New Token</b> (AI app connection) no longer leaves the server stopped with a port error.</li>
-<li>Fixed: the <b>Timeline</b> shows the text of voice notes and updates after a capture; Markdown import keeps tags edited in Obsidian.</li>
-<li>Fixed: ⌘K and menu commands no longer act on a canvas hidden behind Settings or the Timeline.</li>
-<li>Improved: error messages, times and numbers show in the language of the app, and the <b>Inbox</b> takes its name in that language (unless you renamed it).</li>
-<li>Limitation: some errors keep a technical detail in English, provided by macOS.</li></ul>]]></description>
-      <description xml:lang="fr"><![CDATA[<ul><li>Nouveau : dans les Réglages, l'<b>Apparence</b> et la <b>Langue</b> se choisissent d'un clic. Le premier choix s'appelle <b>Système</b> dans les deux : il suit macOS (français, sinon anglais pour la langue).</li>
-<li>Correction importante : dupliquer un <b>conteneur synchronisé</b> pouvait vider l'original à la réouverture du canvas. La copie est maintenant indépendante.</li>
-<li>Correction : après un enregistrement raté (disque plein…), <b>⌘S</b> réessaie vraiment, et changer de canvas ne fait plus perdre les modifications.</li>
-<li>Correction : une <b>note vocale</b> en cours d'enregistrement est gardée si tu changes de canvas, et l'enregistrement ne repart plus tout seul en revenant des Réglages. Échap et ↩ marchent sans cliquer dans la fenêtre.</li>
-<li>Correction : annuler une modification avec ⌘Z ne fait plus disparaître une transcription ou un aperçu de lien arrivé entre-temps, et recliquer sur le canvas ouvert ne vide plus l'historique.</li>
-<li>Correction : fermer la fenêtre quitte Nuvora même après une <b>capture rapide</b> ; la fenêtre de capture suit la langue et le thème choisis, et garde une idée commencée si tu cliques ailleurs.</li>
-<li>Correction : <b>Nouveau jeton</b> (connexion aux apps IA) ne laisse plus le serveur arrêté sur une erreur de port.</li>
-<li>Correction : la <b>Chronologie</b> montre le texte des notes vocales et se met à jour après une capture ; l'import Markdown garde les étiquettes modifiées dans Obsidian.</li>
-<li>Correction : les commandes de ⌘K et des menus n'agissent plus sur un canvas caché par les Réglages ou la Chronologie.</li>
-<li>Amélioration : les messages d'erreur, les heures et les nombres s'affichent dans la langue de l'app, et la <b>boîte de réception</b> prend son nom dans cette langue (sauf si tu l'as renommée).</li>
-<li>Limite : certaines erreurs gardent un détail technique en anglais, fourni par macOS.</li></ul>]]></description>
-      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.5.1/Nuvora-0.5.1.dmg" type="application/octet-stream" sparkle:edSignature="4z/7gOneWbpFXFI+ukMJUYebyi3mQsEy29vzZjt2fzczvN+477K89hYzVB+BO+QPaaHTHQL6JYEJz7hPzMM0AQ==" length="15914093" />
+      <description><![CDATA[<ul><li>New: an update opens in a <b>window</b> with its release notes, like in my other apps. Click “Update” at the bottom of the sidebar, or use <b>Nuvora › Check for Updates…</b>: you are no longer sent to Settings.</li>
+<li>New: that window shows the download progress, and you can close it without stopping the download.</li>
+<li>Improved: before relaunching, Nuvora finishes and saves what you are writing or recording. If it can't (full disk…), it doesn't relaunch and tells you why.</li>
+<li>Fixed: a failed check from the sidebar now shows the reason.</li>
+<li>Note: updating to this version still goes through Settings; the window appears from the next one.</li></ul>]]></description>
+      <description xml:lang="fr"><![CDATA[<ul><li>Nouveau : une mise à jour s'ouvre dans une <b>fenêtre</b>, avec ses nouveautés, comme dans mes autres apps. Clique sur « Mise à jour » en bas de la barre latérale, ou passe par <b>Nuvora › Rechercher les mises à jour…</b> : tu n'es plus envoyé dans les Réglages.</li>
+<li>Nouveau : la progression du téléchargement s'affiche dans cette fenêtre, que tu peux fermer sans l'interrompre.</li>
+<li>Amélioration : avant de se relancer, Nuvora termine et enregistre ce que tu es en train d'écrire ou d'enregistrer. S'il n'y arrive pas (disque plein…), il ne se relance pas et te dit pourquoi.</li>
+<li>Correction : une recherche ratée depuis la barre latérale affiche maintenant la raison.</li>
+<li>À savoir : la mise à jour vers cette version passe encore par les Réglages ; la fenêtre apparaîtra à la suivante.</li></ul>]]></description>
+      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.5.2/Nuvora-0.5.2.dmg" type="application/octet-stream" sparkle:edSignature="YIB2F4vv2ukkvY2nvzxtGqxnUKzPGPy1d1vqNggNo6WMPmf2zZ2TkmXwWLMGCpClxVUnmJsCyU+HVnmxbgBJCg==" length="15915418" />
     </item>
   </channel>
 </rss>
