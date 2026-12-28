@@ -6,8 +6,8 @@ import { useAppStore } from "../../../app/store";
 import { ipc } from "../../../lib/ipc";
 import { useCanvasStore } from "../canvasStore";
 import { formatDuration } from "../labels";
-import { closeRecorder, enrichNewVoices, useVoiceStore } from "./voiceActions";
-import { errorText } from "aervorn-ui";
+import { closeRecorder, enrichNewVoices, setFinishRecording, useVoiceStore } from "./voiceActions";
+import { errorText } from "../../../app/errors";
 
 // Fenêtre « Note vocale » (`VoiceRecorderView` en Swift) : l'enregistrement démarre dès l'ouverture, « Terminer »
 // l'ajoute au canvas, « Annuler » le jette. Fermée autrement (clic à côté, Échap), l'enregistrement est gardé.
@@ -63,7 +63,11 @@ async function startRecording(onLevel: (level: number, elapsed: number) => void)
           release();
           resolve({ blob: new Blob(chunks, { type: "audio/mp4" }), duration });
         };
-        recorder.stop();
+        // Déjà arrêté (micro débranché) : ce qui a été enregistré est gardé
+        if (recorder.state === "inactive") {
+          release();
+          resolve({ blob: new Blob(chunks, { type: "audio/mp4" }), duration });
+        } else recorder.stop();
       }),
     discard: () => {
       recorder.onstop = null;
@@ -94,9 +98,8 @@ async function save(blob: Blob, duration: number) {
 
 export function VoiceRecorder() {
   const open = useVoiceStore((s) => s.recorderOpen);
-  // Un autre canvas ouvert : la fenêtre se ferme (et l'enregistrement est gardé dans celui qu'on quitte)
-  const canvas = useCanvasStore((s) => s.id);
-  return open ? <RecorderDialog key={canvas} /> : null;
+  // Un autre canvas ouvert : l'enregistrement est d'abord gardé dans celui qu'on quitte (`setBeforeLeave`)
+  return open ? <RecorderDialog /> : null;
 }
 
 function RecorderDialog() {
@@ -123,15 +126,30 @@ function RecorderDialog() {
         const name = e instanceof DOMException ? e.name : "";
         setError(name === "NotAllowedError" || name === "SecurityError" ? "denied" : "failed");
       });
-    return () => {
-      cancelled = true;
-      // Fermée sans « Annuler » : l'enregistrement n'est pas perdu
+    // Fermée sans « Annuler » : l'enregistrement n'est pas perdu
+    const finish = async () => {
       const current = session.current;
       session.current = null;
-      if (current)
-        void current.stop().then(({ blob, duration }) => {
-          if (duration > MIN_DURATION && blob.size > 0) void save(blob, duration);
-        });
+      if (!current) return;
+      const { blob, duration } = await current.stop();
+      if (duration > MIN_DURATION && blob.size > 0) await save(blob, duration);
+    };
+    setFinishRecording(finish);
+    // Échap et ↩ sans avoir à cliquer dans la fenêtre (rien n'y a le clavier au départ)
+    const key = (e: KeyboardEvent) => {
+      // ↩ sur un bouton choisi au clavier : c'est à lui de répondre
+      const finishes = e.key === "Enter" && !!session.current && !(e.target instanceof HTMLButtonElement);
+      if (e.key !== "Escape" && !finishes) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeRecorder();
+    };
+    window.addEventListener("keydown", key, true);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("keydown", key, true);
+      setFinishRecording(null);
+      void finish();
     };
   }, []);
 
@@ -148,13 +166,6 @@ function RecorderDialog() {
         onSubmit={(e) => {
           e.preventDefault();
           closeRecorder();
-        }}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.preventDefault();
-            e.stopPropagation();
-            closeRecorder();
-          }
         }}
       >
         <h3>{t("Note vocale")}</h3>

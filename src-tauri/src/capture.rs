@@ -96,6 +96,10 @@ pub fn sync(app: &AppHandle, settings: &Settings) {
         }
     }
     if active.as_ref() == Some(&wanted) && status.idea_error.is_none() && status.tab_error.is_none() {
+        // Rien à enregistrer de nouveau, mais une erreur d'avant (raccourci en double…) n'a plus lieu d'être
+        if let Ok(mut s) = STATUS.lock() {
+            *s = status;
+        }
         return;
     }
     let shortcuts = app.global_shortcut();
@@ -272,8 +276,9 @@ pub fn capture_open(app: AppHandle) {
 /// Raccourci « onglet » : l'onglet du navigateur au premier plan va dans la boîte de réception
 fn capture_browser_tab(app: &AppHandle, front: (Option<String>, Option<u32>)) {
     let result = front_tab(front);
+    // Ni l'adresse ni le titre de la page dans le journal
     log(&format!("résultat : {}", match &result {
-        Ok((url, title)) => format!("{url} « {title} »"),
+        Ok(_) => "onglet lu".to_string(),
         Err((_, detail)) => detail.clone().unwrap_or_default(),
     }));
     let payload = match result {
@@ -445,7 +450,10 @@ fn log(line: &str) {
     let Some(home) = std::env::var_os("HOME") else { return };
     let dir = std::path::PathBuf::from(home).join("Library/Logs/Nuvora");
     let _ = std::fs::create_dir_all(&dir);
-    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("capture.log")) {
+    let path = dir.join("capture.log");
+    // Le journal ne grossit pas sans fin : au-delà de 64 Ko, on repart de zéro
+    let full = std::fs::metadata(&path).is_ok_and(|m| m.len() > 64 * 1024);
+    if let Ok(mut file) = std::fs::OpenOptions::new().create(true).write(true).append(!full).truncate(full).open(&path) {
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
         let _ = writeln!(file, "[{now}] {line}");
     }

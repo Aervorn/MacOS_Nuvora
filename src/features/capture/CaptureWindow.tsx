@@ -4,7 +4,7 @@ import type { TFunction } from "i18next";
 import { listen } from "@tauri-apps/api/event";
 import { CheckCircle2, Inbox, TriangleAlert } from "lucide-react";
 import { ipc, type CaptureShow } from "../../lib/ipc";
-import { errorText } from "aervorn-ui";
+import { errorText, translateError } from "../../app/errors";
 
 // Fenêtre de capture rapide (raccourci réglable, depuis n'importe quelle app) :
 // - une idée en Markdown, ou une adresse web, qui part dans la boîte de réception (↩ valide, ⇧↩ va à la ligne,
@@ -48,7 +48,7 @@ export function CaptureWindow() {
     const show = (payload: CaptureShow) => {
       clearTimeout(closeTimer.current);
       setView(payload);
-      setText("");
+      // Une idée commencée reste là si on rappelle la fenêtre après avoir cliqué ailleurs (Échap l'efface)
       setError(null);
       setBusy(false);
       setCopied(false);
@@ -64,7 +64,9 @@ export function CaptureWindow() {
       if (!field.current?.value.trim()) void ipc.captureCancel();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") void ipc.captureCancel();
+      if (e.key !== "Escape") return;
+      setText("");
+      void ipc.captureCancel();
     };
     window.addEventListener("blur", onBlur);
     window.addEventListener("keydown", onKey);
@@ -102,7 +104,7 @@ export function CaptureWindow() {
           {ok ? <CheckCircle2 size={22} /> : <TriangleAlert size={22} />}
           <p>{tabMessage(t, view)}</p>
         </div>
-        {!ok && view.detail && view.status !== "notABrowser" && <p className="muted capture-detail" title={view.detail}>{view.detail}</p>}
+        {!ok && view.detail && view.status !== "notABrowser" && <p className="muted capture-detail" title={translateError(view.detail)}>{translateError(view.detail)}</p>}
         {(view.status === "accessibility" || view.status === "automation") && (
           <div className="capture-actions">
             <button className="button primary" onClick={() => void ipc.openPrivacySettings(view.status === "accessibility" ? "accessibility" : "automation")}>

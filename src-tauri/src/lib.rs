@@ -120,9 +120,11 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("impossible de lancer Nuvora")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
-                commands::save_on_exit(&app.state::<commands::LibraryState>());
-            }
+        .run(|app, event| match event {
+            tauri::RunEvent::Exit => commands::save_on_exit(&app.state::<commands::LibraryState>()),
+            // Fenêtre principale fermée : l'app se termine, même si la fenêtre de capture existe encore (masquée).
+            // Sans ça, Nuvora restait ouvert sans aucune fenêtre après une première capture.
+            tauri::RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == "main" => app.exit(0),
+            _ => {}
         });
 }

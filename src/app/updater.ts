@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { useSettingsStore } from "./settings";
-import { errorText } from "aervorn-ui";
+import { updateErrorText } from "./errors";
 
 // Mises à jour (étape 8, `AppUpdater.swift` avec Sparkle dans la version Swift) : plugin `updater` de Tauri, comme
 // Flux et Octopus. La release publie `latest.json` (signé avec la clé partagée `~/.tauri/flux-updater.key`) ;
@@ -20,6 +20,8 @@ interface UpdaterState {
   /** Téléchargement, entre 0 et 1 (`null` : taille inconnue) */
   progress: number | null;
   error: string | null;
+  /** Ce qui a échoué : la recherche, ou le téléchargement et l'installation */
+  failed: "check" | "install" | null;
   /** Dernière recherche (ms) */
   lastCheck: number | null;
 }
@@ -30,6 +32,7 @@ export const useUpdater = create<UpdaterState>(() => ({
   notes: null,
   progress: null,
   error: null,
+  failed: null,
   lastCheck: null,
 }));
 
@@ -53,7 +56,7 @@ export async function checkForUpdates(quiet = false) {
         : { status: "upToDate", version: null, notes: null, lastCheck: Date.now() },
     );
   } catch (e) {
-    useUpdater.setState(quiet ? { status: "idle" } : { status: "error", error: errorText(e) });
+    useUpdater.setState(quiet ? { status: "idle" } : { status: "error", failed: "check", error: updateErrorText(e) });
   }
 }
 
@@ -73,7 +76,7 @@ export async function installUpdate() {
     });
     await relaunch();
   } catch (e) {
-    useUpdater.setState({ status: "error", error: errorText(e) });
+    useUpdater.setState({ status: "error", failed: "install", error: updateErrorText(e) });
   }
 }
 

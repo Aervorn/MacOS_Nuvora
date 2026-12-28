@@ -138,17 +138,36 @@ pub fn card_markdown(item: &CanvasItem) -> String {
     out
 }
 
+/// Liste YAML lue ligne par ligne, gardée comme une liste sur une ligne
+fn close_list(fields: &mut HashMap<String, String>, list: Option<(String, Vec<String>)>) {
+    if let Some((key, values)) = list.filter(|(_, v)| !v.is_empty()) {
+        fields.insert(key, serde_json::to_string(&values).unwrap_or_default());
+    }
+}
+
 /// En-tête YAML (clés simples) et corps d'un fichier Markdown
 pub fn split_front_matter(text: &str) -> (HashMap<String, String>, String) {
     let mut fields = HashMap::new();
     let normalized = text.replace("\r\n", "\n");
     let Some(rest) = normalized.strip_prefix("---\n") else { return (fields, normalized) };
     let Some(end) = rest.find("\n---") else { return (fields, normalized) };
+    // Liste sur plusieurs lignes (`tags:` puis `  - maison`), telle qu'Obsidian la réécrit : ramenée sur une ligne
+    let mut list: Option<(String, Vec<String>)> = None;
     for line in rest[..end].lines() {
+        if let (Some(value), Some((_, values))) = (line.trim_start().strip_prefix("- "), list.as_mut()) {
+            values.push(value.trim().trim_matches('"').trim_matches('\'').to_string());
+            continue;
+        }
+        close_list(&mut fields, list.take());
         if let Some((key, value)) = line.split_once(':') {
-            fields.insert(key.trim().to_string(), value.trim().to_string());
+            let (key, value) = (key.trim().to_string(), value.trim().to_string());
+            if value.is_empty() {
+                list = Some((key.clone(), Vec::new()));
+            }
+            fields.insert(key, value);
         }
     }
+    close_list(&mut fields, list);
     let body = rest[end + 4..].trim_start_matches(['-']).trim_start_matches('\n');
     // La ligne vide qui suit l'en-tête n'appartient pas au texte
     let body = body.strip_prefix('\n').unwrap_or(body);
@@ -274,15 +293,17 @@ impl Library {
         if !source.is_dir() {
             return Err("ce n'est pas un dossier".into());
         }
-        // Fichiers Markdown : `cartes/` s'il existe, sinon le dossier lui-même (sans la vue d'ensemble)
+        // Fichiers Markdown : `cartes/` s'il existe, sinon le dossier lui-même (sans la vue d'ensemble d'un export
+        // de Nuvora ; dans un autre dossier, une note du même nom que lui est une note comme une autre)
         let name = source.file_name().and_then(|n| n.to_str()).unwrap_or("Import").to_string();
         let cards_dir = if source.join(CARDS_DIR).is_dir() { source.join(CARDS_DIR) } else { source.to_path_buf() };
+        let overview = cards_dir == source && source.join(LAYOUT_FILE).exists();
         let mut markdown: Vec<PathBuf> = fs::read_dir(&cards_dir)
             .map_err(|e| e.to_string())?
             .flatten()
             .map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("md")))
-            .filter(|p| p.file_stem().and_then(|s| s.to_str()) != Some(name.as_str()))
+            .filter(|p| !overview || p.file_stem().and_then(|s| s.to_str()) != Some(name.as_str()))
             .collect();
         markdown.sort();
 

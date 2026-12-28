@@ -13,7 +13,7 @@ import { indexScene } from "../sceneIndex";
 import { addLinkFromText } from "../links/linkActions";
 import { enrichNewVoices } from "../voice/voiceActions";
 import type { Edited } from "../../../lib/ipc";
-import { errorText } from "aervorn-ui";
+import { errorText } from "../../../app/errors";
 
 // Fichiers du canvas (étape 6a, partie « Fichiers » de `CanvasStore.swift`) : import par le dialogue, le
 // dépôt et le collage, aperçu, ouverture, affichage dans le Finder, copie. Les fichiers sont copiés dans le

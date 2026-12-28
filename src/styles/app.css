@@ -942,6 +942,7 @@ body.library-dragging * {
 .settings-header {
   display: flex;
   align-items: center;
+  gap: 10px;
   padding: 0 16px;
   border-bottom: 1px solid var(--separator);
 }
@@ -1019,9 +1020,15 @@ body.library-dragging * {
 
 .settings-row {
   display: flex;
+  width: 100%;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 10px;
+}
+
+/* Libellé à gauche, réglage à droite de la carte (comme dans Glypho) */
+.settings-row > :last-child {
+  margin-left: auto;
 }
 
 .settings-label {
@@ -1480,8 +1487,7 @@ body.library-dragging * {
 
 /* Boutons à texte dans un sélecteur segmenté (périodes de la chronologie) */
 .segmented.text button {
-  width: auto;
-  padding: 0 10px;
+  padding: 3px 10px;
   white-space: nowrap;
   font-size: var(--text-s);
 }

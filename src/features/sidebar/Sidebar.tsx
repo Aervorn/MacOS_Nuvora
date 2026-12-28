@@ -73,9 +73,11 @@ export function Sidebar() {
   const deleteFolder = async (folder: LibraryFolder) => {
     const count = await ipc.folderCanvasCount(folder.id);
     const ok = await ask(
-      count > 0
-        ? t("Le dossier « {{name}} », ses sous-dossiers et leurs {{count}} canvas iront à la corbeille.", { name: folder.name, count })
-        : t("Le dossier « {{name}} » sera supprimé.", { name: folder.name }),
+      count === 1
+        ? t("Le dossier « {{name}} », ses sous-dossiers et leur canvas iront à la corbeille.", { name: folder.name })
+        : count > 1
+          ? t("Le dossier « {{name}} », ses sous-dossiers et leurs {{count}} canvas iront à la corbeille.", { name: folder.name, count })
+          : t("Le dossier « {{name}} » sera supprimé.", { name: folder.name }),
       { title: t("Supprimer le dossier ?"), kind: "warning", okLabel: t("Supprimer"), cancelLabel: t("Annuler") },
     );
     if (!ok) return;

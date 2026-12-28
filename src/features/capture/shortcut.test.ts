@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import i18n from "../../i18n";
 import { displayShortcut, shortcutFromEvent } from "./shortcut";
 
 const key = (code: string, mods: Partial<KeyboardEvent> = {}) =>
@@ -12,9 +13,12 @@ describe("raccourcis de capture", () => {
     expect(key("MetaLeft", { metaKey: true })).toBeNull();
   });
 
-  it("s'affiche comme dans les menus de macOS", () => {
+  it("s'affiche comme dans les menus de macOS", async () => {
+    await i18n.changeLanguage("fr");
     expect(displayShortcut("control+alt+super+KeyN")).toBe("⌃⌥⌘N");
     expect(displayShortcut("shift+super+Space")).toBe("⇧⌘Espace");
+    await i18n.changeLanguage("en");
+    expect(displayShortcut("shift+super+Space")).toBe("⇧⌘Space");
     expect(displayShortcut("")).toBe("");
   });
 });

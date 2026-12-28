@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import i18n from "../../i18n";
 import type { CanvasItem } from "../../bindings/CanvasItem";
 import type { ItemColor } from "../../bindings/ItemColor";
 import type { ItemKind } from "../../bindings/ItemKind";
@@ -131,5 +132,5 @@ export function fileSize(t: TFunction, bytes: number): string {
     unit += 1;
   }
   const digits = unit === 0 || value >= 100 ? 0 : 1;
-  return `${new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(value)} ${units[unit]}`;
+  return `${new Intl.NumberFormat(i18n.language, { maximumFractionDigits: digits }).format(value)} ${units[unit]}`;
 }

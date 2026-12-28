@@ -65,6 +65,8 @@ impl CanvasSession {
             self.dirty = true;
             if !edit.is_silent() {
                 self.history.record(edit.kind(), before, &self.file.document, group);
+            } else if edit.survives_undo() {
+                self.history.apply_silent(edit);
             }
         }
         outcome

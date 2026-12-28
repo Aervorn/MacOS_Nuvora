@@ -11,7 +11,7 @@ import type { Theme } from "../../bindings/Theme";
 import { displayShortcut, shortcutFromEvent } from "../capture/shortcut";
 import { AUTOSAVE_CHOICES } from "../canvas/canvasStore";
 import { LINK_DIRECTIONS, autosaveLabel, directionLabel } from "../canvas/labels";
-import { errorText } from "aervorn-ui";
+import { errorText, translateError } from "../../app/errors";
 
 // Réglages de Nuvora (⌘,, `SettingsView.swift`) : affichés à la place du canvas. Chaque choix s'applique et
 // s'enregistre tout de suite (`settings.json`).
@@ -132,6 +132,19 @@ function Select<T extends string | number>({ value, options, onChange }: { value
   );
 }
 
+/** Choix exclusif entre quelques boutons : le sélecteur `.segmented` d'aervorn-ui */
+function Segmented<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void }) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map(([option, text]) => (
+        <button key={option} type="button" aria-pressed={option === value} className={option === value ? "selected" : ""} onClick={() => onChange(option)}>
+          {text}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Toggle({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="settings-toggle">
@@ -193,10 +206,11 @@ function GeneralSettings() {
     <>
       <Group title={t("Apparence")}>
         <Row label={t("Apparence")}>
-          <Select
+          <Segmented
+            label={t("Apparence")}
             value={appearance}
             options={[
-              ["system", t("Automatique")],
+              ["system", t("Système")],
               ["light", t("Clair")],
               ["dark", t("Sombre")],
             ]}
@@ -220,10 +234,11 @@ function GeneralSettings() {
           </span>
         </Row>
         <Row label={t("Langue")}>
-          <Select
+          <Segmented
+            label={t("Langue")}
             value={language}
             options={[
-              ["system", t("Langue du système")],
+              ["system", t("Système")],
               ["fr", "Français"],
               ["en", "English"],
             ]}
@@ -371,8 +386,7 @@ function CanvasSettings() {
   );
 }
 
-/** Panneau « Mises à jour » (`UpdateSettings` en Swift, avec Sparkle) : recherche automatique, recherche à la
- *  demande, puis installation et relance */
+/** Capture rapide : boîte de réception et raccourcis */
 function CaptureSettings() {
   const { t } = useTranslation();
   const enabled = useSettings((s) => s.globalCapture);
@@ -407,11 +421,11 @@ function CaptureSettings() {
           <Row label={t("Noter une idée")}>
             <ShortcutField value={idea} fallback="control+alt+super+KeyN" onChange={(v) => updateSettings({ captureIdeaShortcut: v })} />
           </Row>
-          {status.ideaError && <p className="error-text settings-hint">{status.ideaError}</p>}
+          {status.ideaError && <p className="error-text settings-hint">{translateError(status.ideaError)}</p>}
           <Row label={t("Ajouter l'onglet du navigateur")}>
             <ShortcutField value={tab} fallback="control+alt+super+KeyS" onChange={(v) => updateSettings({ captureTabShortcut: v })} />
           </Row>
-          {status.tabError && <p className="error-text settings-hint">{status.tabError}</p>}
+          {status.tabError && <p className="error-text settings-hint">{translateError(status.tabError)}</p>}
         </>
       )}
       <div className="settings-inline">
@@ -456,7 +470,11 @@ function ShortcutField({ value, fallback, onChange }: { value: string; fallback:
       <button
         className={`shortcut-field ${recording ? "recording" : ""}`}
         data-recording={recording ? "" : undefined}
-        onClick={() => setRecording(!recording)}
+        onClick={(e) => {
+          // WebKit ne donne pas le clavier à un bouton cliqué
+          e.currentTarget.focus();
+          setRecording(!recording);
+        }}
         onKeyDown={onKeyDown}
         onBlur={() => setRecording(false)}
         title={t("Clique, puis tape la combinaison (⌫ : aucun raccourci, Échap : annuler)")}
@@ -516,7 +534,7 @@ function McpSettings() {
         />
         {enabled && status && (
           <p className={status.error ? "error-text" : "muted"}>
-            {status.error ? t("Serveur arrêté : {{error}}", { error: status.error }) : status.running ? t("En écoute sur {{url}}", { url }) : t("Démarrage…")}
+            {status.error ? t("Serveur arrêté : {{error}}", { error: translateError(status.error) }) : status.running ? t("En écoute sur {{url}}", { url }) : t("Démarrage…")}
           </p>
         )}
       </Group>
@@ -558,11 +576,13 @@ function McpSettings() {
   );
 }
 
+/** Panneau « Mises à jour » (`UpdateSettings` en Swift, avec Sparkle) : recherche automatique, recherche à la
+ *  demande, puis installation et relance */
 function UpdateSettings() {
   const { t, i18n } = useTranslation();
   const info = useAppStore((s) => s.info);
   const automatic = useSettings((s) => s.checkForUpdates);
-  const { status, version, notes, progress, error, lastCheck } = useUpdater();
+  const { status, version, notes, progress, error, failed, lastCheck } = useUpdater();
 
   if (!updatesEnabled)
     return (
@@ -586,7 +606,9 @@ function UpdateSettings() {
             : status === "installing"
               ? t("Installation, puis Nuvora va se relancer…")
               : status === "error"
-                ? t("La recherche a échoué : {{error}}", { error })
+                ? failed === "install"
+                  ? t("L'installation a échoué : {{error}}", { error })
+                  : t("La recherche a échoué : {{error}}", { error })
                 : null;
 
   return (
@@ -617,7 +639,7 @@ function UpdateSettings() {
         </div>
         {lastCheck && (
           <p className="muted settings-hint">
-            {t("Dernière recherche : {{time}}", { time: new Date(lastCheck).toLocaleString([], { dateStyle: "short", timeStyle: "short" }) })}
+            {t("Dernière recherche : {{time}}", { time: new Date(lastCheck).toLocaleString(i18n.language, { dateStyle: "short", timeStyle: "short" }) })}
           </p>
         )}
       </div>

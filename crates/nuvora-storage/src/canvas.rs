@@ -60,6 +60,20 @@ impl Library {
         let _ = fs::create_dir_all(&assets);
         let pruned_assets = prune_orphan_assets(&assets, &file);
 
+        // Deux conteneurs du canvas synchronisés sur le même contenu (dupliqués avant la 0.5.1) : le premier le
+        // reste, les autres deviennent indépendants, sinon ils se videraient l'un l'autre
+        let mut seen = std::collections::HashSet::new();
+        let twins: Vec<Id> = file
+            .document
+            .items
+            .iter()
+            .filter(|i| i.is_container() && i.shared_id.is_some_and(|s| !seen.insert(s)))
+            .map(|i| i.id)
+            .collect();
+        for &twin in &twins {
+            file.document.make_independent(twin);
+        }
+
         let shared_dir = self.shared_dir();
         let mut pulled = 0;
         let containers: Vec<(Id, Id, Option<String>)> = file
@@ -83,7 +97,7 @@ impl Library {
         }
 
         let card_count = file.document.card_count() as i64;
-        let entry = if pulled > 0 {
+        let entry = if pulled > 0 || !twins.is_empty() {
             let data = json::to_vec(&file).map_err(|e| e.to_string())?;
             write_atomic(&self.canvas_file(id), &data)?;
             self.touch(id, card_count)?

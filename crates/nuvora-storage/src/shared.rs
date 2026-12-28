@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use nuvora_core::{json, Id, SharedContent, SharedFile};
 
-use crate::fsutil::write_atomic;
+use crate::fsutil::{copy_atomic, write_atomic};
 use crate::Result;
 
 pub fn file_path(dir: &Path, id: Id) -> PathBuf {
@@ -38,10 +38,12 @@ pub fn write(dir: &Path, id: Id, content: &SharedContent) -> Result<String> {
     Ok(file.stamp)
 }
 
-/// Copie les fichiers qui manquent à l'arrivée (ceux déjà présents ne sont pas remplacés).
-pub fn copy_assets(names: &HashSet<String>, from: &Path, to: &Path) {
+/// Copie les fichiers qui manquent à l'arrivée (ceux déjà présents ne sont pas remplacés). Renvoie ceux qui
+/// existent au départ mais n'ont pas pu être copiés.
+pub fn copy_assets(names: &HashSet<String>, from: &Path, to: &Path) -> Vec<String> {
+    let mut failed = Vec::new();
     if names.is_empty() || from == to {
-        return;
+        return failed;
     }
     let _ = fs::create_dir_all(to);
     for name in names {
@@ -49,9 +51,10 @@ pub fn copy_assets(names: &HashSet<String>, from: &Path, to: &Path) {
         if name.contains('/') || name.contains("..") {
             continue;
         }
-        let target = to.join(name);
-        if !target.exists() {
-            let _ = fs::copy(from.join(name), &target);
+        let (source, target) = (from.join(name), to.join(name));
+        if !target.exists() && source.is_file() && copy_atomic(&source, &target).is_err() {
+            failed.push(name.clone());
         }
     }
+    failed
 }

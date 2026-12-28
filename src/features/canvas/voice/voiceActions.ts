@@ -5,10 +5,10 @@ import { useSettingsStore } from "../../../app/settings";
 import { ipc } from "../../../lib/ipc";
 import type { CanvasItem } from "../../../bindings/CanvasItem";
 import type { Id } from "../../../bindings/Id";
-import { setOnActivateVoice, useCanvasStore } from "../canvasStore";
+import { setBeforeLeave, setOnActivateVoice, useCanvasStore } from "../canvasStore";
 import { indexScene } from "../sceneIndex";
 import { togglePlayback } from "./playback";
-import { errorText } from "aervorn-ui";
+import { errorText } from "../../../app/errors";
 
 // Notes vocales (étape 7, parties « Notes vocales » de `CanvasStore.swift`) : enregistrement (`VoiceRecorder.tsx`),
 // lecture (`playback.ts`), forme d'onde et transcription. La forme d'onde vient de l'audio décodé par la page
@@ -30,6 +30,23 @@ export const openRecorder = () => {
   if (useCanvasStore.getState().id) useVoiceStore.setState({ recorderOpen: true });
 };
 export const closeRecorder = () => useVoiceStore.setState({ recorderOpen: false });
+
+/** Termine l'enregistrement en cours et l'ajoute à son canvas (fourni par la fenêtre d'enregistrement) */
+let finishRecording: (() => Promise<void>) | null = null;
+export const setFinishRecording = (f: (() => Promise<void>) | null) => {
+  finishRecording = f;
+};
+// On quitte le canvas pendant un enregistrement (⌘N, ⌘K, MCP) : il y est gardé, et la fenêtre se ferme
+setBeforeLeave(async () => {
+  // `finish` d'abord : fermer la fenêtre le lancerait aussi, sans qu'on puisse l'attendre
+  const saved = finishRecording?.();
+  closeRecorder();
+  await saved;
+});
+// Réglages ou chronologie affichés à la place du canvas : pas de nouvel enregistrement au retour
+useAppStore.subscribe((state, previous) => {
+  if ((state.settingsOpen && !previous.settingsOpen) || (state.timelineOpen && !previous.timelineOpen)) closeRecorder();
+});
 
 const report = (e: unknown) => useAppStore.setState({ error: errorText(e) });
 

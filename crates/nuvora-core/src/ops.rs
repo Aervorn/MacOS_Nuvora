@@ -342,7 +342,8 @@ impl CanvasDocument {
         self.connections.retain(|c| !all.contains(&c.from) && !all.contains(&c.to));
     }
 
-    /// Duplique des éléments (avec leur contenu et les liens entre eux), décalés (Swift : 24 × 24).
+    /// Duplique des éléments (avec leur contenu et les liens entre eux), décalés (Swift : 24 × 24). La copie d'un
+    /// conteneur synchronisé ne l'est plus.
     /// Renvoie les nouveaux identifiants des éléments de premier niveau.
     pub fn duplicate(&mut self, ids: &HashSet<Id>, offset: Size) -> HashSet<Id> {
         let roots = self.top_level(ids);
@@ -363,6 +364,10 @@ impl CanvasDocument {
                 copy.parent_id = original.parent_id.map(|p| mapping.get(&p).copied().unwrap_or(p));
                 copy.z_index = top + 1.0 + original.z_index - bottom;
                 copy.created_at = Timestamp::now();
+                // Deux conteneurs synchronisés sur le même contenu dans un seul canvas se videraient l'un l'autre
+                // (`apply_shared` reconnaît les éléments par leur identifiant) : la copie est indépendante
+                copy.shared_id = None;
+                copy.shared_stamp = None;
                 copy
             })
             .collect();
@@ -375,6 +380,24 @@ impl CanvasDocument {
             .collect();
         self.connections.extend(links);
         roots.iter().map(|r| mapping[r]).collect()
+    }
+
+    /// Un conteneur ne suit plus les autres canvas, et son contenu prend de nouveaux identifiants : la version
+    /// publiée, qui reconnaît les éléments par leur identifiant, ne peut plus le lui reprendre. Les liens suivent.
+    pub fn make_independent(&mut self, id: Id) {
+        let mapping: HashMap<Id, Id> = self.descendants(id).into_iter().map(|d| (d, Id::new())).collect();
+        for item in &mut self.items {
+            if item.id == id {
+                item.shared_id = None;
+                item.shared_stamp = None;
+            }
+            item.id = mapping.get(&item.id).copied().unwrap_or(item.id);
+            item.parent_id = item.parent_id.map(|p| mapping.get(&p).copied().unwrap_or(p));
+        }
+        for link in &mut self.connections {
+            link.from = mapping.get(&link.from).copied().unwrap_or(link.from);
+            link.to = mapping.get(&link.to).copied().unwrap_or(link.to);
+        }
     }
 
     /// Une partie du document : les éléments donnés, leur contenu, et les liens entre eux (pour les envoyer dans

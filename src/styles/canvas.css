@@ -698,29 +698,18 @@
   font-variant-numeric: tabular-nums;
 }
 
-.segmented {
-  display: inline-flex;
-  padding: 2px;
-  border-radius: var(--radius-m);
-  background: var(--chip-bg);
-}
-
-.segmented button {
+/* `.segmented` vient d'aervorn-ui (base.css) ; ici, ses variantes : icônes, et toute la largeur du panneau */
+.segmented.icons button,
+.segmented.wide button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
   height: 22px;
-  border: none;
-  border-radius: var(--radius-s);
-  background: none;
-  color: var(--text-secondary);
+  padding: 0;
 }
 
-.segmented button.selected {
-  background: var(--bg-elevated);
-  color: var(--text);
-  box-shadow: var(--shadow-segment);
+.segmented.icons button {
+  width: 34px;
 }
 
 .full-editor-body {
@@ -1153,13 +1142,9 @@
   color: var(--text-secondary);
 }
 
-.segmented.wide {
-  display: flex;
-}
-
 .segmented.wide button {
-  flex: 1;
-  width: auto;
+  flex: 1 1 auto;
+  white-space: nowrap;
   font-size: var(--text-12);
 }
 

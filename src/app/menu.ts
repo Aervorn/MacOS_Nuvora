@@ -101,8 +101,11 @@ function typing(): boolean {
   return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
 }
 
-/** Le canvas est affiché (pas les réglages, pas l'accueil) */
-const canvasShown = () => !!useCanvasStore.getState().id && !useAppStore.getState().settingsOpen;
+/** Le canvas est affiché (pas les réglages, pas la chronologie, pas l'accueil) */
+const canvasShown = () => {
+  const app = useAppStore.getState();
+  return !!useCanvasStore.getState().id && !app.settingsOpen && !app.timelineOpen;
+};
 
 function run(id: string) {
   const app = useAppStore.getState();
@@ -134,10 +137,10 @@ function run(id: string) {
       return updateSettings({ sidebarCollapsed: !(useSettingsStore.getState().settings?.sidebarCollapsed ?? false) });
     case "undo":
       if (typing()) return void document.execCommand("undo");
-      return void canvas.undo();
+      return canvasShown() ? void canvas.undo() : undefined;
     case "redo":
       if (typing()) return void document.execCommand("redo");
-      return void canvas.redo();
+      return canvasShown() ? void canvas.redo() : undefined;
     case "select-all":
       if (typing()) return void document.execCommand("selectAll");
       return canvasShown() ? canvas.selectAll() : undefined;

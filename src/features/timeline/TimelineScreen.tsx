@@ -17,7 +17,7 @@ import { MarkdownView } from "../canvas/markdown/MarkdownView";
 import { TagPills } from "../canvas/tags/TagPills";
 import { CanvasIcon } from "../library/canvasIcons";
 import { dayKey, filterCards, groupByDay, tagCounts, type Period, type TimelineFilter } from "./timeline";
-import { errorText } from "aervorn-ui";
+import { errorText } from "../../app/errors";
 
 // Vue chronologique (⌘Y) : toutes les cartes de la bibliothèque, par jour de création. Deux présentations :
 // miniatures (grille), ou liste (colonne des cartes à gauche, aperçu complet de la carte choisie à droite ;
@@ -34,7 +34,8 @@ function periodLabel(t: TFunction, period: Period): string {
 
 function dayLabel(t: TFunction, language: string, day: string): string {
   const today = new Date();
-  const yesterday = new Date(today.getTime() - 86_400_000);
+  // Par le calendrier : un jour de changement d'heure n'a pas 24 heures
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
   if (day === dayKey(today)) return t("Aujourd'hui");
   if (day === dayKey(yesterday)) return t("Hier");
   const [y, m, d] = day.split("-").map(Number);
@@ -83,7 +84,8 @@ export function TimelineScreen() {
       .libraryTimeline()
       .then(setCards)
       .catch((e) => setError(errorText(e)));
-  }, []);
+    // Relue quand la bibliothèque change (capture rapide, MCP)
+  }, [index]);
 
   const canvases = useMemo(() => new Map(index?.canvases.map((c) => [c.id, c]) ?? []), [index]);
   const shown = useMemo(() => (cards ? filterCards(cards, filter) : []), [cards, filter]);
@@ -124,7 +126,7 @@ export function TimelineScreen() {
           {shown.length === 1 ? t("1 carte") : t("{{count}} cartes", { count: shown.length })}
         </span>
         <span className="header-spacer" data-tauri-drag-region />
-        <div className="segmented">
+        <div className="segmented icons" role="group">
           <button className={mode === "grid" ? "selected" : ""} title={t("Miniatures")} onClick={() => setMode("grid")}>
             <LayoutGrid size={13} />
           </button>
@@ -148,7 +150,7 @@ export function TimelineScreen() {
               </option>
             ))}
         </select>
-        <div className="segmented text">
+        <div className="segmented text" role="group">
           {PERIODS.map((p) => (
             <button key={p} className={filter.period === p ? "selected" : ""} onClick={() => setFilter({ ...filter, period: p })}>
               {periodLabel(t, p)}
@@ -346,7 +348,7 @@ function CardPreview({
             <MarkdownView blocks={detail.blocks} baseSize={14} />
           )}
           {item.kind === "link" && item.url && (
-            <button className="link-button" onClick={() => void openUrl(item.url!)}>
+            <button className="link-button" onClick={() => void openUrl(item.url!).catch(() => undefined)}>
               <ExternalLink size={13} /> {item.url}
             </button>
           )}

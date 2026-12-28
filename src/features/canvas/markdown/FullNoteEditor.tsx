@@ -104,7 +104,7 @@ export function FullNoteEditor() {
       </header>
 
       <div className="full-editor-bar">
-        <div className="segmented">
+        <div className="segmented icons" role="group">
           <button className={preview ? "" : "selected"} onClick={() => setPreview(false)} title={t("Code Markdown")}>
             <Code2 size={13} />
           </button>

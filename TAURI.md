@@ -140,6 +140,12 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG, de `latest
   gros fichiers), jamais écrits par la page. La page les lit avec `assetUrl` (`convertFileSrc`) : le protocole
   `asset:` n'est permis que dans le dossier des données et celui des miniatures (`lib.rs`, au démarrage). Un
   fichier sans chemin (collé) part en octets bruts (`canvas_import_data`, nom et position dans les en-têtes).
+- Messages d'erreur : écrits en français dans Rust, traduits par la page (`src/app/errors.ts`, à utiliser à la place de
+  `errorText` d'aervorn-ui). Un nouveau message s'ajoute à `en.json`, et à `ERROR_TEMPLATES` s'il a une partie
+  variable. `errors.test.ts` vérifie que chaque texte de l'interface est traduit.
+- Une modification silencieuse (transcription, aperçu, forme d'onde) est reportée dans l'historique
+  (`History::apply_silent`) : annuler autre chose ne l'efface pas.
+- Un seul conteneur par `sharedID` dans un canvas : la copie d'un conteneur synchronisé est indépendante.
 - Raccourcis de l'app (⌘K, ⌘N, ⇧⌘N, ⌘,) : dans `App.tsx`, valables même pendant une saisie ; ceux du canvas restent
   dans `useCanvasInput`.
 

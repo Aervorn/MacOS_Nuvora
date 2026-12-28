@@ -149,7 +149,7 @@ Canvases are saved continuously by default. In **Settings** you can save every 1
 
 ### 🎨 Appearance
 
-Light, dark or automatic mode (the Dock icon follows it), several **color themes**, and your choice of **fonts** for the interface and for the canvas. Settings open with **⌘,** inside the window. Files are shown in the Finder or in the app that replaces it on your Mac (detected automatically, or chosen in Settings).
+Light, dark or macOS appearance (the Dock icon follows it), several **color themes**, and your choice of **fonts** for the interface and for the canvas. Settings open with **⌘,** inside the window. Files are shown in the Finder or in the app that replaces it on your Mac (detected automatically, or chosen in Settings).
 
 ## 🧩 Compatibility
 
@@ -225,6 +225,19 @@ Nuvora updates itself: it checks for a new version when it starts and offers to 
 > **Coming from 0.1.0?** Version 0.2.0 is a rebuild of Nuvora (Tauri, Rust and React instead of Swift). Version 0.1.0 offers it as a regular update. It keeps your canvases and settings, and makes a full copy of your library the first time it starts, in `~/Library/Application Support/Nuvora (sauvegardes)/`.
 
 ## 📝 Changelog
+
+### 0.5.1
+- New: in Settings, **Appearance** and **Language** are now a single click. The first choice is called **System** in both: it follows macOS (French, otherwise English for the language).
+- Important fix: duplicating a **synced container** could empty the original when the canvas was reopened. The copy is now independent.
+- Fixed: after a failed save (full disk…), **⌘S** really tries again, and switching canvases no longer loses your changes.
+- Fixed: a **voice note** being recorded is kept if you switch canvases, and recording no longer restarts by itself when you come back from Settings. Esc and ↩ work without clicking in the window.
+- Fixed: undoing a change with ⌘Z no longer removes a transcript or link preview that arrived in the meantime, and clicking the open canvas again no longer clears its history.
+- Fixed: closing the window quits Nuvora even after a **quick capture**; the capture window follows your language and theme, and keeps an idea you started if you click elsewhere.
+- Fixed: **New Token** (AI app connection) no longer leaves the server stopped with a port error.
+- Fixed: the **Timeline** shows the text of voice notes and updates after a capture; Markdown import keeps tags edited in Obsidian.
+- Fixed: ⌘K and menu commands no longer act on a canvas hidden behind Settings or the Timeline.
+- Improved: error messages, times and numbers show in the language of the app, and the **Inbox** takes its name in that language (unless you renamed it).
+- Limitation: some errors keep a technical detail in English, provided by macOS.
 
 ### 0.5.0
 - A **shared look** with my other apps (Navloom, Flux, Glypho, Vestora): same buttons, windows, About box, menus and colors, with consistent corner radii and text sizes.

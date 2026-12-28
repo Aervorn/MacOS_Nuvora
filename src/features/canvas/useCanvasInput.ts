@@ -137,6 +137,8 @@ export function useCanvasInput(surface: RefObject<HTMLDivElement | null>) {
         return;
       }
       if (isTyping(e.target)) return;
+      // Une fenêtre est ouverte par-dessus (aperçu, icône, palette…) : ⌫ ou ⌘Z n'agissent pas sur le canvas caché
+      if (document.querySelector(".dialog-backdrop, .palette-backdrop, .viewer-backdrop")) return;
       // ⌘V : le champ invisible prend le clavier juste avant que macOS colle (`onPaste` ci-dessous)
       if (e.metaKey && !e.ctrlKey && !e.altKey && letter === "v" && hasFocus.current) {
         catcher().focus({ preventScroll: true });

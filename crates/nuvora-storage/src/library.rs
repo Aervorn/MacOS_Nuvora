@@ -136,7 +136,8 @@ fn timeline_card(canvas_id: Id, item: &nuvora_core::CanvasItem) -> TimelineCard 
     use nuvora_core::ItemKind;
     let excerpt = match item.kind {
         ItemKind::Note | ItemKind::Text => excerpt(&item.text),
-        ItemKind::Voice => item.transcript.as_deref().map(|t| excerpt(&format!("\n{t}"))).unwrap_or_default(),
+        // Le titre est le nom de la note : la transcription se lit depuis sa première ligne
+        ItemKind::Voice => item.transcript.as_deref().map(|t| excerpt(&format!("—\n{t}"))).unwrap_or_default(),
         ItemKind::Link => item.url.clone().unwrap_or_default(),
         _ => String::new(),
     };
@@ -230,6 +231,8 @@ impl Library {
             library.create_canvas(Some(language.pick("Bienvenue", "Welcome").to_string()), None, doc)?;
             report.welcome_created = true;
         }
+        // Langue changée depuis la dernière fois ; un nom resté dans l'autre langue n'empêche pas d'ouvrir
+        let _ = library.translate_inbox();
         Ok((library, report))
     }
 
@@ -237,8 +240,9 @@ impl Library {
         &self.index
     }
 
-    pub fn set_language(&mut self, language: Language) {
+    pub fn set_language(&mut self, language: Language) -> Result<()> {
         self.language = language;
+        self.translate_inbox()
     }
 
     pub(crate) fn save_index(&self) -> Result<()> {

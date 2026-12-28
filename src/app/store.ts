@@ -9,7 +9,7 @@ import type { LibraryIndex } from "../bindings/LibraryIndex";
 import type { OpenedSession } from "../bindings/OpenedSession";
 import { setOnContentSaved, useCanvasStore } from "../features/canvas/canvasStore";
 import { settingsNow, updateSettings } from "./settings";
-import { errorText } from "aervorn-ui";
+import { errorText } from "./errors";
 
 // État global de l'app (zustand, comme Octopus).
 // Piège noté pour Octopus : un sélecteur ne doit jamais renvoyer un nouveau tableau ou objet à chaque appel
@@ -60,6 +60,8 @@ interface AppState {
   setPalette: (open: boolean) => void;
   setSettingsOpen: (open: boolean) => void;
   setAboutOpen: (open: boolean) => void;
+  /** Revient au canvas ouvert (ferme réglages et chronologie) */
+  showCanvas: () => void;
   setTimelineOpen: (open: boolean) => void;
   /** Ouvre le canvas d'une carte et cadre la vue dessus (vue chronologique, MCP) */
   revealCard: (canvasId: Id, id: Id) => Promise<void>;
@@ -128,9 +130,14 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   select: async (id) => {
     const canvas = useCanvasStore.getState();
-    // Le canvas qu'on quitte est enregistré (saisie en cours comprise) avant d'en ouvrir un autre
-    await canvas.endEditing();
-    await canvas.flush();
+    // Déjà ouvert : on y revient (réglages, chronologie) sans le relire, ce qui viderait son historique ⌘Z
+    if (id && canvas.id === id) return set({ settingsOpen: false, timelineOpen: false });
+    // Le canvas qu'on quitte est enregistré (saisie et note vocale en cours comprises) avant d'en ouvrir un autre
+    await canvas.leave();
+    // Enregistrement impossible (disque plein…) : on reste, sinon ses modifications seraient perdues
+    const { id: current, unsaved, saveError } = useCanvasStore.getState();
+    if (unsaved && saveError && get().index?.canvases.some((c) => c.id === current))
+      return set({ error: i18n.t("Ce canvas n'a pas pu être enregistré, il reste ouvert : {{error}}", { error: saveError }) });
     canvas.clear();
     // Choisir un canvas referme les réglages (comme en Swift)
     set({ selectedId: id, opened: null, openError: null, settingsOpen: false, timelineOpen: false });
@@ -170,6 +177,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ settingsOpen, paletteOpen: false });
   },
   setAboutOpen: (aboutOpen) => set({ aboutOpen }),
+  showCanvas: () => set({ settingsOpen: false, timelineOpen: false }),
   setTimelineOpen: (timelineOpen) => {
     if (timelineOpen) void useCanvasStore.getState().endEditing();
     set({ timelineOpen, settingsOpen: false, paletteOpen: false });

@@ -7,6 +7,8 @@ import type { CanvasEntry } from "../../bindings/CanvasEntry";
 import { useCanvasStore } from "../canvas/canvasStore";
 import { CanvasIcon } from "../library/canvasIcons";
 import { exportCanvas } from "../canvas/export/exportActions";
+import { useSettings } from "../../app/settings";
+import { displayShortcut } from "../capture/shortcut";
 import { showEmojiPicker } from "../canvas/emoji/emojiActions";
 import { folderPath } from "../library/libraryTree";
 import { standardContains } from "./search";
@@ -41,6 +43,7 @@ function Palette() {
   const containers = useAppStore((s) => s.containers);
   const canvasId = useCanvasStore((s) => s.id);
   const handMode = useCanvasStore((s) => s.handMode);
+  const captureShortcut = useSettings((s) => (s.globalCapture ? displayShortcut(s.captureIdeaShortcut) : ""));
   const [query, setQuery] = useState("");
   const [found, setFound] = useState<{ query: string; canvases: CanvasEntry[] } | null>(null);
   const [highlighted, setHighlighted] = useState(0);
@@ -70,13 +73,18 @@ function Palette() {
     const canvas = useCanvasStore.getState;
     const app = useAppStore.getState;
     const commands: Entry[] = [];
+    /** Commande du canvas : réglages et chronologie lui laissent d'abord la place */
+    const onCanvas = (action: () => void) => () => {
+      app().showCanvas();
+      action();
+    };
     if (canvasId) {
       commands.push(
-        { id: "note", title: t("Nouvelle note"), icon: <StickyNote {...ICON} />, shortcut: "⌥⌘1", run: () => void canvas().addNote() },
-        { id: "container", title: t("Nouveau conteneur"), icon: <SquarePlus {...ICON} />, shortcut: "⌥⌘5", run: () => void canvas().addContainer() },
-        { id: "text", title: t("Nouveau texte libre"), icon: <Type {...ICON} />, shortcut: "⌥⌘6", run: () => void canvas().addText() },
-        { id: "emoji", title: t("Ajouter un émoji"), icon: <Smile {...ICON} />, shortcut: "⌥⌘7", run: () => showEmojiPicker() },
-        { id: "highlight", title: t("Ajouter un surligneur"), icon: <Highlighter {...ICON} />, shortcut: "⌥⌘8", run: () => void canvas().addHighlight() },
+        { id: "note", title: t("Nouvelle note"), icon: <StickyNote {...ICON} />, shortcut: "⌥⌘1", run: onCanvas(() => void canvas().addNote()) },
+        { id: "container", title: t("Nouveau conteneur"), icon: <SquarePlus {...ICON} />, shortcut: "⌥⌘5", run: onCanvas(() => void canvas().addContainer()) },
+        { id: "text", title: t("Nouveau texte libre"), icon: <Type {...ICON} />, shortcut: "⌥⌘6", run: onCanvas(() => void canvas().addText()) },
+        { id: "emoji", title: t("Ajouter un émoji"), icon: <Smile {...ICON} />, shortcut: "⌥⌘7", run: onCanvas(() => showEmojiPicker()) },
+        { id: "highlight", title: t("Ajouter un surligneur"), icon: <Highlighter {...ICON} />, shortcut: "⌥⌘8", run: onCanvas(() => void canvas().addHighlight()) },
       );
     }
     commands.push(
@@ -84,18 +92,18 @@ function Palette() {
       { id: "folder", title: t("Nouveau dossier"), icon: <FolderPlus {...ICON} />, shortcut: "⇧⌘N", run: () => void app().newFolder(null) },
       { id: "import-md", title: t("Importer un dossier Markdown…"), icon: <FolderInput {...ICON} />, run: () => void app().importMarkdown() },
       { id: "timeline", title: t("Chronologie"), icon: <CalendarDays {...ICON} />, shortcut: "⌘Y", run: () => app().setTimelineOpen(true) },
-      { id: "capture", title: t("Capture rapide"), icon: <Inbox {...ICON} />, shortcut: "⌃⌥⌘N", run: () => void ipc.captureOpen() },
+      { id: "capture", title: t("Capture rapide"), icon: <Inbox {...ICON} />, shortcut: captureShortcut || undefined, run: () => void ipc.captureOpen() },
     );
     if (canvasId) {
       commands.push(
-        { id: "fit", title: t("Tout afficher"), icon: <Scan {...ICON} />, shortcut: "⌘1", run: () => canvas().fitAll() },
+        { id: "fit", title: t("Tout afficher"), icon: <Scan {...ICON} />, shortcut: "⌘1", run: onCanvas(() => canvas().fitAll()) },
         handMode
-          ? { id: "hand", title: t("Mode sélection"), icon: <MousePointer2 {...ICON} />, shortcut: "V", run: () => canvas().setHandMode(false) }
-          : { id: "hand", title: t("Mode main"), icon: <Hand {...ICON} />, shortcut: "H", run: () => canvas().setHandMode(true) },
-        { id: "details", title: t("Afficher ou masquer les détails"), icon: <PanelRight {...ICON} />, run: () => canvas().toggleInspector() },
+          ? { id: "hand", title: t("Mode sélection"), icon: <MousePointer2 {...ICON} />, shortcut: "V", run: onCanvas(() => canvas().setHandMode(false)) }
+          : { id: "hand", title: t("Mode main"), icon: <Hand {...ICON} />, shortcut: "H", run: onCanvas(() => canvas().setHandMode(true)) },
+        { id: "details", title: t("Afficher ou masquer les détails"), icon: <PanelRight {...ICON} />, run: onCanvas(() => canvas().toggleInspector()) },
         { id: "icon", title: t("Choisir l'icône de ce canvas…"), icon: <Smile {...ICON} />, run: () => app().pickIcon(canvasId) },
-        { id: "export-png", title: t("Exporter ce canvas en PNG…"), icon: <FileDown {...ICON} />, run: () => void exportCanvas("png") },
-        { id: "export-pdf", title: t("Exporter ce canvas en PDF…"), icon: <FileDown {...ICON} />, run: () => void exportCanvas("pdf") },
+        { id: "export-png", title: t("Exporter ce canvas en PNG…"), icon: <FileDown {...ICON} />, run: onCanvas(() => void exportCanvas("png")) },
+        { id: "export-pdf", title: t("Exporter ce canvas en PDF…"), icon: <FileDown {...ICON} />, run: onCanvas(() => void exportCanvas("pdf")) },
         { id: "export-md", title: t("Exporter ce canvas en Markdown…"), icon: <FileDown {...ICON} />, run: () => void app().exportMarkdown(canvasId) },
       );
     }
@@ -137,7 +145,7 @@ function Palette() {
             run: () => void app().showContainer(c),
           });
     return result;
-  }, [t, text, found, index, info, containers, canvasId, handMode]);
+  }, [t, text, found, index, info, containers, canvasId, handMode, captureShortcut]);
 
   const choose = (position: number) => {
     const entry = entries[position];

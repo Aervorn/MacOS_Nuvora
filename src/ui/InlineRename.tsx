@@ -14,7 +14,13 @@ export function InlineRename({ value, onDone }: Props) {
     ref.current?.select();
   }, []);
 
-  const finish = (commit: boolean) => onDone(commit && text.trim() && text.trim() !== value ? text.trim() : null);
+  // Une seule fois : le champ perd le clavier en disparaissant, ce qui validerait un renommage annulé par Échap
+  const done = useRef(false);
+  const finish = (commit: boolean) => {
+    if (done.current) return;
+    done.current = true;
+    onDone(commit && text.trim() && text.trim() !== value ? text.trim() : null);
+  };
 
   return (
     <input

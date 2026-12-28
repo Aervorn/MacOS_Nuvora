@@ -53,13 +53,28 @@ pub fn capture_edit(doc: &CanvasDocument, capture: &Capture) -> Option<(CanvasEd
     Some((CanvasEdit::AddLink { frame: next_frame(doc, LINK_CARD_WIDTH, LINK_CARD_HEIGHT), url }, title))
 }
 
+/// Nom donné par Nuvora à la boîte de réception, en français et en anglais
+const INBOX_NAMES: (&str, &str) = ("Boîte de réception", "Inbox");
+
 impl Library {
+    /// La boîte de réception suit la langue de l'interface, tant qu'on ne l'a pas renommée soi-même
+    pub(crate) fn translate_inbox(&mut self) -> Result<()> {
+        let name = self.language.pick(INBOX_NAMES.0, INBOX_NAMES.1);
+        let Some(id) = self.index.inbox_id else { return Ok(()) };
+        let Some(entry) = self.index.canvases.iter_mut().find(|c| c.id == id) else { return Ok(()) };
+        if entry.name == name || ![INBOX_NAMES.0, INBOX_NAMES.1].contains(&entry.name.as_str()) {
+            return Ok(());
+        }
+        entry.name = name.to_string();
+        self.save_index()
+    }
+
     /// La boîte de réception : celle de la bibliothèque, ou un nouveau canvas à la racine
     pub fn ensure_inbox(&mut self) -> Result<Id> {
         if let Some(id) = self.index.inbox_id.filter(|id| self.index.canvas(*id).is_some()) {
             return Ok(id);
         }
-        let name = self.language.pick("Boîte de réception", "Inbox").to_string();
+        let name = self.language.pick(INBOX_NAMES.0, INBOX_NAMES.1).to_string();
         let entry = self.create_canvas(Some(name), None, CanvasDocument::default())?;
         if let Some(c) = self.index.canvases.iter_mut().find(|c| c.id == entry.id) {
             c.icon = Some("emoji:📥".into());

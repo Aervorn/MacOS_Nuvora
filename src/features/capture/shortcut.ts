@@ -1,6 +1,8 @@
 // Raccourcis de capture (décembre 2026) : lus au clavier dans les réglages, enregistrés au format de
 // `tauri-plugin-global-shortcut` (`control+alt+super+KeyN`), affichés à la façon de macOS (⌃⌥⌘N).
 
+import i18n from "../../i18n";
+
 const MODIFIERS: [string, string][] = [
   ["control", "⌃"],
   ["alt", "⌥"],
@@ -8,8 +10,10 @@ const MODIFIERS: [string, string][] = [
   ["super", "⌘"],
 ];
 
+/** Touches qui ont un nom plutôt qu'un symbole : traduites */
+const KEY_NAMES: Record<string, () => string> = { Space: () => i18n.t("Espace") };
+
 const KEY_SYMBOLS: Record<string, string> = {
-  Space: "Espace",
   Enter: "↩",
   Tab: "⇥",
   Backspace: "⌫",
@@ -52,6 +56,6 @@ export function displayShortcut(shortcut: string): string {
     .map(([, symbol]) => symbol)
     .join("");
   const key = parts.find((p) => !["control", "ctrl", "alt", "option", "shift", "super", "cmd", "command"].includes(p.toLowerCase())) ?? "";
-  const label = key.startsWith("Key") ? key.slice(3) : key.startsWith("Digit") ? key.slice(5) : (KEY_SYMBOLS[key] ?? key);
+  const label = key.startsWith("Key") ? key.slice(3) : key.startsWith("Digit") ? key.slice(5) : (KEY_NAMES[key]?.() ?? KEY_SYMBOLS[key] ?? key);
   return mods + (label.length === 1 ? label.toUpperCase() : label);
 }

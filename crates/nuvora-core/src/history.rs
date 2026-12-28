@@ -7,6 +7,7 @@
 
 use serde::Serialize;
 
+use crate::edit::CanvasEdit;
 use crate::model::CanvasDocument;
 
 /// Nombre d'entrées gardées (un canvas de 500 éléments fait environ 200 Ko : 20 Mo au plus)
@@ -71,6 +72,14 @@ impl History {
         let entry = self.redo.pop()?;
         self.undo.push(Entry { kind: entry.kind.clone(), before: current.clone(), group: None });
         Some((entry.before, entry.kind))
+    }
+
+    /// Information arrivée après coup (transcription, aperçu d'un lien, forme d'onde, durée) : reportée dans les
+    /// instantanés, pour qu'annuler une autre modification ne la fasse pas disparaître.
+    pub fn apply_silent(&mut self, edit: &CanvasEdit) {
+        for entry in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            entry.before.apply(edit);
+        }
     }
 
     /// Termine le geste en cours : la prochaine modification du même groupe ouvrira une nouvelle entrée.

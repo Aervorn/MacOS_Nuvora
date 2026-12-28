@@ -141,8 +141,8 @@ function NoteToolbar() {
   );
 }
 
-/** Bascule clair / sombre : l'inverse de ce qui est affiché (en « Automatique », l'apparence de macOS). Le
-    réglage devient alors « Clair » ou « Sombre » ; « Automatique » se choisit de nouveau dans les réglages. */
+/** Bascule clair / sombre : l'inverse de ce qui est affiché (en « Système », l'apparence de macOS). Le
+    réglage devient alors « Clair » ou « Sombre » ; « Système » se choisit de nouveau dans les réglages. */
 function AppearanceButton() {
   const { t } = useTranslation();
   const appearance = useSettings((s) => s.appearance);
@@ -213,7 +213,7 @@ function HistoryButtons() {
     modifications en attente, rouge échec. Un clic ouvre un menu : enregistrer maintenant, et le mode
     d'enregistrement automatique (le même choix que dans les réglages). */
 function SaveIndicator() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const unsaved = useCanvasStore((s) => s.unsaved);
   const saveError = useCanvasStore((s) => s.saveError);
   const lastSaved = useCanvasStore((s) => s.lastSaved);
@@ -226,7 +226,7 @@ function SaveIndicator() {
     : unsaved
       ? t("Modifications non enregistrées")
       : lastSaved
-        ? t("Enregistré à {{time}}", { time: new Date(lastSaved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) })
+        ? t("Enregistré à {{time}}", { time: new Date(lastSaved).toLocaleTimeString(i18n.language, { hour: "2-digit", minute: "2-digit" }) })
         : t("Enregistré");
 
   const items: MenuEntry[] = [
@@ -262,7 +262,7 @@ function SaveIndicator() {
 
 /** Barre flottante en bas : mode (flèche ou main) et zoom (`CanvasToolbar.swift`, partie navigation) */
 function FloatingToolbar() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const handMode = useCanvasStore((s) => s.handMode);
   const zoom = useCanvasStore((s) => s.viewport.zoom);
   const s = useCanvasStore.getState;
@@ -307,7 +307,7 @@ function FloatingToolbar() {
         <ZoomOut size={17} strokeWidth={1.75} />
       </ToolButton>
       <button className="zoom-label" title={t("Revenir à 100 % (⌘0)")} onClick={() => s().zoomToActualSize()}>
-        {zoomLabel(zoom)}
+        {zoomLabel(zoom, i18n.language)}
       </button>
       <ToolButton title={t("Zoom avant (⌘+)")} onClick={() => s().zoomIn()}>
         <ZoomIn size={17} strokeWidth={1.75} />

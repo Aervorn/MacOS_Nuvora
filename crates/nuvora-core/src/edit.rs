@@ -268,6 +268,12 @@ impl CanvasEdit {
                 | CanvasEdit::SetTranscript { .. }
         )
     }
+
+    /// Modification silencieuse à garder quand on annule (`History::apply_silent`). Pas la hauteur des notes :
+    /// elle dépend de leur texte, que l'annulation change.
+    pub fn survives_undo(&self) -> bool {
+        self.is_silent() && !matches!(self, CanvasEdit::FitNotes { .. })
+    }
 }
 
 impl CanvasDocument {

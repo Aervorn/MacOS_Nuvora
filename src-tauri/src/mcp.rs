@@ -6,6 +6,7 @@
 
 use std::io::Read;
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use nuvora_core::{CanvasDocument, CanvasEdit, EditOutcome, Id};
 use nuvora_storage::mcp::{handle, McpHost};
@@ -18,35 +19,58 @@ use crate::external::{self, Locked};
 
 pub const PORT: u16 = 47110;
 
-/// Serveur en marche et jeton qu'il attend
+/// Serveur en marche et jeton qu'il attend (un nouveau jeton s'applique sans redémarrer le serveur)
 struct Running {
     server: Arc<Server>,
-    token: String,
+    token: Arc<Mutex<String>>,
 }
 
 static RUNNING: Mutex<Option<Running>> = Mutex::new(None);
 /// Dernière erreur de démarrage (port déjà pris…), montrée dans les réglages
 static LAST_ERROR: Mutex<Option<String>> = Mutex::new(None);
 
-/// Démarre, arrête ou redémarre le serveur selon les réglages
+/// Un serveur vient d'être arrêté : son port met un instant à se libérer
+static STOPPED: Mutex<Option<Instant>> = Mutex::new(None);
+
+/// Ouvre le port ; juste après un arrêt, réessaie pendant une seconde au plus
+fn listen() -> Result<Server, String> {
+    let recent = STOPPED.lock().ok().and_then(|s| *s).is_some_and(|t| t.elapsed() < Duration::from_secs(3));
+    let mut attempts = if recent { 20 } else { 1 };
+    loop {
+        attempts -= 1;
+        match Server::http(("127.0.0.1", PORT)) {
+            Ok(server) => return Ok(server),
+            Err(e) if attempts == 0 => return Err(e.to_string()),
+            Err(_) => std::thread::sleep(Duration::from_millis(50)),
+        }
+    }
+}
+
+/// Démarre ou arrête le serveur selon les réglages, ou lui donne son nouveau jeton
 pub fn sync(app: &AppHandle, settings: &Settings) {
     let Ok(mut running) = RUNNING.lock() else { return };
     let wanted = settings.mcp_enabled && !settings.mcp_token.is_empty();
     if let Some(current) = running.as_ref() {
-        if wanted && current.token == settings.mcp_token {
+        if wanted {
+            if let Ok(mut token) = current.token.lock() {
+                token.clone_from(&settings.mcp_token);
+            }
             return;
         }
         current.server.unblock();
         *running = None;
+        if let Ok(mut stopped) = STOPPED.lock() {
+            *stopped = Some(Instant::now());
+        }
     }
     if !wanted {
         set_error(None);
         return;
     }
-    match Server::http(("127.0.0.1", PORT)) {
+    match listen() {
         Ok(server) => {
             let server = Arc::new(server);
-            let token = settings.mcp_token.clone();
+            let token = Arc::new(Mutex::new(settings.mcp_token.clone()));
             let (app, listening, expected) = (app.clone(), server.clone(), token.clone());
             std::thread::spawn(move || serve(&app, &listening, &expected));
             *running = Some(Running { server, token });
@@ -95,14 +119,14 @@ fn local_origin(origin: &str) -> bool {
     matches!(host, "localhost" | "127.0.0.1" | "[::1]" | "null")
 }
 
-fn serve(app: &AppHandle, server: &Server, token: &str) {
+fn serve(app: &AppHandle, server: &Server, token: &Mutex<String>) {
     for mut request in server.incoming_requests() {
         let get = |name: &'static str| {
             request.headers().iter().find(|h| h.field.equiv(name)).map(|h| h.value.as_str().to_string())
         };
         let authorized = get("Authorization")
             .and_then(|v| v.strip_prefix("Bearer ").map(str::trim).map(str::to_string))
-            .is_some_and(|t| same_token(&t, token));
+            .is_some_and(|t| token.lock().is_ok_and(|expected| same_token(&t, &expected)));
         let origin_ok = get("Origin").is_none_or(|o| local_origin(&o));
         let path_ok = request.url().split('?').next() == Some("/mcp");
 

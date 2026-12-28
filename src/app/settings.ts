@@ -100,6 +100,8 @@ interface SettingsState {
   /** Au lancement, avant d'afficher la page */
   load: () => Promise<void>;
   update: (patch: Partial<Settings>) => void;
+  /** Réglages changés dans l'autre fenêtre (la capture suit la langue, le thème et les polices) */
+  receive: (settings: Settings) => void;
   loadFonts: () => Promise<void>;
   refreshFileManager: () => Promise<void>;
 }
@@ -138,6 +140,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     saving = saving.then(() => ipc.settingsSave(settings)).catch((e) => console.error("Réglages non enregistrés", e));
     if ("fileManager" in patch || "fileManagerPath" in patch) void saving.then(() => get().refreshFileManager());
     if ("language" in patch) void ipc.librarySetLanguage(resolvedLanguage(settings.language)).catch(() => undefined);
+  },
+
+  receive: (settings) => {
+    applyAppearance(settings, get().settings);
+    set({ settings });
   },
 
   loadFonts: async () => {

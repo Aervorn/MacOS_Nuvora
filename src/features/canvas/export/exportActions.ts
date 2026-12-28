@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import { create } from "zustand";
 import i18n from "../../../i18n";
 import { useAppStore } from "../../../app/store";
+import { errorText } from "../../../app/errors";
 import { ipc } from "../../../lib/ipc";
 import type { MenuEntry } from "../../../ui/ContextMenu";
 import type { Id } from "../../../bindings/Id";
@@ -54,7 +55,7 @@ export async function exportCanvas(format: ExportFormat, ids?: Id[]) {
     await settle();
     await ipc.canvasExportImage(path, format === "png", plan.width, plan.height);
   } catch (e) {
-    useAppStore.setState({ error: String(e instanceof Error ? e.message : e) });
+    useAppStore.setState({ error: errorText(e) });
   } finally {
     useExportStore.setState({ plan: null });
     document.documentElement.classList.remove("exporting");

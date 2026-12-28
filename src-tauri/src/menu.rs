@@ -19,7 +19,7 @@ pub const ITEMS: &[(&str, Option<&str>, &str, &str)] = &[
     ("new-canvas", Some("CmdOrCtrl+N"), "Nouveau canvas", "New Canvas"),
     ("new-folder", Some("CmdOrCtrl+Shift+N"), "Nouveau dossier", "New Folder"),
     ("palette", Some("CmdOrCtrl+K"), "Rechercher et commandes…", "Search and Commands…"),
-    ("capture", None, "Capture rapide (⌃⌥⌘N)…", "Quick Capture (⌃⌥⌘N)…"),
+    ("capture", None, "Capture rapide…", "Quick Capture…"),
     ("export-png", None, "Exporter en PNG…", "Export as PNG…"),
     ("export-pdf", None, "Exporter en PDF…", "Export as PDF…"),
     ("export-markdown", None, "Exporter en Markdown…", "Export as Markdown…"),

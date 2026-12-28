@@ -18,7 +18,7 @@ import { NO_GUIDES, type Guides } from "./guides";
 import { indexScene } from "./sceneIndex";
 import { updateSettings, useSettingsStore } from "../../app/settings";
 import type { Settings } from "../../bindings/Settings";
-import { errorText } from "aervorn-ui";
+import { errorText } from "../../app/errors";
 
 // État du canvas ouvert, côté page (`CanvasStore.swift` sans le document) : la scène à dessiner, la vue,
 // la sélection et le geste en cours. Le document reste dans Rust : un geste s'anime ici (`gesture`), puis
@@ -253,6 +253,8 @@ interface CanvasState {
 
   /** Enregistre tout de suite si la vue ou le contenu ont changé (⌘S, changement de canvas, fermeture) */
   flush: () => Promise<void>;
+  /** Avant de quitter ce canvas : saisie et note vocale en cours terminées, puis tout est enregistré */
+  leave: () => Promise<void>;
   /** Passage à l'arrière-plan : enregistre, sauf si l'enregistrement automatique est désactivé */
   flushIfAutosaving: () => Promise<void>;
 }
@@ -277,6 +279,11 @@ export const setOnActivateEmoji = (f: (id: Id) => void) => {
 let onActivateVoice: (id: Id) => void = () => undefined;
 export const setOnActivateVoice = (f: (id: Id) => void) => {
   onActivateVoice = f;
+};
+/** Avant de quitter le canvas : la note vocale en cours d'enregistrement y est gardée (`voice/voiceActions.ts`) */
+let beforeLeave: () => Promise<void> = () => Promise.resolve();
+export const setBeforeLeave = (f: () => Promise<void>) => {
+  beforeLeave = f;
 };
 let textTimer: ReturnType<typeof setTimeout> | undefined;
 /** Dernier texte envoyé à Rust pour la note en cours */
@@ -321,7 +328,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       if (refresh) onContentSaved();
     } catch (e) {
       // Canvas supprimé ou fermé entre-temps : rien à faire de plus
-      if (get().id === id) set({ saveError: errorText(e) });
+      if (get().id !== id) return;
+      // Reste à enregistrer : ⌘S, la prochaine modification ou le changement de canvas réessaieront
+      needsSave = true;
+      contentSaved ||= refresh;
+      set({ saveError: errorText(e) });
     }
   };
 
@@ -378,6 +389,18 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     if (outcome.select) set({ selection: new Set(outcome.select.filter((s) => visible.has(s))), selectedLink: null });
     else if (outcome.createdItem) set({ selection: new Set([outcome.createdItem]), selectedLink: null });
     if (outcome.changed) scheduleSave(true);
+  };
+
+  /** Envoie les hauteurs mesurées, un peu après la dernière. Pas pendant un geste : la carte retrouverait sa taille
+      d'avant (comme `interaction == nil` en Swift) ; elles partent alors à la fin du geste. */
+  const sendHeights = () => {
+    clearTimeout(fitTimer);
+    fitTimer = setTimeout(() => {
+      if (get().gesture.frames) return;
+      const heights = [...pendingHeights].map(([id, height]) => ({ id, height }));
+      pendingHeights.clear();
+      if (heights.length) void get().edit({ type: "fitNotes", heights });
+    }, 80);
   };
 
   /** Toute nouvelle position de la vue passe par ici */
@@ -457,6 +480,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
     clear: () => {
       clearTimeout(saveTimer);
       clearTimeout(textTimer);
+      clearTimeout(fitTimer);
+      pendingHeights.clear();
       needsSave = false;
       contentSaved = false;
       set({ ...reset, id: null, scene: null, needsFit: false });
@@ -521,7 +546,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       if (get().hovered !== id) set({ hovered: id });
     },
     setGesture: (gesture) => set({ gesture: { ...get().gesture, ...gesture } }),
-    endGesture: () => set({ gesture: NO_GESTURE }),
+    endGesture: () => {
+      set({ gesture: NO_GESTURE });
+      // Hauteurs mesurées pendant le geste
+      if (pendingHeights.size) sendHeights();
+    },
 
     edit: async (edit, group) => {
       const id = get().id;
@@ -605,6 +634,8 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       if (!editing) return;
       clearTimeout(textTimer);
       const text = get().draft;
+      // Comparé maintenant : une autre saisie peut commencer avant l'envoi, et changer `sentText`
+      const changed = text !== sentText;
       set({ editing: null, draft: "" });
       const id = get().id;
       if (!id) return;
@@ -612,8 +643,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
         if (editing.isNew && text.trim() === "") {
           // Note neuve laissée vide : elle disparaît, et l'historique avec elle (même groupe que sa création)
           await get().edit({ type: "delete", ids: [editing.id] }, editing.group);
-        } else if (text !== sentText) {
-          sentText = text;
+        } else if (changed) {
           await get().edit({ type: "setText", id: editing.id, text }, editing.group);
         }
         await ipc.canvasEndGroup(id).catch(() => undefined);
@@ -753,17 +783,7 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       const current = box(item.frame).height;
       if (item.kind === "note" ? height <= current + 0.5 : item.kind !== "text" || Math.abs(height - current) <= 0.5) return;
       pendingHeights.set(id, height);
-      clearTimeout(fitTimer);
-      fitTimer = setTimeout(() => {
-        // Pas pendant un geste : la carte retrouverait sa taille d'avant (comme `interaction == nil` en Swift)
-        if (get().gesture.frames) {
-          fitTimer = undefined;
-          return;
-        }
-        const heights = [...pendingHeights].map(([id, height]) => ({ id, height }));
-        pendingHeights.clear();
-        if (heights.length) void get().edit({ type: "fitNotes", heights });
-      }, 80);
+      sendHeights();
     },
 
     targets: (id) => {
@@ -890,6 +910,11 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       await get().syncText();
       await save();
     },
+    leave: async () => {
+      await beforeLeave();
+      await get().endEditing();
+      await get().flush();
+    },
     flushIfAutosaving: async () => {
       await get().syncText();
       if (get().autosave !== AUTOSAVE_OFF) await save();
@@ -897,9 +922,9 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
   };
 });
 
-/** Petite forme lisible du zoom : « 125 % » */
-// Espace fine insécable avant « % » (typographie française) : « 100 % » ne se coupe jamais
-export const zoomLabel = (zoom: number) => `${Math.round(zoom * 100)}\u202f%`;
+/** Petite forme lisible du zoom, dans la langue de l'interface : « 125 % » (espace fine insécable), « 125% » */
+export const zoomLabel = (zoom: number, language: string) =>
+  new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 0 }).format(zoom);
 
 /** Réglages qui concernent le canvas (`settings.json`) : repris ici au lancement et à chaque changement,
  *  qu'il vienne des réglages ou de la barre d'outils du canvas */

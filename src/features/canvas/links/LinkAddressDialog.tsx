@@ -75,7 +75,7 @@ export function LinkAddressDialog() {
         <input
           ref={input}
           value={text}
-          placeholder="https://exemple.fr"
+          placeholder="https://example.com"
           spellCheck={false}
           autoCorrect="off"
           autoCapitalize="off"

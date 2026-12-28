@@ -20,7 +20,7 @@ use nuvora_storage::{
 };
 use serde::Serialize;
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::paths;
 use crate::transcribe;
@@ -125,11 +125,11 @@ pub fn library_get(state: State<LibraryState>) -> CommandResult<LibraryIndex> {
 }
 
 #[tauri::command]
-pub fn library_set_language(state: State<LibraryState>, language: Language) -> CommandResult<()> {
-    with_library(&state, |lib| {
-        lib.set_language(language);
-        Ok(())
-    })
+pub fn library_set_language(app: AppHandle, state: State<LibraryState>, language: Language) -> CommandResult<()> {
+    with_library(&state, |lib| lib.set_language(language))?;
+    // La boîte de réception a pu changer de nom : la barre latérale est relue
+    let _ = app.emit_to("main", "library-changed", ());
+    Ok(())
 }
 
 /// Toutes les cartes de tous les canvas, des plus récentes aux plus anciennes (le canvas ouvert est enregistré
@@ -193,7 +193,11 @@ pub fn canvas_send_items(app: AppHandle, source: Id, ids: Vec<Id>, target: Id, c
     let assets: std::collections::HashSet<String> = content.items.iter().flat_map(|i| i.referenced_assets()).collect();
     let (from, to) = (locked.library().assets_dir(source), locked.library().assets_dir(target));
     let _ = std::fs::create_dir_all(&to);
-    nuvora_storage::shared::copy_assets(&assets, &from, &to);
+    // Rien n'est retiré du canvas de départ si un fichier n'est pas arrivé
+    let failed = nuvora_storage::shared::copy_assets(&assets, &from, &to);
+    if let Some(name) = failed.first() {
+        return Err(format!("copie de {name} impossible : rien n'a été envoyé"));
+    }
     let sent = locked.edit(target, &[CanvasEdit::Paste { content }])?.remove(0).select.map(|s| s.len()).unwrap_or(0);
     if !copy && sent > 0 {
         locked.edit(source, &[CanvasEdit::Delete { ids }])?;
@@ -772,6 +776,8 @@ pub fn settings_save(app: AppHandle, state: State<SettingsState>, settings: Sett
     settings.save(&paths::data_dir(&app)?)?;
     crate::capture::sync(&app, &settings);
     crate::mcp::sync(&app, &settings);
+    // La fenêtre de capture reste chargée (masquée) : langue, thème et police y suivent aussi
+    let _ = app.emit_to("capture", "settings-changed", &settings);
     *state.0.lock().map_err(|_| "réglages indisponibles")? = settings;
     Ok(())
 }
