@@ -4,16 +4,24 @@
     <title>Nuvora</title>
     <link>https://github.com/Aervorn/MacOS_Nuvora</link>
     <item>
-      <title>Nuvora 0.5.3</title>
-      <pubDate>Mon, 28 Dec 2026 08:59:59 +0000</pubDate>
-      <sparkle:version>9</sparkle:version>
-      <sparkle:shortVersionString>0.5.3</sparkle:shortVersionString>
+      <title>Nuvora 0.5.4</title>
+      <pubDate>Wed, 30 Dec 2026 07:08:20 +0000</pubDate>
+      <sparkle:version>10</sparkle:version>
+      <sparkle:shortVersionString>0.5.4</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
-      <description><![CDATA[<ul><li>Improved: the two columns in <b>Settings</b> now have a similar height, even when the AI app connection is on.</li>
-<li>Improved: in <b>AI App Connection</b>, pick <b>Claude Code</b> or <b>Claude Desktop</b> to show only what you need to copy.</li></ul>]]></description>
-      <description xml:lang="fr"><![CDATA[<ul><li>Amélioration : les deux colonnes des <b>Réglages</b> ont maintenant une hauteur proche, même quand la connexion aux apps IA est activée.</li>
-<li>Amélioration : dans <b>Connexion aux apps IA</b>, choisis <b>Claude Code</b> ou <b>Claude Desktop</b> pour n'afficher que ce qu'il faut copier.</li></ul>]]></description>
-      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.5.3/Nuvora-0.5.3.dmg" type="application/octet-stream" sparkle:edSignature="vmX7ZLLX6CuhlCX6IQdRq9x28QM1/KDJvfOKnTYpQdEApRw7cmHjZAdVD4JkfXJ0eCkK+kern2oUPBreKFEHDg==" length="15915371" />
+      <description><![CDATA[<ul><li><b>Updates</b>: Nuvora now checks for a new version each time it opens, then every 24 hours, even after the Mac has been asleep. Your previous choice about automatic checks is kept.</li>
+<li><b>Updates</b>: the sidebar row shows the progress of the download. With the sidebar collapsed, a dot on the Settings icon tells you about an update.</li>
+<li><b>Updates</b>: if your canvas couldn't be saved before restarting, click <b>Restart Nuvora</b> to try again, without downloading anything again. A voice note that couldn't be saved is kept and tried again.</li>
+<li>Fixed: after an update, Nuvora comes back to the front (starting with the next update).</li>
+<li><b>Data safety</b>: if the list of your canvases can't be read, Nuvora rebuilds it from the canvases on your Mac, keeps the old file and tells you.</li>
+<li><b>Data safety</b>: images and files a canvas no longer uses go to the Trash instead of being deleted for good.</li></ul>]]></description>
+      <description xml:lang="fr"><![CDATA[<ul><li><b>Mises à jour</b> : Nuvora cherche maintenant une nouvelle version à chaque lancement, puis toutes les 24 heures, même après une veille du Mac. Ton ancien choix pour la recherche automatique est gardé.</li>
+<li><b>Mises à jour</b> : l'avancement du téléchargement s'affiche dans la ligne de la barre latérale. Barre réduite, un point sur l'icône des Réglages signale une mise à jour.</li>
+<li><b>Mises à jour</b> : si ton canvas n'a pas pu être enregistré avant la relance, clique sur <b>Relancer Nuvora</b> pour réessayer, sans rien retélécharger. Une note vocale qui n'a pas pu être enregistrée est gardée et réessayée.</li>
+<li>Correction : après une mise à jour, Nuvora revient au premier plan (à partir de la prochaine mise à jour).</li>
+<li><b>Sécurité de tes données</b> : si la liste de tes canvas devient illisible, Nuvora la reconstruit à partir des canvas présents sur ton Mac, garde l'ancien fichier et te prévient.</li>
+<li><b>Sécurité de tes données</b> : les images et fichiers qu'un canvas n'utilise plus vont à la corbeille, au lieu d'être supprimés définitivement.</li></ul>]]></description>
+      <enclosure url="https://github.com/Aervorn/MacOS_Nuvora/releases/download/v0.5.4/Nuvora-0.5.4.dmg" type="application/octet-stream" sparkle:edSignature="3JO84MffVqmQP/E6+DnStZbMpNV+P26XYIIzOG55Dyo1Y6Z9RiFimkZpo9n1EtOiNGlYdRsmRHqhMCyO7a5HAQ==" length="15937192" />
     </item>
   </channel>
 </rss>
