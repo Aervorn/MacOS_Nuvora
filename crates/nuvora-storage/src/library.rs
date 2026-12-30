@@ -8,7 +8,7 @@ use nuvora_core::library::{standard_compare, standard_contains};
 use nuvora_core::{json, CanvasDocument, CanvasEntry, CanvasFile, Id, ItemColor, LibraryFolder, LibraryIndex, SharedContent, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::fsutil::{copy_dir, move_to_trash, write_atomic};
+use crate::fsutil::{copy_atomic, copy_dir, move_to_trash, write_atomic};
 use crate::{shared, welcome, Result};
 
 /// Langue des textes créés par l'app (noms par défaut, canvas d'accueil)
@@ -35,8 +35,10 @@ impl Language {
 #[cfg_attr(test, derive(ts_rs::TS))]
 #[serde(rename_all = "camelCase")]
 pub struct LoadReport {
-    /// `library.json` ne se lisait pas : il a été renommé ainsi (dans le dossier des données)
+    /// `library.json` ne se lisait pas : il est gardé sous ce nom (dans le dossier des données)
     pub set_aside: Option<String>,
+    /// Nombre de canvas retrouvés sur le disque pour reconstruire la bibliothèque (0 si `set_aside` est vide)
+    pub rebuilt_canvases: usize,
     /// Canvas retirés de la liste parce que leur dossier a disparu
     pub missing_canvases: Vec<String>,
     /// Bibliothèque vide : le canvas « Bienvenue » a été créé
@@ -209,11 +211,14 @@ impl Library {
             Ok(data) => match json::from_slice::<LibraryIndex>(&data) {
                 Ok(index) => library.index = index,
                 Err(_) => {
-                    // Fichier illisible : on le met de côté plutôt que de l'écraser
+                    // Fichier illisible : une copie est mise de côté, puis la bibliothèque est reconstruite à partir
+                    // des canvas du disque. L'original reste en place jusqu'à ce que le nouveau le remplace d'un
+                    // coup : un arrêt entre les deux ne perd rien
                     let name = format!("library-{}.json", Timestamp::now().datetime().timestamp());
-                    fs::rename(&index_path, library.root.join(&name))
+                    copy_atomic(&index_path, &library.root.join(&name))
                         .map_err(|e| format!("library.json illisible et impossible à mettre de côté : {e}"))?;
                     report.set_aside = Some(name);
+                    library.rebuild_index(&data);
                 }
             },
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -225,6 +230,10 @@ impl Library {
             std::mem::take(&mut library.index.canvases).into_iter().partition(|c| library.canvas_file(c.id).exists());
         library.index.canvases = kept;
         report.missing_canvases = missing.into_iter().map(|c| c.name).collect();
+        if report.set_aside.is_some() {
+            report.rebuilt_canvases = library.index.canvases.len();
+            library.save_index()?;
+        }
 
         if library.index.canvases.is_empty() && library.index.folders.is_empty() {
             let doc = welcome::document(language);
@@ -288,7 +297,7 @@ impl Library {
         Ok(entry)
     }
 
-    fn unique_canvas_name(&self, base: &str, folder: Option<Id>) -> String {
+    pub(crate) fn unique_canvas_name(&self, base: &str, folder: Option<Id>) -> String {
         let names: Vec<&str> = self.index.canvases_in(folder).iter().map(|c| c.name.as_str()).collect();
         LibraryIndex::unique_name(base, &names)
     }

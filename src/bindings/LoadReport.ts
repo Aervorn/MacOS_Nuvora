@@ -5,9 +5,13 @@
  */
 export type LoadReport = { 
 /**
- * `library.json` ne se lisait pas : il a été renommé ainsi (dans le dossier des données)
+ * `library.json` ne se lisait pas : il est gardé sous ce nom (dans le dossier des données)
  */
 setAside: string | null, 
+/**
+ * Nombre de canvas retrouvés sur le disque pour reconstruire la bibliothèque (0 si `set_aside` est vide)
+ */
+rebuiltCanvases: number, 
 /**
  * Canvas retirés de la liste parce que leur dossier a disparu
  */

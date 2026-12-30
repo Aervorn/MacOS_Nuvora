@@ -32,6 +32,7 @@
   "Le contenu actuel de {{dir}} ira à la corbeille, puis ta bibliothèque Swift y sera copiée. La version Swift n'est pas modifiée.": "The current content of {{dir}} will go to the Trash, then your Swift library will be copied there. The Swift version is not modified.",
   "Bibliothèque Swift trouvée : {{canvases}} canvas, {{folders}} dossiers. Copie-la ici pour tester la version Tauri sur tes vraies données (l'original n'est pas touché).": "Swift library found: {{canvases}} canvases, {{folders}} folders. Copy it here to try the Tauri version on your real data (the original is not touched).",
   "Import terminé : {{canvases}} canvas et {{folders}} dossiers copiés depuis la version Swift.": "Import done: {{canvases}} canvases and {{folders}} folders copied from the Swift version.",
+  "library.json ne se lisait pas : Nuvora a reconstruit ta bibliothèque à partir des canvas présents sur le disque (canvas retrouvés : {{found}}). Vérifie leurs noms et leurs dossiers. L'ancien fichier est gardé sous le nom {{name}}.": "library.json couldn't be read: Nuvora rebuilt your library from the canvases on the disk (canvases found: {{found}}). Check their names and folders. The old file is kept as {{name}}.",
   "library.json ne se lisait pas : il a été mis de côté sous le nom {{name}}.": "library.json could not be read: it was set aside as {{name}}.",
   "Canvas introuvables sur le disque, retirés de la liste : {{names}}": "Canvases missing on disk, removed from the list: {{names}}",
   "1 carte": "1 card",

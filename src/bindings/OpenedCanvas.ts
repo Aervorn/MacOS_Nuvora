@@ -7,7 +7,7 @@ import type { CanvasFile } from "./CanvasFile";
  */
 export type OpenedCanvas = { entry: CanvasEntry, file: CanvasFile, 
 /**
- * Fichiers d'`assets/` supprimés parce que plus aucun élément ne les utilise
+ * Fichiers d'`assets/` mis à la corbeille parce que plus aucun élément ne les utilise
  */
 prunedAssets: Array<string>, 
 /**

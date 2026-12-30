@@ -12,7 +12,7 @@ export type OpenedSession = { entry: CanvasEntry,
  */
 viewport: Viewport | null, scene: CanvasScene, 
 /**
- * Fichiers d'`assets/` supprimés parce que plus aucun élément ne les utilise
+ * Fichiers d'`assets/` mis à la corbeille parce que plus aucun élément ne les utilise
  */
 prunedAssets: Array<string>, 
 /**

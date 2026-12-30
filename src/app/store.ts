@@ -109,7 +109,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       const index = settingsNow().alwaysShowInbox ? await ipc.libraryEnsureInbox().catch(() => loadedIndex) : loadedIndex;
       const t = i18n.t.bind(i18n);
       const notices: string[] = [];
-      if (loaded.report.setAside)
+      if (loaded.report.setAside && loaded.report.rebuiltCanvases > 0)
+        notices.push(
+          t(
+            "library.json ne se lisait pas : Nuvora a reconstruit ta bibliothèque à partir des canvas présents sur le disque (canvas retrouvés : {{found}}). Vérifie leurs noms et leurs dossiers. L'ancien fichier est gardé sous le nom {{name}}.",
+            { found: loaded.report.rebuiltCanvases, name: loaded.report.setAside },
+          ),
+        );
+      else if (loaded.report.setAside)
         notices.push(t("library.json ne se lisait pas : il a été mis de côté sous le nom {{name}}.", { name: loaded.report.setAside }));
       if (loaded.report.missingCanvases.length)
         notices.push(t("Canvas introuvables sur le disque, retirés de la liste : {{names}}", { names: loaded.report.missingCanvases.join(", ") }));

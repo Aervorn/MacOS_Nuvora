@@ -2,11 +2,12 @@
 //! et de `LibraryStore.openSelected`).
 
 use std::fs;
+use std::path::Path;
 
 use nuvora_core::{json, CanvasEdit, CanvasEntry, CanvasFile, EditOutcome, Id};
 use serde::Serialize;
 
-use crate::fsutil::write_atomic;
+use crate::fsutil::{move_to_trash, write_atomic};
 use crate::library::Library;
 use crate::{shared, Result};
 
@@ -17,7 +18,7 @@ use crate::{shared, Result};
 pub struct OpenedCanvas {
     pub entry: CanvasEntry,
     pub file: CanvasFile,
-    /// Fichiers d'`assets/` supprimés parce que plus aucun élément ne les utilise
+    /// Fichiers d'`assets/` mis à la corbeille parce que plus aucun élément ne les utilise
     pub pruned_assets: Vec<String>,
     /// Conteneurs partagés mis à jour depuis un autre canvas (déjà enregistré)
     pub pulled_shared: usize,
@@ -58,7 +59,7 @@ impl Library {
 
         let assets = self.assets_dir(id);
         let _ = fs::create_dir_all(&assets);
-        let pruned_assets = prune_orphan_assets(&assets, &file);
+        let pruned_assets = prune_orphan_assets(&assets, &file, move_to_trash);
 
         // Deux conteneurs du canvas synchronisés sur le même contenu (dupliqués avant la 0.5.1) : le premier le
         // reste, les autres deviennent indépendants, sinon ils se videraient l'un l'autre
@@ -170,9 +171,10 @@ impl Library {
     }
 }
 
-/// Supprime les fichiers d'`assets/` que plus aucun élément n'utilise (ceux des éléments supprimés).
-/// Les fichiers cachés (`.DS_Store`…) sont laissés.
-fn prune_orphan_assets(assets: &std::path::Path, file: &CanvasFile) -> Vec<String> {
+/// Met à la corbeille (`trash`) les fichiers d'`assets/` que plus aucun élément n'utilise (ceux des éléments supprimés).
+/// Les fichiers cachés (`.DS_Store`…) sont laissés, comme un fichier que la corbeille refuse : jamais de
+/// suppression définitive.
+fn prune_orphan_assets(assets: &Path, file: &CanvasFile, trash: impl Fn(&Path) -> Result<()>) -> Vec<String> {
     let used = file.document.referenced_assets();
     let Ok(entries) = fs::read_dir(assets) else { return Vec::new() };
     let mut removed = Vec::new();
@@ -181,10 +183,45 @@ fn prune_orphan_assets(assets: &std::path::Path, file: &CanvasFile) -> Vec<Strin
         if name.starts_with('.') || used.contains(&name) || !entry.path().is_file() {
             continue;
         }
-        if fs::remove_file(entry.path()).is_ok() {
+        if trash(&entry.path()).is_ok() {
             removed.push(name);
         }
     }
     removed.sort();
     removed
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use nuvora_core::{CanvasDocument, CanvasItem, ItemKind, Rect};
+    use std::cell::RefCell;
+
+    #[test]
+    fn unused_assets_go_to_the_trash_and_stay_if_it_refuses() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut doc = CanvasDocument::default();
+        let mut image = CanvasItem::new(ItemKind::Image, Rect::new(0.0, 0.0, 10.0, 10.0));
+        image.asset = Some("used.png".into());
+        doc.items.push(image);
+        let file = CanvasFile::new(doc, None);
+        for name in ["used.png", "orphan.png", "orphan.mov", ".DS_Store"] {
+            fs::write(dir.path().join(name), b"x").unwrap();
+        }
+
+        // Corbeille indisponible : tout reste sur le disque
+        assert!(prune_orphan_assets(dir.path(), &file, |_| Err("refus".into())).is_empty());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 4);
+
+        // Seuls les fichiers inutilisés passent par la corbeille, et rien d'autre ne les supprime
+        let trashed = RefCell::new(Vec::new());
+        let removed = prune_orphan_assets(dir.path(), &file, |path| {
+            trashed.borrow_mut().push(path.file_name().unwrap().to_string_lossy().to_string());
+            Ok(())
+        });
+        assert_eq!(removed, ["orphan.mov", "orphan.png"]);
+        trashed.borrow_mut().sort();
+        assert_eq!(*trashed.borrow(), removed);
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 4);
+    }
 }

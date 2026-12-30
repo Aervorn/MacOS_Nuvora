@@ -88,7 +88,8 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG, de `latest
   toujours passer par `Timestamp`. Ne jamais écrire un fichier avec `serde_json` directement.
 - **Nouveau champ** dans un élément ou un lien : `#[serde(default)]` (et `skip_serializing_if` s'il est
   facultatif), sinon les anciens fichiers ne se lisent plus. Ajouter un cas dans `tests/compat_tests.rs`.
-- **Un fichier illisible n'est jamais écrasé** (bibliothèque renommée, canvas non ouvert), comme en Swift.
+- **Un fichier illisible n'est jamais écrasé** (canvas non ouvert, comme en Swift). `library.json` : copie mise de
+  côté, puis bibliothèque reconstruite à partir des canvas du disque (`nuvora-storage/src/recover.rs`).
 - Commentaires en français, l'interface tutoie.
 - Raccourcis clavier : chiffres avec `e.code` (en AZERTY, ⌘1 donne `e.key = "&"`), lettres avec `e.key`
   (`e.code` est la position de la touche : en AZERTY, le A est à la place du Q du QWERTY).
@@ -97,8 +98,8 @@ La page est construite dans `dist-web/` (`dist/` reste celui des DMG, de `latest
 - Nouveau type échangé avec la page : `#[cfg_attr(test, derive(ts_rs::TS))]` dans `nuvora-storage` (ou
   `#[cfg_attr(feature = "ts", derive(ts_rs::TS))]` dans `nuvora-core`), l'ajouter à la liste de
   `export_typescript_bindings` (`crates/nuvora-storage/src/lib.rs`), puis `cargo test` : `src/bindings/` est à jour.
-- Toute écriture passe par `fsutil::write_atomic`, toute suppression par `fsutil::move_to_trash`
-  (sauf le nettoyage des fichiers inutilisés d'`assets/`, définitif comme en Swift).
+- Toute écriture passe par `fsutil::write_atomic`, toute suppression par `fsutil::move_to_trash`,
+  y compris le nettoyage des fichiers inutilisés d'`assets/` à l'ouverture d'un canvas.
 - Le canvas ouvert s'enregistre depuis sa session : `canvas_save(id, viewport)` écrit le document de la
   session, et ne met à jour la bibliothèque (date, nombre de cartes) que si le contenu a changé. La page
   n'envoie jamais le document. Dupliquer un canvas ou préparer l'insertion d'un conteneur enregistre d'abord

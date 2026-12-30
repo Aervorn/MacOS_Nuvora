@@ -16,10 +16,10 @@
 //!
 //! Règles reprises de la version Swift :
 //! - toutes les écritures sont atomiques (fichier temporaire puis renommage) ;
-//! - un fichier illisible n'est jamais écrasé : `library.json` est mis de côté, un canvas illisible n'est
-//!   pas ouvert ;
+//! - un fichier illisible n'est jamais écrasé : `library.json` est mis de côté et la bibliothèque
+//!   reconstruite à partir des canvas (`recover.rs`), un canvas illisible n'est pas ouvert ;
 //! - supprimer met à la corbeille de macOS (récupérable) ;
-//! - à l'ouverture d'un canvas, les fichiers d'`assets/` que plus rien n'utilise sont supprimés.
+//! - à l'ouverture d'un canvas, les fichiers d'`assets/` que plus rien n'utilise vont aussi à la corbeille.
 
 mod canvas;
 pub mod capture;
@@ -30,6 +30,7 @@ pub mod fonts;
 pub mod fsutil;
 mod import;
 mod library;
+mod recover;
 pub mod markdown_io;
 pub mod mcp;
 pub mod media;

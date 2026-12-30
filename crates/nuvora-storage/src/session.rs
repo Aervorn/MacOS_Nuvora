@@ -32,7 +32,7 @@ pub struct OpenedSession {
     /// `None` : jamais ouvert, la page cadre tout le contenu
     pub viewport: Option<Viewport>,
     pub scene: CanvasScene,
-    /// Fichiers d'`assets/` supprimés parce que plus aucun élément ne les utilise
+    /// Fichiers d'`assets/` mis à la corbeille parce que plus aucun élément ne les utilise
     pub pruned_assets: Vec<String>,
     /// Conteneurs partagés mis à jour depuis un autre canvas (déjà enregistré)
     pub pulled_shared: usize,
