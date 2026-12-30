@@ -233,6 +233,14 @@ Avant de se relancer, Nuvora termine et enregistre ce que tu es en train d'écri
 
 ## 📝 Historique des versions
 
+### 0.5.4
+- **Mises à jour** : Nuvora cherche maintenant une nouvelle version à chaque lancement, puis toutes les 24 heures, même après une veille du Mac. Ton ancien choix pour la recherche automatique est gardé.
+- **Mises à jour** : l'avancement du téléchargement s'affiche dans la ligne de la barre latérale. Barre réduite, un point sur l'icône des Réglages signale une mise à jour.
+- **Mises à jour** : si ton canvas n'a pas pu être enregistré avant la relance, clique sur **Relancer Nuvora** pour réessayer, sans rien retélécharger. Une note vocale qui n'a pas pu être enregistrée est gardée et réessayée.
+- Correction : après une mise à jour, Nuvora revient au premier plan (à partir de la prochaine mise à jour).
+- **Sécurité de tes données** : si la liste de tes canvas devient illisible, Nuvora la reconstruit à partir des canvas présents sur ton Mac, garde l'ancien fichier et te prévient.
+- **Sécurité de tes données** : les images et fichiers qu'un canvas n'utilise plus vont à la corbeille, au lieu d'être supprimés définitivement.
+
 ### 0.5.3
 - Amélioration : les deux colonnes des **Réglages** ont maintenant une hauteur proche, même quand la connexion aux apps IA est activée.
 - Amélioration : dans **Connexion aux apps IA**, choisis **Claude Code** ou **Claude Desktop** pour n'afficher que ce qu'il faut copier.

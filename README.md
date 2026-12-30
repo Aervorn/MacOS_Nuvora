@@ -233,6 +233,14 @@ Before restarting, Nuvora finishes and saves what you're writing or recording. I
 
 ## 📝 Changelog
 
+### 0.5.4
+- **Updates**: Nuvora now checks for a new version each time it opens, then every 24 hours, even after the Mac has been asleep. Your previous choice about automatic checks is kept.
+- **Updates**: the sidebar row shows the progress of the download. With the sidebar collapsed, a dot on the Settings icon tells you about an update.
+- **Updates**: if your canvas couldn't be saved before restarting, click **Restart Nuvora** to try again, without downloading anything again. A voice note that couldn't be saved is kept and tried again.
+- Fixed: after an update, Nuvora comes back to the front (starting with the next update).
+- **Data safety**: if the list of your canvases can't be read, Nuvora rebuilds it from the canvases on your Mac, keeps the old file and tells you.
+- **Data safety**: images and files a canvas no longer uses go to the Trash instead of being deleted for good.
+
 ### 0.5.3
 - Improved: the two columns in **Settings** now have a similar height, even when the AI app connection is on.
 - Improved: in **AI App Connection**, pick **Claude Code** or **Claude Desktop** to show only what you need to copy.
