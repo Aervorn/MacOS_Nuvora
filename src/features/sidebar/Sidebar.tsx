@@ -9,7 +9,7 @@ import { updateSettings, useSettings } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { InlineRename } from "../../ui/InlineRename";
-import { Keys, UpdateRow } from "aervorn-ui";
+import { Keys, UpdateRow, useUpdater } from "aervorn-ui";
 import type { CanvasEntry } from "../../bindings/CanvasEntry";
 import type { ContainerRef } from "../../bindings/ContainerRef";
 import type { Id } from "../../bindings/Id";
@@ -407,6 +407,9 @@ function SidebarRail() {
   const { t } = useTranslation();
   const app = useAppStore.getState;
   const settingsOpen = useAppStore((s) => s.settingsOpen);
+  // La ligne des mises à jour n'a pas sa place ici : un point sur Réglages, où se trouve leur panneau
+  const { found, installed } = useUpdater(updater);
+  const update = installed ? updater.texts().relaunch(updater.name) : found ? updater.texts().availableRow(found.version) : null;
   return (
     <aside className="sidebar rail">
       <div className="titlebar-space" data-tauri-drag-region />
@@ -422,10 +425,11 @@ function SidebarRail() {
       <span className="header-spacer" />
       <button
         className={`icon-button ${settingsOpen ? "active" : ""}`}
-        title={t("Réglages") + " (⌘,)"}
+        title={t("Réglages") + " (⌘,)" + (update ? ` · ${update}` : "")}
         onClick={() => app().setSettingsOpen(!settingsOpen)}
       >
         <Settings size={17} strokeWidth={1.75} />
+        {update && <i className="rail-dot" />}
       </button>
     </aside>
   );

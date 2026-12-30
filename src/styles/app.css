@@ -273,6 +273,21 @@
   border-radius: var(--radius-m);
 }
 
+/* Mise à jour proposée, ou installée et pas encore relancée */
+.sidebar.rail .icon-button:has(.rail-dot) {
+  position: relative;
+}
+
+.rail-dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
 .icon-button.active {
   background: var(--hover);
   color: var(--text);
