@@ -280,7 +280,8 @@ let onActivateVoice: (id: Id) => void = () => undefined;
 export const setOnActivateVoice = (f: (id: Id) => void) => {
   onActivateVoice = f;
 };
-/** Avant de quitter le canvas : la note vocale en cours d'enregistrement y est gardée (`voice/voiceActions.ts`) */
+/** Avant de quitter le canvas : la note vocale en cours d'enregistrement y est gardée (`voice/voiceActions.ts`).
+    Rejette si elle n'a pas pu l'être ; le prochain appel réessaie. */
 let beforeLeave: () => Promise<void> = () => Promise.resolve();
 export const setBeforeLeave = (f: () => Promise<void>) => {
   beforeLeave = f;
@@ -302,6 +303,8 @@ let editCounter = 0;
 let settleTimer: ReturnType<typeof setTimeout> | undefined;
 /** La vue ou le contenu ont changé depuis le dernier enregistrement */
 let needsSave = false;
+/** Dernier enregistrement parti ; ne rejette jamais (l'échec va dans `saveError`) */
+let saving: Promise<void> = Promise.resolve();
 /** Le contenu a changé : la bibliothèque (date, nombre de cartes) est à relire après l'enregistrement */
 let contentSaved = false;
 
@@ -312,7 +315,7 @@ export const setOnContentSaved = (f: () => void) => {
 };
 
 export const useCanvasStore = create<CanvasState>((set, get) => {
-  const save = async () => {
+  const saveNow = async () => {
     clearTimeout(saveTimer);
     saveTimer = undefined;
     const { id, viewport } = get();
@@ -335,6 +338,10 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       set({ saveError: errorText(e) });
     }
   };
+
+  /** Un seul enregistrement à la fois : celui qui est déjà parti est attendu (son échec aussi) avant de conclure
+      que tout est enregistré */
+  const save = () => (saving = saving.then(saveNow));
 
   /** Programme l'enregistrement selon le réglage ; `content` : le contenu a changé (pas seulement la vue) */
   const scheduleSave = (content = false) => {
@@ -911,9 +918,12 @@ export const useCanvasStore = create<CanvasState>((set, get) => {
       await save();
     },
     leave: async () => {
-      await beforeLeave();
+      let lost: unknown = null;
+      await beforeLeave().catch((e) => (lost = e));
       await get().endEditing();
       await get().flush();
+      // Note vocale pas encore écrite dans le canvas : comme un enregistrement raté, on ne part pas sans elle
+      if (lost !== null) set({ unsaved: true, saveError: errorText(lost) });
     },
     flushIfAutosaving: async () => {
       await get().syncText();

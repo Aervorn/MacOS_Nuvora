@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Bot, Copy, FolderSync, Inbox, LayoutDashboard, RefreshCw, Settings2, type LucideIcon } from "lucide-react";
+import { Bot, Copy, Inbox, LayoutDashboard, RefreshCw, Settings2, type LucideIcon } from "lucide-react";
+import { UpdateSettings } from "aervorn-ui";
 import { useAppStore } from "../../app/store";
-import { checkForUpdates, setUpdateDialogOpen, updateOffered, updatesEnabled, useUpdater } from "../../app/updater";
+import { updater } from "../../app/updater";
 import { THEMES, THEME_ACCENTS, updateSettings, useSettings, useSettingsStore } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import type { Theme } from "../../bindings/Theme";
@@ -29,13 +30,7 @@ export function themeLabel(t: (key: string) => string, theme: Theme): string {
 
 export function SettingsScreen() {
   const { t } = useTranslation();
-  const mcpEnabled = useSettings((s) => s.mcpEnabled);
   const close = () => useAppStore.getState().setSettingsOpen(false);
-  const updates = (
-    <Panel title={t("Mises à jour")} icon={FolderSync} tint="var(--settings-green)">
-      <UpdateSettings />
-    </Panel>
-  );
 
   // Échap ferme les réglages (sauf dans une liste déroulante ouverte)
   useEffect(() => {
@@ -58,8 +53,8 @@ export function SettingsScreen() {
         </button>
       </header>
       <div className="settings-body">
-        {/* Deux colonnes de hauteurs proches quand la place le permet, sinon l'une sous l'autre. Le panneau MCP est
-            trois fois plus haut une fois activé : « Mises à jour » passe alors dans la colonne de gauche. */}
+        {/* Deux colonnes de hauteurs proches quand la place le permet, sinon l'une sous l'autre. « Mises à jour » est
+            en bas de la plus courte (mesurée avec les réglages d'origine, MCP désactivé) et n'en change jamais. */}
         <div className="settings-columns">
           <div className="settings-column">
             <Panel title={t("Général")} icon={Settings2} tint="var(--settings-blue)">
@@ -68,7 +63,6 @@ export function SettingsScreen() {
             <Panel title={t("Capture rapide")} icon={Inbox} tint="var(--settings-blue)">
               <CaptureSettings />
             </Panel>
-            {mcpEnabled && updates}
           </div>
           <div className="settings-column">
             <Panel title={t("Canvas")} icon={LayoutDashboard} tint="var(--settings-purple)">
@@ -77,7 +71,7 @@ export function SettingsScreen() {
             <Panel title={t("Connexion aux apps IA (MCP)")} icon={Bot} tint="var(--settings-purple)">
               <McpSettings />
             </Panel>
-            {!mcpEnabled && updates}
+            <UpdateSettings updater={updater} />
           </div>
         </div>
       </div>
@@ -581,73 +575,6 @@ function McpSettings() {
           </Group>
         </>
       )}
-    </>
-  );
-}
-
-/** Panneau « Mises à jour » (`UpdateSettings` en Swift, avec Sparkle) : recherche automatique, recherche à la
- *  demande ; la fenêtre « Mise à jour disponible » montre les nouveautés et installe */
-function UpdateSettings() {
-  const { t, i18n } = useTranslation();
-  const info = useAppStore((s) => s.info);
-  const automatic = useSettings((s) => s.checkForUpdates);
-  const { status, version, progress, error, failed, lastCheck } = useUpdater();
-  const offered = useUpdater(updateOffered);
-
-  if (!updatesEnabled)
-    return (
-      <div className="settings-group">
-        <p className="muted">{t("Désactivées dans les versions de développement.")}</p>
-        {info && <p className="muted">{t("Version {{version}}", { version: info.version })}</p>}
-      </div>
-    );
-
-  const state =
-    status === "checking"
-      ? t("Recherche…")
-      : status === "upToDate"
-        ? t("Nuvora est à jour.")
-        : status === "available"
-          ? t("Nuvora {{version}} est disponible.", { version })
-          : status === "downloading"
-            ? progress != null
-              ? t("Téléchargement… {{percent}} %", { percent: Math.round(progress * 100) })
-              : t("Téléchargement…")
-            : status === "installing"
-              ? t("Installation, puis Nuvora va se relancer…")
-              : status === "error"
-                ? failed === "install"
-                  ? t("L'installation a échoué : {{error}}", { error })
-                  : t("La recherche a échoué : {{error}}", { error })
-                : null;
-
-  return (
-    <>
-      <Toggle
-        label={t("Rechercher automatiquement les mises à jour")}
-        checked={automatic}
-        onChange={(v) => updateSettings({ checkForUpdates: v })}
-      />
-      <div className="settings-group">
-        {info && <p className="muted">{t("Version {{version}}", { version: info.version })}</p>}
-        {state && <p className={status === "error" ? "error-text" : status === "available" ? "" : "muted"}>{state}</p>}
-        <div className="settings-inline">
-          {offered ? (
-            <button className="button primary" onClick={() => setUpdateDialogOpen(true)}>
-              {t("Afficher la mise à jour")}
-            </button>
-          ) : (
-            <button className="button" disabled={status === "checking"} onClick={() => void checkForUpdates("settings")}>
-              {t("Rechercher maintenant")}
-            </button>
-          )}
-        </div>
-        {lastCheck && (
-          <p className="muted settings-hint">
-            {t("Dernière recherche : {{time}}", { time: new Date(lastCheck).toLocaleString(i18n.language, { dateStyle: "short", timeStyle: "short" }) })}
-          </p>
-        )}
-      </div>
     </>
   );
 }

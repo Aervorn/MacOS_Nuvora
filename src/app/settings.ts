@@ -48,6 +48,7 @@ const DEFAULT_SETTINGS: Settings = {
   autoTranscribe: true,
   transcriptionLocale: "system",
   fetchLinkPreviews: true,
+  /** Ne sert plus qu'à la reprise par aervorn-ui (`previousAuto`, `updater.ts`), qui garde ensuite son propre choix */
   checkForUpdates: true,
   globalCapture: true,
   alwaysShowInbox: true,

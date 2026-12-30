@@ -1,13 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { invoke } from "@tauri-apps/api/core";
 import { MicOff, Square } from "lucide-react";
-import { useAppStore } from "../../../app/store";
 import { ipc } from "../../../lib/ipc";
-import { useCanvasStore } from "../canvasStore";
 import { formatDuration } from "../labels";
-import { closeRecorder, enrichNewVoices, setFinishRecording, useVoiceStore } from "./voiceActions";
-import { errorText } from "../../../app/errors";
+import { closeRecorder, keepRecording, setFinishRecording, useVoiceStore } from "./voiceActions";
 
 // Fenêtre « Note vocale » (`VoiceRecorderView` en Swift) : l'enregistrement démarre dès l'ouverture, « Terminer »
 // l'ajoute au canvas, « Annuler » le jette. Fermée autrement (clic à côté, Échap), l'enregistrement est gardé.
@@ -77,25 +73,6 @@ async function startRecording(onLevel: (level: number, elapsed: number) => void)
   };
 }
 
-/** Ajoute l'enregistrement au canvas (`addRecording`), au centre de la vue */
-async function save(blob: Blob, duration: number) {
-  const canvas = useCanvasStore.getState();
-  const id = canvas.id;
-  if (!id) return;
-  await canvas.endEditing();
-  const center = canvas.nextCenter();
-  try {
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    const result = await invoke<Parameters<typeof canvas.receiveEdited>[0]>("canvas_add_recording", bytes, {
-      headers: { "x-canvas": id, "x-duration": String(duration), "x-center-x": String(center.x), "x-center-y": String(center.y) },
-    });
-    useCanvasStore.getState().receiveEdited(result);
-    if (result.outcome.createdItem) enrichNewVoices([result.outcome.createdItem]);
-  } catch (e) {
-    useAppStore.setState({ error: errorText(e) });
-  }
-}
-
 export function VoiceRecorder() {
   const open = useVoiceStore((s) => s.recorderOpen);
   // Un autre canvas ouvert : l'enregistrement est d'abord gardé dans celui qu'on quitte (`setBeforeLeave`)
@@ -132,7 +109,7 @@ function RecorderDialog() {
       session.current = null;
       if (!current) return;
       const { blob, duration } = await current.stop();
-      if (duration > MIN_DURATION && blob.size > 0) await save(blob, duration);
+      if (duration > MIN_DURATION && blob.size > 0) await keepRecording(blob, duration);
     };
     setFinishRecording(finish);
     // Échap et ↩ sans avoir à cliquer dans la fenêtre (rien n'y a le clavier au départ)

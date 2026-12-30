@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useAppStore } from "./store";
 import { updateSettings, useSettingsStore } from "./settings";
-import { checkForUpdates } from "./updater";
+import { updater } from "./updater";
 import { ipc } from "../lib/ipc";
 import { useCanvasStore } from "../features/canvas/canvasStore";
 import { chooseFiles } from "../features/canvas/media/mediaActions";
@@ -114,7 +114,7 @@ function run(id: string) {
     case "about":
       return app.setAboutOpen(true);
     case "check-updates":
-      return void checkForUpdates("menu");
+      return void updater.check("request");
     case "settings":
       app.setPalette(false);
       return app.setSettingsOpen(!app.settingsOpen);

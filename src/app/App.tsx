@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { X } from "lucide-react";
-import { Toaster, showToast } from "aervorn-ui";
+import { Toaster, UpdateDialog, showToast } from "aervorn-ui";
 import { useAppStore } from "./store";
 import { Sidebar } from "../features/sidebar/Sidebar";
 import { CanvasOverview } from "../features/library/CanvasOverview";
@@ -11,9 +11,8 @@ import { CommandPalette } from "../features/palette/CommandPalette";
 import { IconPicker } from "../features/library/IconPicker";
 import { SettingsScreen } from "../features/settings/SettingsScreen";
 import { TimelineScreen } from "../features/timeline/TimelineScreen";
-import { checkAtLaunch } from "./updater";
+import { updater } from "./updater";
 import { AboutDialog } from "../features/about/AboutDialog";
-import { UpdateDialog } from "../features/updates/UpdateDialog";
 
 /** Coque de l'app : barre latérale + zone principale (le canvas ouvert, ou un état vide / illisible). */
 export function App() {
@@ -36,8 +35,10 @@ export function App() {
 
   useEffect(() => {
     void load();
-    checkAtLaunch();
   }, [load]);
+
+  // Fenêtre principale seulement, et les réglages sont déjà lus (`main.tsx`) : l'ancien choix peut être repris
+  useEffect(() => updater.start(), []);
 
   // Raccourcis de l'app (menus « Fichier » et « Présentation » de la version Swift), valables partout, même
   // pendant une saisie : ⌘K palette, ⌘N nouveau canvas, ⇧⌘N nouveau dossier, ⌘, réglages
@@ -99,7 +100,7 @@ export function App() {
       <CommandPalette />
       <IconPicker />
       <AboutDialog />
-      <UpdateDialog />
+      <UpdateDialog updater={updater} />
       <Toaster />
     </div>
   );

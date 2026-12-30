@@ -4,12 +4,12 @@ import type { TFunction } from "i18next";
 import { ask } from "@tauri-apps/plugin-dialog";
 import { CalendarDays, Inbox, ChevronDown, ChevronRight, FilePlus, FlaskConical, Folder, FolderOpen, FolderPlus, MoreHorizontal, PanelLeft, Plus, RefreshCw, Search, Settings, SquareDashed } from "lucide-react";
 import { useAppStore } from "../../app/store";
-import { checkForUpdates, setUpdateDialogOpen, updateOffered, updatesEnabled, useUpdater } from "../../app/updater";
+import { updater } from "../../app/updater";
 import { updateSettings, useSettings } from "../../app/settings";
 import { ipc } from "../../lib/ipc";
 import { ContextMenu, type MenuEntry } from "../../ui/ContextMenu";
 import { InlineRename } from "../../ui/InlineRename";
-import { Keys } from "aervorn-ui";
+import { Keys, UpdateRow } from "aervorn-ui";
 import type { CanvasEntry } from "../../bindings/CanvasEntry";
 import type { ContainerRef } from "../../bindings/ContainerRef";
 import type { Id } from "../../bindings/Id";
@@ -31,7 +31,6 @@ type Menu = { x: number; y: number; items: MenuEntry[] } | null;
 export function Sidebar() {
   const { t } = useTranslation();
   const index = useAppStore((s) => s.index);
-  const info = useAppStore((s) => s.info);
   const containers = useAppStore((s) => s.containers);
   const selectedId = useAppStore((s) => s.selectedId);
   const renaming = useAppStore((s) => s.renaming);
@@ -370,14 +369,14 @@ export function Sidebar() {
         </div>
       </nav>
 
-      {/* Réglages, version (les mises à jour arrivent à l'étape 8), puis le résumé de la bibliothèque */}
+      {/* Réglages, mises à jour (ligne d'aervorn-ui), puis le résumé de la bibliothèque */}
       <div className="sidebar-footer">
         <button className={`sidebar-row footer-row${settingsOpen ? " selected" : ""}`} onClick={() => app().setSettingsOpen(!settingsOpen)}>
           <Settings size={15} strokeWidth={1.75} />
           <span className="sidebar-row-name">{t("Réglages")}</span>
           <Keys combo="⌘," />
         </button>
-        <UpdateRow version={info?.version ?? ""} />
+        <UpdateRow updater={updater} />
         <div className="sidebar-summary">
           <span className="sidebar-summary-badge">Nu</span>
           <span className="sidebar-row-text">
@@ -392,44 +391,6 @@ export function Sidebar() {
       <DragGhost />
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
     </aside>
-  );
-}
-
-/** Version, puis « Rechercher les mises à jour » (app publiée) ; une mise à jour trouvée s'annonce ici, et un
- *  clic ouvre la fenêtre « Mise à jour disponible » */
-function UpdateRow({ version }: { version: string }) {
-  const { t } = useTranslation();
-  const status = useUpdater((s) => s.status);
-  const next = useUpdater((s) => s.version);
-  const available = useUpdater(updateOffered);
-  if (!updatesEnabled)
-    return (
-      <div className="sidebar-row footer-row static">
-        <RefreshCw size={15} strokeWidth={1.75} />
-        <span className="sidebar-row-name">{t("Version")}</span>
-        <span className="sidebar-row-count">{version}</span>
-      </div>
-    );
-  const label = available
-    ? t("Mise à jour {{version}}", { version: next })
-    : status === "checking"
-      ? t("Recherche…")
-      : status === "upToDate"
-        ? t("Nuvora est à jour")
-        : t("Mises à jour");
-  return (
-    <button
-      className={`sidebar-row footer-row${available ? " update" : ""}`}
-      title={t("Version {{version}}", { version })}
-      onClick={() => {
-        if (available) setUpdateDialogOpen(true);
-        else void checkForUpdates("sidebar");
-      }}
-    >
-      {available ? <span className="update-dot" /> : <RefreshCw size={15} strokeWidth={1.75} />}
-      <span className="sidebar-row-name">{label}</span>
-      {!available && <span className="sidebar-row-count">{version}</span>}
-    </button>
   );
 }
 

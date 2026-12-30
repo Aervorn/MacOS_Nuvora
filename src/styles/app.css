@@ -228,11 +228,6 @@
   background: var(--selected);
 }
 
-.sidebar-row.footer-row.static:hover {
-  background: none;
-  color: var(--text-secondary);
-}
-
 .sidebar-summary {
   display: flex;
   align-items: center;
@@ -707,40 +702,6 @@ body.library-dragging * {
   opacity: 0.45;
 }
 
-/* ── Mise à jour disponible ──────────────────────────────────────────────── */
-
-.dialog.update-dialog {
-  width: 480px;
-  max-width: calc(100vw - 48px);
-}
-
-.dialog.update-dialog h3 {
-  margin-bottom: 6px;
-}
-
-.update-dialog .update-message {
-  margin: 0;
-  color: var(--text-secondary);
-}
-
-.update-dialog .update-state {
-  margin: 14px 0 0;
-}
-
-.update-progress {
-  height: 4px;
-  margin-top: 8px;
-  overflow: hidden;
-  border-radius: var(--radius-xs);
-  background: var(--separator);
-}
-
-.update-progress > div {
-  height: 100%;
-  background: var(--accent);
-  transition: width 0.15s linear;
-}
-
 /* ── Choix de l'icône d'un canvas ────────────────────────────────────────── */
 
 .dialog.icon-picker {
@@ -1156,19 +1117,6 @@ body.library-dragging * {
 .settings-hint {
   margin: 0;
   font-size: var(--text-s);
-}
-
-/* Pied de la barre latérale : une mise à jour est prête */
-.sidebar-row.footer-row.update {
-  color: var(--accent);
-  font-weight: 500;
-}
-
-.update-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
 }
 
 /* ── À propos de Nuvora (`AboutView.swift`) ───────────────────────────────── */

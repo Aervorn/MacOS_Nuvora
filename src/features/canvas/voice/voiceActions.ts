@@ -1,8 +1,9 @@
+import { invoke } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import i18n from "../../../i18n";
 import { useAppStore } from "../../../app/store";
 import { useSettingsStore } from "../../../app/settings";
-import { ipc } from "../../../lib/ipc";
+import { ipc, type Edited } from "../../../lib/ipc";
 import type { CanvasItem } from "../../../bindings/CanvasItem";
 import type { Id } from "../../../bindings/Id";
 import { setBeforeLeave, setOnActivateVoice, useCanvasStore } from "../canvasStore";
@@ -36,12 +37,57 @@ let finishRecording: (() => Promise<void>) | null = null;
 export const setFinishRecording = (f: (() => Promise<void>) | null) => {
   finishRecording = f;
 };
+
+/** Audio terminé, pas encore dans son canvas */
+interface Recorded {
+  canvas: Id;
+  blob: Blob;
+  duration: number;
+}
+/** Gardé tant que Rust ne l'a pas écrit (disque plein…) : un échec ne fait pas perdre la note vocale */
+let recordings: Recorded[] = [];
+/** Un envoi à la fois : la même note vocale ne peut pas être ajoutée deux fois */
+let sending: Promise<void> = Promise.resolve();
+
+/** Ajoute l'enregistrement à son canvas (`addRecording`), au centre de la vue ; en cas d'échec, un bandeau
+ *  l'annonce et l'audio est gardé pour le prochain essai */
+export function keepRecording(blob: Blob, duration: number): Promise<void> {
+  const canvas = useCanvasStore.getState().id;
+  if (canvas) recordings.push({ canvas, blob, duration });
+  return sendRecordings().catch(report);
+}
+
+/** Envoie les enregistrements en attente ; rejette au premier échec */
+function sendRecordings(): Promise<void> {
+  const run = sending.then(async () => {
+    while (recordings.length) {
+      const { canvas, blob, duration } = recordings[0];
+      const store = useCanvasStore.getState();
+      // Canvas supprimé ou bibliothèque remplacée entre-temps : plus d'endroit où l'ajouter
+      if (store.id === canvas) {
+        await store.endEditing();
+        const center = store.nextCenter();
+        const result = await invoke<Edited>("canvas_add_recording", new Uint8Array(await blob.arrayBuffer()), {
+          headers: { "x-canvas": canvas, "x-duration": String(duration), "x-center-x": String(center.x), "x-center-y": String(center.y) },
+        });
+        useCanvasStore.getState().receiveEdited(result);
+        if (result.outcome.createdItem) enrichNewVoices([result.outcome.createdItem]);
+      }
+      recordings = recordings.slice(1);
+    }
+  });
+  sending = run.catch(() => undefined);
+  return run;
+}
+
 // On quitte le canvas pendant un enregistrement (⌘N, ⌘K, MCP) : il y est gardé, et la fenêtre se ferme
 setBeforeLeave(async () => {
   // `finish` d'abord : fermer la fenêtre le lancerait aussi, sans qu'on puisse l'attendre
   const saved = finishRecording?.();
   closeRecorder();
   await saved;
+  // Une note vocale qui n'a pas pu être écrite est réessayée ; toujours impossible, on reste sur ce canvas
+  await sendRecordings();
 });
 // Réglages ou chronologie affichés à la place du canvas : pas de nouvel enregistrement au retour
 useAppStore.subscribe((state, previous) => {

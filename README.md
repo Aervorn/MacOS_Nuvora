@@ -219,7 +219,14 @@ Voice transcripts are made on your Mac: the audio never leaves it.
 
 ## 🔄 Updating
 
-Nuvora updates itself: it checks for a new version when it starts and announces it at the bottom of the sidebar. A click opens a window with what's new and the button to install it (you can also use **Nuvora › Check for Updates…** or **Settings**). Updates are signed, and Nuvora refuses any file that wasn't signed by the author. Automatic checking can be turned off in **Settings**. Your canvases and settings are kept.
+Nuvora checks for a new version each time it opens, then every 24 hours. No window opens by itself: the **Updates** row at the bottom of the sidebar shows a dot and the new version number. Click it to read what's new, then **Install and restart**. The row then shows the progress of the download.
+
+To check yourself, click that row, use the Nuvora menu › **Check for Updates…**, or **Check now** in Settings › Updates, where you can also turn off the automatic check.
+
+Before restarting, Nuvora finishes and saves what you're writing or recording. If it can't (disk full…), it doesn't restart and tells you why; then click **Restart Nuvora** to try again, without downloading anything again. Your canvases and settings are kept.
+
+> [!NOTE]
+> Nothing is installed without your consent. Updates are signed, and Nuvora refuses any file that wasn't signed by the author.
 
 > [!NOTE]
 > **Coming from 0.1.0?** Version 0.2.0 is a rebuild of Nuvora (Tauri, Rust and React instead of Swift). Version 0.1.0 offers it as a regular update. It keeps your canvases and settings, and makes a full copy of your library the first time it starts, in `~/Library/Application Support/Nuvora (sauvegardes)/`.

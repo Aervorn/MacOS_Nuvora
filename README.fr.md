@@ -217,9 +217,16 @@ Les transcriptions se font sur ton Mac : l'audio n'en sort jamais.
 >
 > Tu peux vérifier que le téléchargement est authentique en comparant son empreinte SHA-256 (`shasum -a 256 Nuvora-x.y.z.dmg`) avec celle indiquée dans les notes de version.
 
-## 🔄 Mettre à jour
+## 🔄 Mises à jour
 
-Nuvora se met à jour tout seul : il cherche une nouvelle version à son lancement et l'annonce en bas de la barre latérale. Un clic ouvre une fenêtre avec les nouveautés et le bouton pour l'installer (tu peux aussi passer par **Nuvora › Rechercher les mises à jour…** ou par les **Réglages**). Les mises à jour sont signées, et Nuvora refuse tout fichier qui n'a pas été signé par l'auteur. La recherche automatique se désactive dans les **Réglages**. Tes canvas et tes réglages sont conservés.
+Nuvora cherche une nouvelle version à chaque lancement, puis toutes les 24 heures. Aucune fenêtre ne s'ouvre toute seule : la ligne **Mises à jour**, en bas de la barre latérale, affiche un point et le numéro de la nouvelle version. Clique dessus pour lire les nouveautés, puis sur **Installer et relancer**. La ligne montre ensuite l'avancement du téléchargement.
+
+Pour chercher toi-même, clique sur cette ligne, passe par le menu Nuvora › **Rechercher les mises à jour…**, ou par **Rechercher maintenant** dans Réglages › Mises à jour, où tu peux aussi couper la recherche automatique.
+
+Avant de se relancer, Nuvora termine et enregistre ce que tu es en train d'écrire ou d'enregistrer. S'il n'y arrive pas (disque plein…), il ne se relance pas et te dit pourquoi ; clique ensuite sur **Relancer Nuvora** pour réessayer, sans rien retélécharger. Tes canvas et tes réglages sont conservés.
+
+> [!NOTE]
+> Rien ne s'installe sans ton accord. Les mises à jour sont signées, et Nuvora refuse tout fichier qui n'a pas été signé par l'auteur.
 
 > [!NOTE]
 > **Tu viens de la 0.1.0 ?** La version 0.2.0 est une reconstruction de Nuvora (Tauri, Rust et React à la place de Swift). La 0.1.0 la propose comme une mise à jour ordinaire. Elle garde tes canvas et tes réglages, et fait une copie complète de ta bibliothèque à son premier lancement, dans `~/Library/Application Support/Nuvora (sauvegardes)/`.

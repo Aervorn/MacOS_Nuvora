@@ -53,12 +53,3 @@ export function translateError(message: string): string {
 
 /** Texte d'une erreur, traduit (à la place de `errorText` d'aervorn-ui) */
 export const errorText = (error: unknown): string => translateError(rawText(error));
-
-/** Erreur du plugin de mise à jour (messages en anglais, techniques) */
-export function updateErrorText(error: unknown): string {
-  const message = rawText(error);
-  if (/signature|minisign/i.test(message)) return i18n.t("la signature de la mise à jour n'est pas valide.");
-  if (/fetch|request|network|dns|connect|timed? ?out|status|release json|url/i.test(message))
-    return i18n.t("le serveur n'a pas répondu correctement. Vérifie ta connexion.");
-  return message;
-}
